@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>AI 여행 채팅 · EnjoyTrip</title>
+    <link rel="stylesheet" href="ai-chat.css">
+    <script src="ai-chat.js" defer></script>
+</head>
+<body>
+    <header class="site-header">
+        <nav class="nav" aria-label="주 메뉴">
+            <a class="brand" href="./">EnjoyTrip</a>
+            <div class="nav-links">
+                <a href="./#explore">여행지 탐색</a>
+                <a href="ai-chat.html" aria-current="page">AI 여행 채팅</a>
+            </div>
+        </nav>
+    </header>
+
+    <main class="chat">
+        <header class="chat-heading">
+            <h1>AI 여행 채팅</h1>
+            <button type="button" id="reset" hidden>새 대화</button>
+        </header>
+
+        <div class="chat-panel">
+            <div id="welcome" class="welcome">
+                <div class="welcome-banner">
+                    <div class="welcome-copy">
+                        <h2>어디로 떠나고 싶으세요?</h2>
+                        <p>가고 싶은 지역이나 여행 취향을 들려주세요.</p>
+                    </div>
+                    <div class="compass" aria-hidden="true">
+                        <span class="north">N</span>
+                        <span class="east">E</span>
+                        <span class="south">S</span>
+                        <span class="west">W</span>
+                        <i class="needle"></i>
+                    </div>
+                </div>
+
+                <div class="examples">
+                    <h3>이런 질문으로 시작해 보세요</h3>
+                    <div class="prompt-list">
+                        <button type="button" data-question="비 오는 날 서울에서 갈 만한 실내 여행지를 알려줘.">
+                            <span class="place">서울</span>
+                            <span>비 오는 날 갈 만한 실내 여행지</span>
+                        </button>
+                        <button type="button" data-question="부산을 처음 방문하는데 뚜벅이 당일치기 코스를 짜줘.">
+                            <span class="place">부산</span>
+                            <span>뚜벅이로 즐기는 당일치기 코스</span>
+                        </button>
+                        <button type="button" data-question="강릉에서 한적하게 바다를 보며 걸을 곳을 추천해 줘.">
+                            <span class="place">강릉</span>
+                            <span>한적한 바닷가 산책 코스</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="messages" class="messages" role="log" aria-label="대화 내용" aria-live="polite" tabindex="0" hidden></div>
+
+            <form id="composer" class="composer">
+                <label class="sr-only" for="question">여행 질문</label>
+                <div class="input-row">
+                    <textarea id="question" rows="2" placeholder="여행에 대해 궁금한 점을 입력하세요"></textarea>
+                    <button id="send" class="send" type="submit" disabled>보내기</button>
+                </div>
+                <div class="composer-notes">
+                    <span>화면 미리보기 · AI 답변 연결 전</span>
+                    <span class="key-hint">Enter 전송 · Shift+Enter 줄바꿈</span>
+                </div>
+            </form>
+        </div>
+    </main>
+</body>
+</html>

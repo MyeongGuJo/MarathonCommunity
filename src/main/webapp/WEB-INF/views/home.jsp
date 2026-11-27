@@ -98,6 +98,30 @@
             background: #1d4ed8;
         }
 
+        .hero-actions {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .hero-actions a {
+            display: inline-block;
+            text-decoration: none;
+        }
+
+        .chat-link {
+            padding: 11px 21px;
+            border: 1px solid #b6caf3;
+            border-radius: 7px;
+            color: #244ca0;
+            background: white;
+        }
+
+        .chat-link:hover {
+            border-color: #2563eb;
+        }
+
         section {
             padding: 55px 0;
         }
@@ -268,9 +292,10 @@
             나에게 맞는 국내 여행지를 발견해 보세요.
         </p>
 
-        <a href="#explore">
-            <button class="primary">여행지 탐색하기</button>
-        </a>
+        <div class="hero-actions">
+            <a class="primary" href="#explore">여행지 탐색하기</a>
+            <a class="chat-link" href="${pageContext.request.contextPath}/ai-chat.html">AI 여행 채팅</a>
+        </div>
     </div>
 
     <!-- 여행지 검색 -->
