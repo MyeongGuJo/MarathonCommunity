@@ -4,9 +4,12 @@ const send = document.getElementById('send');
 const welcome = document.getElementById('welcome');
 const messages = document.getElementById('messages');
 const reset = document.getElementById('reset');
+const statusText = document.getElementById('chat-status');
+const sourceLabel = statusText.textContent;
+let pending = false;
 
 function refreshSendButton() {
-    send.disabled = input.value.trim().length === 0;
+    send.disabled = pending || input.value.trim().length === 0;
 }
 
 function appendMessage(role, text) {
@@ -39,20 +42,44 @@ input.addEventListener('keydown', (event) => {
     }
 });
 
-form.addEventListener('submit', (event) => {
+form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const question = input.value.trim();
-    if (!question) return;
+    if (!question || pending) return;
 
     welcome.hidden = true;
     messages.hidden = false;
     reset.hidden = false;
     appendMessage('user', question);
+    pending = true;
+    reset.disabled = true;
+    statusText.textContent = '답변을 준비하고 있어요…';
     input.value = '';
     refreshSendButton();
     input.focus();
 
-    // 채팅 API를 연결할 때 받은 답변은 appendMessage('assistant', 답변)으로 표시합니다.
+    try {
+        const response = await fetch('./ai/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message: question })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.answer) {
+            throw new Error(data.message || '답변을 받지 못했어요. 잠시 후 다시 시도해 주세요.');
+        }
+        appendMessage('assistant', data.answer);
+        statusText.textContent = sourceLabel;
+    } catch (error) {
+        statusText.textContent = error instanceof TypeError
+            ? '서버에 연결할 수 없어요. 연결을 확인한 뒤 다시 보내 주세요.'
+            : error.message;
+        if (!input.value) input.value = question;
+    } finally {
+        pending = false;
+        reset.disabled = false;
+        refreshSendButton();
+    }
 });
 
 reset.addEventListener('click', () => {
@@ -61,6 +88,7 @@ reset.addEventListener('click', () => {
     reset.hidden = true;
     welcome.hidden = false;
     input.value = '';
+    statusText.textContent = sourceLabel;
     refreshSendButton();
     input.focus();
 });
