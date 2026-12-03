@@ -20,3 +20,36 @@ CREATE TABLE password_resets (
  expires_at TIMESTAMP NOT NULL,
  FOREIGN KEY (member_id) REFERENCES members(id) ON DELETE CASCADE
 );
+
+
+CREATE TABLE marathons (
+	id BIGINT AUTO_iNCREMENT PRIMARY KEY,
+    external_id VARCHAR(50) NOT NULL UNIQUE,
+	slug VARCHAR(255) NOT NULL UNIQUE,
+    name VARCHAR(200) NOT NULL,
+    description TEXT,
+    type VARCHAR(50) NOT NULL DEFAULT 'ETC',
+    scale INT,
+    official_site VARCHAR(500),
+    start_date DATE,
+    end_date DATE,
+    start_time TIME,
+    end_time TIME,
+    reg_start_date DATE,
+    reg_end_date DATE,
+    region VARCHAR(100),
+    venue VARCHAR(150),
+    address VARCHAR(255),
+    latitude DECIMAL(10, 7),
+    longitude DECIMAL(11, 7),
+    extra_info JSON
+);
+
+CREATE TABLE marathon_courses (
+id BIGINT AUTO_iNCREMENT PRIMARY KEY,
+marathon_id BIGINT,
+raw_name VARCHAR(200),
+course_type ENUM("FULL", "HALF", "10K", "5K", "ETC") NOT NULL DEFAULT 'ETC',
+price INT,
+FOREIGN KEY (marathon_id) REFERENCES marathons(id) ON DELETE CASCADE
+);
