@@ -58,7 +58,7 @@ public class MemberController {
     }
 
     // CSRF 토큰 검증
-    private void validateCsrf(HttpServletRequest request) {
+    void validateCsrf(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
 
         if (session == null
@@ -75,7 +75,7 @@ public class MemberController {
     }
 
     // 로그인 회원 확인
-    private MemberAccount requireMember(HttpServletRequest request) {
+    MemberAccount requireMember(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
 
         if (session == null
@@ -334,7 +334,7 @@ public class MemberController {
         );
     }
 
-    private static class CsrfException extends RuntimeException {
+    static class CsrfException extends RuntimeException {
 
         public CsrfException(String message) {
             super(message);
