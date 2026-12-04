@@ -12,69 +12,12 @@
         </p>
 
         <div class="hero-actions">
-            <a class="primary" href="#explore">여행지 탐색하기</a>
-            <a class="chat-link" href="${pageContext.request.contextPath}/ai-chat.html">AI 여행 채팅</a>
-        </div>
+            <RouterLink class="primary" :to="{name: 'search'}">여행지 탐색하기</RouterLink>
+            <RouterLink class="chat-link" :to="{name: 'ai-chat'}">AI 여행 채팅</RouterLink>
+            </div>
     </div>
-    
-    <!-- 여행지 검색 -->
-    <section id="explore">
-        <div class="container">
 
-            <div class="section-title">
-                <h2>여행지 탐색</h2>
-                <p>원하는 지역과 여행 유형을 선택하세요.</p>
-            </div>
-
-            <form class="search-box" id="searchForm">
-
-                <select id="regionSelect">
-                    <option value="">전국</option>
-                    <option value="11">서울</option>
-                    <option value="26">부산</option>
-                    <option value="27">대구</option>
-                    <option value="28">인천</option>
-                    <option value="29">광주</option>
-                    <option value="30">대전</option>
-                    <option value="31">울산</option>
-                    <option value="36">세종</option>
-                    <option value="41">경기</option>
-                    <option value="42">강원</option>
-                    <option value="43">충북</option>
-                    <option value="44">충남</option>
-                    <option value="45">전북</option>
-                    <option value="46">전남</option>
-                    <option value="47">경북</option>
-                    <option value="48">경남</option>
-                    <option value="50">제주</option>
-                </select>
-
-                <select id="typeSelect">
-                    <option value="">전체 테마</option>
-                    <option value="12">관광지</option>
-                    <option value="32">숙박</option>
-                    <option value="39">음식점</option>
-                    <option value="14">문화시설</option>
-                    <option value="15">공연·축제</option>
-                    <option value="25">여행코스</option>
-                    <option value="38">쇼핑</option>
-                </select>
-
-                <button type="submit" class="primary">
-                    검색하기
-                </button>
-
-            </form>
-
-            <div class="result-info" id="resultInfo">
-                여행지를 검색해 주세요.
-            </div>
-
-            <div class="result-list" id="resultList"></div>
-
-        </div>
-    </section>
-
+    <RouterView/>
     <!-- 회원 관리 -->
     <section id="account">
         <div class="container">
@@ -150,7 +93,7 @@
         </div>
     </section>
 
-  </main>
+</main>
 </template>
 
 <script setup>
@@ -160,16 +103,16 @@ import { ssafyapi } from '../../restapi';
 const tours = ref([])
 const errorMessage = ref('')
 onMounted(async () => {
-  try {
-    const {data} = await ssafyapi.get('/tour/areaBasedList2', {
-      params: {numOfRows: 12, pageNo: 1},
-    })
-    const items = data?.response?.body?.items?.item;
-    tours.value = Array.isArray(items) ? items : items ? [items] : [];
-  } catch (error) {
-    errorMessage.value = '여행지 목록을 불러오지 못했습니다.'
-    console.error(error)
-  }
+try {
+const {data} = await ssafyapi.get('/tour/areaBasedList2', {
+    params: {numOfRows: 12, pageNo: 1},
+})
+const items = data?.response?.body?.items?.item;
+tours.value = Array.isArray(items) ? items : items ? [items] : [];
+} catch (error) {
+errorMessage.value = '여행지 목록을 불러오지 못했습니다.'
+console.error(error)
+}
 })
 </script>
 <style scoped>
@@ -215,7 +158,7 @@ onMounted(async () => {
         .chat-link:hover {
             border-color: #2563eb;
         }
-
+/* 
         section {
             padding: 55px 0;
         }
@@ -295,7 +238,7 @@ onMounted(async () => {
             color: #64748b;
             font-size: 13px;
             line-height: 1.6;
-        }
+        } */
 
         .account-box {
             max-width: 600px;

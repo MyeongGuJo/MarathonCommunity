@@ -5,7 +5,7 @@ import { RouterLink, RouterView } from 'vue-router'
 <template>
   <header>
     <nav class="nav">
-      <RouterLink to="/" class="logo">EnjoyTrip</RouterLink>
+      <RouterLink :to="{name: 'search'}" class="logo">EnjoyTrip</RouterLink>
 
       <div class="nav-right">
         <span id="memberName">비회원</span>

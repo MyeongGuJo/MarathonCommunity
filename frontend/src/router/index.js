@@ -1,5 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
+import SearchView from '@/views/SearchView.vue'
+import AIChatView from '@/views/AIChatView.vue'
 
 
 const router = createRouter({
@@ -9,6 +11,19 @@ const router = createRouter({
       path: '/',
       name: 'home',
       component: HomeView,
+      redirect: {name: 'search'},
+      children: [
+        {
+          path: 'search',
+          name: 'search',
+          component: SearchView
+        },
+        {
+          path: 'ai-chat',
+          name: 'ai-chat',
+          component: AIChatView
+        }
+      ]
     }
   ],
 })
