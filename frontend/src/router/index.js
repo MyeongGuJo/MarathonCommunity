@@ -18,12 +18,12 @@ const router = createRouter({
           name: 'search',
           component: SearchView
         },
-        {
-          path: 'ai-chat',
-          name: 'ai-chat',
-          component: AIChatView
-        }
       ]
+    },
+    {
+      path: '/ai-chat',
+      name: 'ai-chat',
+      component: AIChatView
     }
   ],
 })
