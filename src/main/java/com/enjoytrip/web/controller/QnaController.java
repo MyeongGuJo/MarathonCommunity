@@ -6,6 +6,7 @@ import java.util.Map;
 import com.enjoytrip.web.dao.QnaMapper;
 import com.enjoytrip.web.dao.QnaMapper.Post;
 import com.enjoytrip.web.dao.QnaMapper.PostSummary;
+import com.enjoytrip.web.dao.QnaMapper.Reply;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -15,6 +16,8 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/qna")
 public class QnaController {
+    public record ReplyInput(String content) {}
+
     public record PostInput(String title, String content) {
         PostInput validated() {
             String cleanTitle = title == null ? "" : title.strip();
@@ -48,6 +51,26 @@ public class QnaController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "게시글을 찾을 수 없습니다.");
         }
         return post;
+    }
+
+    @GetMapping("/{id}/replies")
+    public List<Reply> replies(@PathVariable("id") long id) {
+        detail(id);
+        return posts.findReplies(id);
+    }
+
+    @PostMapping("/{id}/replies")
+    @ResponseStatus(HttpStatus.CREATED)
+    public void createReply(@PathVariable("id") long id, @RequestBody ReplyInput input,
+                            HttpServletRequest request) {
+        long authorId = authenticate(request);
+        String content = input.content() == null ? "" : input.content().strip();
+        if (content.isEmpty() || content.length() > 2000) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "답글은 1~2000자로 입력해 주세요.");
+        }
+        if (posts.insertReply(id, authorId, content) == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "게시글을 찾을 수 없습니다.");
+        }
     }
 
     @PostMapping

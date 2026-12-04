@@ -6,6 +6,9 @@ import { useMember } from '@/composables/useMember'
 const { currentMember, csrfToken, loadSession } = useMember()
 const posts = ref([])
 const selected = ref(null)
+const replies = ref([])
+const replyContent = ref('')
+const repliesNeedRefresh = ref(false)
 const editing = ref(false)
 const title = ref('')
 const content = ref('')
@@ -40,7 +43,31 @@ async function loadPosts() {
 
 async function loadPost(id) {
   const { data } = await ssafyapi.get(`/qna/${id}`)
+  await loadReplies(id)
+  replyContent.value = ''
   selected.value = data
+}
+
+async function loadReplies(id) {
+  const { data } = await ssafyapi.get(`/qna/${id}/replies`)
+  replies.value = data
+  repliesNeedRefresh.value = false
+}
+
+function saveReply() {
+  const content = replyContent.value.trim()
+  if (!content) {
+    error.value = '답글 내용을 입력해 주세요.'
+    return
+  }
+  return run(async () => {
+    const id = selected.value.id
+    await ssafyapi.post(`/qna/${id}/replies`, { content }, await requestConfig())
+    replyContent.value = ''
+    repliesNeedRefresh.value = true
+    notice.value = '답글을 등록했습니다.'
+    await loadReplies(id)
+  })
 }
 
 function startEditing(post = null) {
@@ -129,6 +156,27 @@ onMounted(() => run(loadPosts))
           <button type="button" :disabled="busy" @click="deletePost">삭제</button>
         </template>
       </div>
+      <section class="replies">
+        <h4>답글</h4>
+        <button v-if="repliesNeedRefresh" type="button" :disabled="busy"
+                @click="run(() => loadReplies(selected.id))">답글 다시 불러오기</button>
+        <p v-if="replies.length === 0">등록된 답글이 없습니다.</p>
+        <ul v-else class="reply-list">
+          <li v-for="reply in replies" :key="reply.id">
+            <p class="meta">{{ reply.authorName }} · {{ formatDate(reply.createdAt) }}</p>
+            <p class="reply-content">{{ reply.content }}</p>
+          </li>
+        </ul>
+        <form v-if="currentMember" @submit.prevent="saveReply">
+          <label>답글 내용
+            <textarea v-model="replyContent" required maxlength="2000" rows="3" :disabled="busy"></textarea>
+          </label>
+          <div class="actions">
+            <button type="submit" class="primary" :disabled="busy">답글 등록</button>
+          </div>
+        </form>
+        <p v-else>답글을 남기려면 <a href="#account">로그인</a>해 주세요.</p>
+      </section>
     </article>
 
     <template v-else>
@@ -184,5 +232,9 @@ onMounted(() => run(loadPosts))
 .meta { color: #475569; font-size: .875rem; }
 .content { white-space: pre-wrap; margin: 20px 0; }
 .content, article h3 { overflow-wrap: anywhere; }
+.replies { margin-top: 24px; padding-top: 16px; border-top: 1px solid #e5e9ef; }
+.reply-list { padding: 0; list-style: none; }
+.reply-list li { padding: 12px 0; border-bottom: 1px solid #e5e9ef; }
+.reply-content { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .error { color: #b91c1c; }
 </style>
