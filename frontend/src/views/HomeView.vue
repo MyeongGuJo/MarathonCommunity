@@ -27,16 +27,17 @@
                 <p>EnjoyTrip 회원으로 가입하고 여행을 시작하세요.</p>
             </div>
 
-            <div class="account-box" id="accountBox">
+            <div class="account-box" id="accountBox" v-if="!currentMember">
 
                 <div class="account-forms">
 
-                    <form id="loginForm">
+                    <form id="loginForm" @submit.prevent="handleLogin">
                         <h3>로그인</h3>
 
                         <input
                             type="email"
                             id="loginEmail"
+                            v-model="loginEmail"
                             placeholder="이메일"
                             required
                         >
@@ -44,23 +45,25 @@
                         <input
                             type="password"
                             id="loginPassword"
+                            v-model="loginPassword"
                             placeholder="비밀번호"
                             required
                         >
 
-                        <button type="submit" class="primary">
+                        <button type="submit" class="primary" :disabled="isSubmitting">
                             로그인
                         </button>
 
-                        <p class="message" id="loginMessage"></p>
+                        <p class="message" id="loginMessage">{{ loginMessage }}</p>
                     </form>
 
-                    <form id="signupForm">
+                    <form id="signupForm" @submit.prevent="handleSignup">
                         <h3>회원가입</h3>
 
                         <input
                             type="text"
                             id="signupName"
+                            v-model="signupName"
                             placeholder="이름"
                             required
                         >
@@ -68,6 +71,7 @@
                         <input
                             type="email"
                             id="signupEmail"
+                            v-model="signupEmail"
                             placeholder="이메일"
                             required
                         >
@@ -75,19 +79,27 @@
                         <input
                             type="password"
                             id="signupPassword"
+                            v-model="signupPassword"
                             placeholder="비밀번호"
                             required
                         >
 
-                        <button type="submit" class="primary">
+                        <button type="submit" class="primary" :disabled="isSubmitting">
                             가입하기
                         </button>
 
-                        <p class="message" id="signupMessage"></p>
+                        <p class="message" id="signupMessage">{{ signupMessage }}</p>
                     </form>
 
                 </div>
 
+            </div>
+
+            <div class="account-box account-status" v-else>
+                <p><strong>{{ currentMember.name }}님</strong>으로 로그인되어 있습니다.</p>
+                <button type="button" class="primary" @click="handleLogout" :disabled="isSubmitting">
+                    로그아웃
+                </button>
             </div>
 
         </div>
@@ -99,21 +111,72 @@
 <script setup>
 import { onMounted, ref } from 'vue';
 import { ssafyapi } from '../../restapi';
+import { useMember } from '@/composables/useMember';
 
-const tours = ref([])
-const errorMessage = ref('')
-onMounted(async () => {
-try {
-const {data} = await ssafyapi.get('/tour/areaBasedList2', {
-    params: {numOfRows: 12, pageNo: 1},
-})
-const items = data?.response?.body?.items?.item;
-tours.value = Array.isArray(items) ? items : items ? [items] : [];
-} catch (error) {
-errorMessage.value = '여행지 목록을 불러오지 못했습니다.'
-console.error(error)
+const { currentMember, loadSession, login, signup, logout } = useMember();
+
+const tours = ref([]);
+const errorMessage = ref('');
+
+const loginEmail = ref('');
+const loginPassword = ref('');
+const loginMessage = ref('');
+
+const signupName = ref('');
+const signupEmail = ref('');
+const signupPassword = ref('');
+const signupMessage = ref('');
+
+const isSubmitting = ref(false);
+
+async function handleLogin() {
+    loginMessage.value = '';
+    isSubmitting.value = true;
+    try {
+        await login(loginEmail.value, loginPassword.value);
+        loginEmail.value = '';
+        loginPassword.value = '';
+        alert('로그인되었습니다.');
+    } catch (error) {
+        loginMessage.value = error.message;
+    } finally {
+        isSubmitting.value = false;
+    }
 }
-})
+
+async function handleSignup() {
+    signupMessage.value = '';
+    isSubmitting.value = true;
+    try {
+        await signup(signupName.value, signupEmail.value, signupPassword.value);
+        signupName.value = '';
+        signupEmail.value = '';
+        signupPassword.value = '';
+        alert('회원가입이 완료되었습니다.');
+    } catch (error) {
+        signupMessage.value = error.message;
+    } finally {
+        isSubmitting.value = false;
+    }
+}
+
+async function handleLogout() {
+    isSubmitting.value = true;
+    try {
+        await logout();
+        alert('로그아웃되었습니다.');
+    } catch (error) {
+        alert(error.message);
+    } finally {
+        isSubmitting.value = false;
+    }
+}
+
+onMounted(async () => {
+    loadSession().catch((error) => {
+        console.error('세션 확인 실패:', error);
+    });
+});
 </script>
 <style scoped>
         .hero {
@@ -269,6 +332,14 @@ console.error(error)
 
         .account-forms button {
             width: 100%;
+        }
+
+        .account-status {
+            text-align: center;
+        }
+
+        .account-status p {
+            margin: 0 0 16px;
         }
 
         .message {

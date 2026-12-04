@@ -1,16 +1,12 @@
-<script setup>
-import { RouterLink, RouterView } from 'vue-router'
-</script>
-
 <template>
   <header>
     <nav class="nav">
       <RouterLink :to="{name: 'search'}" class="logo">EnjoyTrip</RouterLink>
 
       <div class="nav-right">
-        <span id="memberName">비회원</span>
-        <button id="logoutButton" hidden>로그아웃</button>
-        <a href="#account" id="accountLink">로그인</a>
+        <span id="memberName">{{ currentMember ? `${currentMember.name}님` : '비회원' }}</span>
+        <button v-if="currentMember" id="logoutButton" type="button" @click="handleLogout">로그아웃</button>
+        <a v-else href="#account" id="accountLink">로그인</a>
       </div>
     </nav>
   </header>
@@ -21,6 +17,30 @@ import { RouterLink, RouterView } from 'vue-router'
     EnjoyTrip · 대한민국 국내 여행 탐색 서비스
   </footer>
 </template>
+
+<script setup>
+import { onMounted } from 'vue'
+import { RouterLink, RouterView } from 'vue-router'
+import { useMember } from '@/composables/useMember'
+
+const { currentMember, loadSession, logout } = useMember()
+
+async function handleLogout() {
+  try {
+    await logout()
+    alert('로그아웃되었습니다.')
+  } catch (error) {
+    alert(error.message)
+  }
+}
+
+onMounted(() => {
+  loadSession().catch((error) => {
+    console.error('세션 확인 실패:', error)
+  })
+})
+</script>
+
 
 <style scoped>
 header {
