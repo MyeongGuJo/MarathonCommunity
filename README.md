@@ -13,6 +13,28 @@ EnjoyTrip은 한국관광공사 TourAPI로 국내 관광지를 검색하고, AI�
 
 회원 정보 조회·수정·탈퇴 및 비밀번호 재설정은 백엔드 API에서 제공됩니다. 개발 환경에서 비밀번호 재설정 코드는 이메일 대신 서버 작업 디렉터리의 `resetbox-dir/`에 저장됩니다.
 
+## 기능별 화면
+
+### 여행지 탐색
+
+제주 지역에서 관광지 유형을 선택해 검색한 결과입니다.
+
+![제주 관광지 검색 조건과 결과 카드](docs/images/search.png)
+
+### AI 여행 채팅
+
+제주 관광지의 소개와 주소를 요청한 화면입니다.
+
+![제주 관광지 질문과 EnjoyTrip AI 답변](docs/images/ai-chat.png)
+
+### Q&A 게시판
+
+캡처용 예시 데이터로 여행 질문 3건과 제주 코스 질문에 달린 답글 2건을 등록했습니다.
+
+![제주, 부산, 경주 여행 질문이 등록된 Q&A 목록](docs/images/qna-list.png)
+
+![제주 동쪽 당일 코스 질문과 두 회원의 답글](docs/images/qna-detail.png)
+
 ## 기술 스택
 
 - 프런트엔드 · Vue 3, Vue Router, Vite, Axios, pnpm
