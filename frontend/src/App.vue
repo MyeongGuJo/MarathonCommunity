@@ -4,6 +4,7 @@
       <RouterLink :to="{name: 'search'}" class="logo">EnjoyTrip</RouterLink>
 
       <div class="nav-right">
+        <RouterLink :to="{ name: 'qna' }">Q&A</RouterLink>
         <span id="memberName">{{ currentMember ? `${currentMember.name}님` : '비회원' }}</span>
         <button v-if="currentMember" id="logoutButton" type="button" @click="handleLogout">로그아웃</button>
         <a v-else href="#account" id="accountLink">로그인</a>

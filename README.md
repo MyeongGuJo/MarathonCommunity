@@ -1,422 +1,137 @@
-# EnjoyTrip - JDBC에서 Spring Boot + MyBatis로 마이그레이션
+# EnjoyTrip
 
-## 1. 프로젝트 개요
+EnjoyTrip은 한국관광공사 TourAPI로 국내 관광지를 검색하고, AI로 관광지 소개를 읽고, Q&A 게시판에서 여행 질문과 답글을 나누는 서비스입니다. Vue SPA가 화면을 제공하고 Spring Boot가 관광지·회원·채팅·게시판 API를 제공합니다.
 
-기존 Servlet/JDBC 기반으로 구현한 EnjoyTrip 프로젝트의 데이터 접근 계층을 MyBatis로 전환하고, Spring Boot 기반의 애플리케이션 구조로 리팩토링했습니다.
+## 주요 기능
 
-기존 MVC 구조를 유지하면서 각 계층의 책임을 명확하게 분리하고, Spring Container를 활용한 의존성 주입 구조로 변경했습니다.
+| 기능 | 화면 | 동작 |
+| --- | --- | --- |
+| 관광지 탐색 | `/search` | 지역과 유형으로 관광지를 검색하고 결과를 카드로 표시합니다. |
+| 회원 | 탐색 및 Q&A 화면 하단 | 회원가입, 로그인, 로그아웃을 지원합니다. Spring 세션으로 로그인 상태를 유지합니다. |
+| AI 여행 채팅 | `/ai-chat` | 지역별 관광지 목록을 조회하거나 관광지 ID로 상세 정보를 조회합니다. 상세 정보에 소개 원문이 있으면 Spring AI가 요약합니다. |
+| Q&A | `/qna` | 질문 목록·상세·답글은 누구나 볼 수 있습니다. 로그인 회원은 질문과 답글을 등록할 수 있고, 질문 작성자는 자신의 글을 수정·삭제할 수 있습니다. 질문을 삭제하면 해당 답글도 함께 삭제됩니다. |
 
-### 주요 변경 사항
+회원 정보 조회·수정·탈퇴 및 비밀번호 재설정은 백엔드 API에서 제공됩니다. 개발 환경에서 비밀번호 재설정 코드는 이메일 대신 서버 작업 디렉터리의 `resetbox-dir/`에 저장됩니다.
 
-- JDBC 기반 데이터 접근을 MyBatis Mapper 방식으로 전환
-- DAO와 Repository 계층 분리
-- Service가 Repository 인터페이스에 의존하도록 변경
-- Spring Annotation 기반 Bean 등록 및 의존성 주입
-- 기존 Servlet Controller를 Spring MVC Controller로 전환
-- JSP 화면 간소화 및 외부 정적 리소스 의존성 제거
+## 기능별 화면
 
----
+### 여행지 탐색
 
-## 2. 기존 구조와 변경 구조
+제주 지역에서 관광지 유형을 선택해 검색한 결과입니다.
 
-### 기존 구조
+![제주 관광지 검색 조건과 결과 카드](docs/images/search.png)
 
-```text
-Controller (Servlet)
-    ↓
-Service
-    ↓
-DAO
-    ↓
-Database / DBUtil
-    ↓
-JDBC
-    ↓
-MySQL
+### AI 여행 채팅
+
+제주 관광지의 소개와 주소를 요청한 화면입니다.
+
+![제주 관광지 질문과 EnjoyTrip AI 답변](docs/images/ai-chat.png)
+
+### Q&A 게시판
+
+캡처용 예시 데이터로 여행 질문 3건과 제주 코스 질문에 달린 답글 2건을 등록했습니다.
+
+![제주, 부산, 경주 여행 질문이 등록된 Q&A 목록](docs/images/qna-list.png)
+
+![제주 동쪽 당일 코스 질문과 두 회원의 답글](docs/images/qna-detail.png)
+
+## 기술 스택
+
+- 프런트엔드 · Vue 3, Vue Router, Vite, Axios, pnpm
+- 백엔드 · Java 25, Spring Boot 4.1.2, Spring MVC, Spring AI, MyBatis, Maven Wrapper
+- 데이터베이스 · MySQL
+- 외부 서비스 · 한국관광공사 국문 관광정보 서비스, OpenAI 또는 호환 게이트웨이
+
+## 로컬 실행
+
+JDK 25, Node.js 22.18 이상인 22.x 또는 24.12 이상, pnpm, MySQL을 준비합니다. 아래 명령은 Windows PowerShell 기준입니다.
+
+### 1. MySQL과 환경 변수 준비
+
+MySQL을 실행하고 관리자 계정으로 다음 SQL을 실행합니다. 아래 접속 정보는 프로젝트의 로컬 개발 기본값입니다.
+
+```sql
+CREATE DATABASE IF NOT EXISTS ssafy_gear
+  CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER IF NOT EXISTS 'ssafy'@'localhost' IDENTIFIED BY 'ssafy';
+GRANT ALL PRIVILEGES ON ssafy_gear.* TO 'ssafy'@'localhost';
 ```
 
-기존에는 DAO가 SQL 실행, Connection 관리, ResultSet 매핑 및 트랜잭션 처리를 담당했습니다.
+Spring Boot는 실행할 때 [schema.sql](src/main/resources/schema.sql)을 적용해 필요한 테이블을 생성합니다. MySQL 접속 주소와 계정 기본값은 [application.properties](src/main/resources/application.properties)에서 확인할 수 있습니다.
 
-또한 Controller와 Service에서 객체를 직접 생성하여 연결하는 방식이었습니다.
+저장소 루트에서 [환경 변수 예시](.env.example)를 복사합니다. 기존 `.env`가 있다면 그 파일에 값을 설정하세요.
 
-### 변경 구조
-
-```text
-Controller
-    ↓
-Service
-    ↓
-Repository (Interface)
-    ↓
-RepositoryImpl
-    ↓
-DAO (MyBatis Mapper)
-    ↓
-Mapper XML
-    ↓
-MySQL
+```powershell
+Copy-Item .env.example .env
 ```
 
-Spring Container를 통해 각 객체를 관리하고 생성자 주입 방식으로 의존성을 연결하도록 변경했습니다.
+| 변수 | 용도 |
+| --- | --- |
+| `TOUR_API_KEY` | 공공데이터포털에서 발급받은 관광공사 API 인증키(Decoding) |
+| `OPENAI_API_KEY` | Spring AI에 연결할 모델 제공자의 API 키 |
+| `OPENAI_BASE_URL` | 커스텀 게이트웨이 주소. 게이트웨이가 `/v1/chat/completions`를 사용하는 경우 기본 주소는 `/v1`까지 입력합니다. |
 
----
+### 2. Spring Boot 실행
 
-## 3. 계층별 역할 및 변경 사항
+저장소 루트에서 실행합니다.
 
-### 3.1 Controller
-
-기존 `HttpServlet` 기반 Controller를 Spring MVC 구조로 변경했습니다.
-
-| 기존 방식 | 변경 방식 |
-|---|---|
-| `extends HttpServlet` | 제거 |
-| `@WebServlet` | `@RestController`, `@Controller` |
-| `doGet()`, `doPost()` | `@GetMapping`, `@PostMapping` |
-| `req.getParameter()` | `@RequestParam` |
-| 직접 JSON 직렬화 | Spring HTTP 메시지 변환기 |
-| 직접 객체 생성 | 생성자 주입 |
-
-Controller별 변경 사항:
-
-- `HomeController`: `@Controller` 적용 및 JSP View 반환
-- `MemberController`: `@RestController` 적용 및 MemberService 주입
-- `TourController`: `@RestController` 적용 및 관광공사 API 응답 처리
-
-### 3.2 Service
-
-Service는 비즈니스 로직을 담당합니다.
-
-기존에는 `MemberDao`를 직접 의존했지만, 변경 후에는 `MemberRepository` 인터페이스에 의존하도록 수정했습니다.
-
-```java
-@Service
-public class MemberService {
-
-    private final MemberRepository repository;
-
-    public MemberService(MemberRepository repository) {
-        this.repository = repository;
-    }
-}
+```powershell
+.\mvnw.cmd spring-boot:run
 ```
 
-주요 책임:
+- [Swagger UI](http://localhost:8080/swagger-ui.html)
+- [OpenAPI JSON](http://localhost:8080/v3/api-docs)
 
-- 회원가입 및 입력값 검증
-- 로그인 및 비밀번호 검증
-- 회원 정보 조회 및 수정
-- 회원 탈퇴
-- 비밀번호 재설정 요청 및 처리
+### 3. Vue 개발 서버 실행
 
-DB 접근 기술이나 Mapper 구현 방식에 직접 의존하지 않도록 변경했습니다.
+새 터미널에서 실행합니다.
 
-### 3.3 Repository
-
-Service와 데이터 접근 계층 사이의 추상화 계층입니다.
-
-Repository 인터페이스는 Service에서 사용할 데이터 접근 기능을 정의합니다.
-
-```java
-public interface MemberRepository {
-
-    MemberAccount findByEmail(String email);
-
-    MemberAccount findById(long id);
-
-    void create(String email, String name, String hash);
-
-    void update(long id, String name, String region);
-
-    void delete(long id);
-
-    void issueReset(
-        long id,
-        String tokenHash,
-        Instant now,
-        Instant expiresAt
-    );
-
-    boolean resetPassword(
-        String tokenHash,
-        String passwordHash,
-        Instant now
-    );
-}
+```powershell
+cd frontend
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
-`MemberRepositoryImpl`은 해당 인터페이스를 구현하며 실제 데이터 접근 작업을 수행합니다.
+[Vue 개발 서버](http://localhost:5173)를 열면 관광지 탐색 화면이 나옵니다. [Vite 설정](frontend/vite.config.js)이 브라우저의 `/api/*`와 `/ai/*` 요청을 `localhost:8080`의 Spring Boot로 전달합니다.
 
-주요 책임:
+AI 채팅은 **서울 관광지 목록을 보여줘**로 먼저 관광지 조회를 확인할 수 있습니다. 목록에 나온 실제 ID로 **ID 번호 소개해 줘**를 입력하면 상세 조회가 실행되고, 소개 원문이 있는 관광지는 AI 요약을 요청합니다.
 
-- MyBatis Mapper 호출
-- 여러 SQL을 하나의 작업으로 조합
-- 트랜잭션 관리
-- DB 예외 변환
+## 프로젝트 구조
 
-Spring 연동 이후에는 `SqlSessionFactory`를 직접 사용하지 않고 Mapper를 생성자 주입받도록 변경했습니다.
+| 경로 | 역할 |
+| --- | --- |
+| `frontend/src/views/` | 홈·회원, 여행지 탐색, AI 채팅, Q&A 화면 |
+| `frontend/src/router/`, `frontend/src/composables/` | Vue 라우팅과 회원 세션 상태 |
+| `frontend/restapi/index.js` | `/api`를 사용하는 공통 Axios 인스턴스 |
+| `src/main/java/com/enjoytrip/web/controller/` | Spring MVC 진입점과 HTTP 응답 |
+| `src/main/java/com/enjoytrip/web/service/`, `planner/`, `tool/` | 회원 로직, TourAPI 연동, 채팅 요청 분류 및 관광지 조회 |
+| `src/main/java/com/enjoytrip/web/repository/`, `dao/` | 회원 저장소와 MyBatis 매퍼 |
+| `src/main/resources/` | 애플리케이션 설정, DB 스키마, MyBatis XML, AI 프롬프트 |
+| `src/main/webapp/WEB-INF/views/`, `src/main/resources/static/` | 기존 JSP 홈과 정적 채팅 화면 |
 
-```java
-@Repository
-public class MemberRepositoryImpl implements MemberRepository {
+## API 요약
 
-    private final MemberDao dao;
+| 메서드 | 경로 | 용도 |
+| --- | --- | --- |
+| GET | `/api/tour/{operation}` | 관광지 조회. `areaBasedList2`로 지역별 목록을 조회합니다. |
+| GET | `/api/members/session`, `/api/members/me` | 세션·CSRF 토큰 또는 로그인 회원 정보 조회 |
+| POST | `/api/members/{action}` | `signup`, `login`, `logout`, `update`, `delete`, `password-request`, `password-reset` |
+| POST | `/ai/chat` | `{"message":"..."}`를 받아 `{"answer":"..."}` 반환 |
+| GET, POST | `/api/qna` | 질문 목록 조회, 질문 등록 |
+| GET, PUT, DELETE | `/api/qna/{id}` | 질문 상세 조회, 수정, 삭제 |
+| GET, POST | `/api/qna/{id}/replies` | 답글 목록 조회, 답글 등록 |
 
-    public MemberRepositoryImpl(MemberDao dao) {
-        this.dao = dao;
-    }
-}
+Swagger 등에서 회원과 Q&A의 변경 API를 직접 호출할 때는 `GET /api/members/session`에서 받은 `csrf`를 `X-CSRF-Token` 헤더에 담고 같은 세션 쿠키를 사용합니다. 로그인이나 회원가입으로 세션이 바뀌면 토큰을 다시 조회합니다.
+
+## 빌드 및 테스트
+
+```powershell
+# 저장소 루트
+.\mvnw.cmd test
+
+# 프런트엔드
+cd frontend
+pnpm build
 ```
 
-### 3.4 DAO (MyBatis Mapper)
-
-기존 JDBC DAO를 MyBatis Mapper Interface 방식으로 변경했습니다.
-
-기존에는 Java 코드 내부에서 SQL 작성, PreparedStatement 실행, ResultSet 매핑을 수행했습니다.
-
-변경 후에는 다음과 같이 역할을 분리했습니다.
-
-- `MemberDao.java`: SQL 실행 메서드 선언
-- `MemberMapper.xml`: 실제 SQL 작성 및 결과 매핑
-
-Mapper Interface와 XML의 namespace 및 SQL id를 연결하여 사용합니다.
-
-MyBatis Mapper는 `@MapperScan`을 통해 Spring Bean으로 등록합니다.
-
-### 3.5 DTO
-
-기존 `Member` Record는 유지하고 인증에 필요한 회원 정보를 별도 DTO로 분리했습니다.
-
-```text
-model
-├── Member.java
-└── MemberAccount.java
-```
-
-`Member`는 일반 회원 정보를 표현하고, `MemberAccount`는 비밀번호 해시와 인증 버전 등의 인증 관련 정보를 함께 전달합니다.
-
----
-
-## 4. Spring Annotation 적용
-
-각 계층의 역할에 맞춰 Spring Annotation을 적용했습니다.
-
-| Annotation | 적용 클래스 | 역할 |
-|---|---|---|
-| `@SpringBootApplication` | Main Application | Spring Boot 애플리케이션 실행 및 자동 설정 |
-| `@MapperScan` | Main Application | MyBatis Mapper 패키지 스캔 |
-| `@RestController` | API Controller | REST API 처리 |
-| `@Controller` | HomeController | JSP View 반환 |
-| `@RequestMapping` | Controller | 공통 URL 매핑 |
-| `@GetMapping` | Controller | GET 요청 매핑 |
-| `@PostMapping` | Controller | POST 요청 매핑 |
-| `@Service` | Service | 비즈니스 로직 Bean 등록 |
-| `@Repository` | Repository 구현체 | 데이터 접근 계층 Bean 등록 |
-| `@Component` | ResetOutbox | 일반 Spring Bean 등록 |
-| `@Transactional` | 트랜잭션 처리 메서드 | 트랜잭션 관리 |
-| `@Value` | TourController | 환경 설정값 주입 |
-
-### Main Application 설정
-
-```java
-@SpringBootApplication
-@MapperScan("com.enjoytrip.web.dao")
-public class EnjoyTripApplication {
-
-    public static void main(String[] args) {
-        SpringApplication.run(EnjoyTripApplication.class, args);
-    }
-}
-```
-
-`@MapperScan`을 통해 DAO 패키지의 Mapper Interface를 Spring Bean으로 등록합니다.
-
-일반적인 의존성 연결은 생성자 주입 방식을 사용합니다.
-
----
-
-## 5. 트랜잭션 관리 변경
-
-기존 JDBC에서는 Connection의 `setAutoCommit(false)`, `commit()`, `rollback()`을 직접 호출했습니다.
-
-MyBatis 및 Spring 연동 후에는 Spring의 트랜잭션 관리 기능을 사용하도록 변경했습니다.
-
-특히 비밀번호 재설정 기능은 여러 SQL 작업을 하나의 트랜잭션으로 처리합니다.
-
-### 비밀번호 재설정 요청
-
-```text
-issueReset()
-    │
-    ├── 기존 재설정 토큰 삭제
-    ├── 신규 토큰 INSERT
-    │
-    └── COMMIT
-```
-
-### 비밀번호 재설정
-
-```text
-resetPassword()
-    │
-    ├── 유효한 토큰 조회 (SELECT FOR UPDATE)
-    ├── 회원 비밀번호 변경
-    ├── auth_version 증가
-    ├── 사용한 토큰 삭제
-    │
-    └── COMMIT
-```
-
-`@Transactional`을 적용하여 트랜잭션을 관리합니다.
-
-MyBatis-Spring이 현재 트랜잭션에 연결된 SqlSession과 Connection을 관리하므로 직접 세션을 생성하거나 종료할 필요가 없습니다.
-
----
-
-## 6. Controller 변경
-
-기존 Servlet 방식에서 Spring MVC 방식으로 전환했습니다.
-
-### HomeController
-
-기존 `RequestDispatcher.forward()` 대신 View 이름을 반환합니다.
-
-```java
-@Controller
-public class HomeController {
-
-    @GetMapping({"/", "/home"})
-    public String home() {
-        return "home";
-    }
-}
-```
-
-### MemberController
-
-회원 API를 Spring MVC 방식으로 변경했습니다.
-
-주요 API:
-
-| Method | URL | 기능 |
-|---|---|---|
-| GET | `/api/members/session` | 세션 및 CSRF 토큰 조회 |
-| GET | `/api/members/me` | 현재 회원 조회 |
-| POST | `/api/members/signup` | 회원가입 |
-| POST | `/api/members/login` | 로그인 |
-| POST | `/api/members/logout` | 로그아웃 |
-| POST | `/api/members/update` | 회원 정보 수정 |
-| POST | `/api/members/delete` | 회원 탈퇴 |
-| POST | `/api/members/password-request` | 비밀번호 재설정 요청 |
-| POST | `/api/members/password-reset` | 비밀번호 재설정 |
-
-기존 세션 기반 인증과 CSRF 검증 로직은 유지했습니다.
-
-### TourController
-
-한국관광공사 TourAPI를 호출하는 기존 Servlet을 Spring REST Controller로 변경했습니다.
-
-주요 API:
-
-| Method | URL | 기능 |
-|---|---|---|
-| GET | `/api/tour/ldongCode2` | 법정동 코드 조회 |
-| GET | `/api/tour/areaBasedList2` | 지역 기반 관광정보 조회 |
-| GET | `/api/tour/detailCommon2` | 관광지 공통정보 조회 |
-| GET | `/api/tour/detailIntro2` | 관광지 소개정보 조회 |
-
-`@PathVariable`, `@RequestParam`으로 요청값을 전달받고 `ResponseEntity`로 응답하도록 변경했습니다.
-
-TourAPI 인증키는 `TOUR_API_KEY` 환경변수에서 주입받습니다.
-
----
-
-## 7. 화면 구조 변경
-
-기존 EnjoyTrip 화면은 여러 CSS 및 JavaScript 파일과 Bootstrap, Lucide 등의 외부 라이브러리를 사용했습니다.
-
-이번 마이그레이션에서는 화면 구조를 단순화하고 `home.jsp` 하나에 CSS와 JavaScript를 포함하도록 변경했습니다.
-
-주요 변경 사항:
-
-- 기존 Bootstrap 및 Lucide 의존성 제거
-- 외부 CSS 파일 의존성 제거
-- 외부 JavaScript 파일 의존성 제거
-- 회원가입 및 로그인 화면 단순화
-- 지역 및 테마별 관광지 검색 UI 유지
-- 검색 결과 카드 출력
-- Spring Controller API 연동
-
-기존 지도 표시, 경로 최적화 등 일부 기능은 간소화 과정에서 화면에서 제외했습니다.
-
----
-
-## 8. 최종 패키지 구조
-
-```text
-src/main
-├── java
-│   └── com/enjoytrip/web
-│       ├── EnjoyTripApplication.java
-│       │
-│       ├── controller
-│       │   ├── HomeController.java
-│       │   ├── MemberController.java
-│       │   └── TourController.java
-│       │
-│       ├── dao
-│       │   └── MemberDao.java
-│       │
-│       ├── model
-│       │   ├── Member.java
-│       │   └── MemberAccount.java
-│       │
-│       ├── repository
-│       │   ├── MemberRepository.java
-│       │   └── MemberRepositoryImpl.java
-│       │
-│       ├── service
-│       │   ├── MemberService.java
-│       │   ├── ResetOutbox.java
-│       │   └── ...
-│       │
-│       └── util
-│           └── ...
-│
-├── resources
-│   ├── application.properties
-│   └── mappers
-│       └── MemberMapper.xml
-│
-└── webapp
-    └── WEB-INF
-        └── views
-            └── home.jsp
-```
-
----
-
-## 9. 향후 정리 및 확인 사항
-
-- [ ] 기존 JDBC DAO 및 SQL 실행 코드 제거
-- [ ] `Database`, `DBUtil` 사용처 확인 후 제거
-- [ ] 기존 JDBC 기반 테스트 코드 정리 또는 Spring 통합 테스트로 전환
-- [ ] 회원가입 및 로그인 기능 검증
-- [ ] Mapper XML과 DTO 매핑 검증
-- [ ] 비밀번호 재설정 트랜잭션 및 롤백 검증
-- [ ] 세션 및 CSRF 검증
-- [ ] TourAPI 연동 및 API Key 설정 확인
-- [ ] JSP View Resolver 및 실행 환경 확인
-
----
-
-## 10. 기대 효과
-
-이번 리팩토링을 통해 다음과 같은 구조적 개선을 진행했습니다.
-
-1. **계층별 책임 분리**: Controller, Service, Repository, Mapper의 역할을 구분했습니다.
-2. **의존성 역전**: Service가 구체적인 MyBatis 구현체가 아닌 Repository 인터페이스에 의존하도록 변경했습니다.
-3. **SQL 관리 개선**: Java 코드와 SQL을 분리하여 Mapper XML에서 관리하도록 변경했습니다.
-4. **객체 관리 자동화**: 직접 객체를 생성하던 방식에서 Spring Container 기반의 의존성 주입 방식으로 전환했습니다.
-5. **트랜잭션 관리 개선**: 직접 Connection을 제어하던 방식에서 Spring의 선언적 트랜잭션 관리 방식으로 전환했습니다.
-6. **유지보수성 개선**: 추후 데이터 접근 기술이나 비즈니스 로직이 변경되더라도 계층별 변경 범위를 최소화할 수 있도록 구조를 개선했습니다.
-
+Vue 빌드 결과는 `frontend/dist/`에 생성됩니다.

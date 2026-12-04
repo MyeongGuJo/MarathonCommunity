@@ -18,6 +18,11 @@ const router = createRouter({
           name: 'search',
           component: SearchView
         },
+        {
+          path: 'qna',
+          name: 'qna',
+          component: () => import('@/views/QnaView.vue'),
+        },
       ]
     },
     {
