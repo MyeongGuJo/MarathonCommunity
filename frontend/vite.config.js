@@ -1,9 +1,12 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   plugins: [vue()],
-  base: '/vue-app/',
+
+  // 개발 환경은 루트(/), 배포 환경은 /vue-app/
+  base: command === 'serve' ? '/' : '/vue-app/',
+
   server: {
     port: 5173,
     proxy: {
@@ -13,8 +16,9 @@ export default defineConfig({
       },
     },
   },
+
   build: {
     outDir: '../src/main/resources/static/vue-app',
     emptyOutDir: true,
   },
-})
+}))
