@@ -4,7 +4,7 @@ import vue from '@vitejs/plugin-vue'
 
 export default defineConfig({
   plugins: [vue()],
-  base: '/vue-app/',
+  base: '/',
   server: {
     port: 5173,
     proxy: {
@@ -19,7 +19,7 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: '../src/main/resources/static/vue-app',
-    emptyOutDir: true,
+    outDir: '../src/main/resources/static',
+    emptyOutDir: false,
   },
 })
