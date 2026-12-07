@@ -1,0 +1,22 @@
+package com.enjoytrip.web.repository;
+
+import java.util.List;
+
+import com.enjoytrip.web.model.BoardPost;
+
+public interface BoardRepository {
+
+    long countPosts(String region, String keyword);
+
+    List<BoardPost> findPosts(String region, String keyword, int offset, int pageSize);
+
+    BoardPost findById(long postId);
+
+    long create(BoardPost post);
+
+    boolean update(long postId, long memberId, Long marathonId, String region, String title, String content);
+
+    boolean delete(long postId, long memberId);
+
+    void increaseViewCount(long postId);
+}

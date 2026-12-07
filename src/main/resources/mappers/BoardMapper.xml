@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!DOCTYPE mapper
+    PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.enjoytrip.web.dao.BoardDao">
+
+    <resultMap id="boardPostMap" type="com.enjoytrip.web.model.BoardPost">
+        <id property="postId" column="post_id"/>
+        <result property="memberId" column="member_id"/>
+        <result property="marathonId" column="marathon_id"/>
+        <result property="authorName" column="author_name"/>
+        <result property="region" column="region"/>
+        <result property="title" column="title"/>
+        <result property="content" column="content"/>
+        <result property="viewCount" column="view_count"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+        <association property="marathonSummary" javaType="com.enjoytrip.web.model.MarathonSummary">
+            <id property="marathonId" column="summary_marathon_id"/>
+            <result property="name" column="summary_marathon_name"/>
+            <result property="eventDate" column="summary_event_date"/>
+            <result property="location" column="summary_location"/>
+            <result property="detailUrl" column="summary_detail_url"/>
+        </association>
+    </resultMap>
+
+    <sql id="postFilters">
+        <where>
+            <if test="region != null and region != ''">
+                <choose>
+                    <when test="region == '전국'">
+                        1 = 1
+                    </when>
+                    <otherwise>
+                        bp.region = #{region}
+                    </otherwise>
+                </choose>
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (
+                    bp.title LIKE CONCAT('%', #{keyword}, '%')
+                    OR bp.content LIKE CONCAT('%', #{keyword}, '%')
+                )
+            </if>
+        </where>
+    </sql>
+
+    <sql id="postSelectColumns">
+        bp.post_id,
+        bp.member_id,
+        bp.marathon_id,
+        bp.author_name,
+        bp.region,
+        bp.title,
+        bp.content,
+        bp.view_count,
+        bp.created_at,
+        bp.updated_at,
+        m.id AS summary_marathon_id,
+        m.name AS summary_marathon_name,
+        m.start_date AS summary_event_date,
+        CONCAT_WS(' · ',
+            NULLIF(TRIM(m.region), ''),
+            NULLIF(TRIM(m.venue), ''),
+            NULLIF(TRIM(m.address), '')
+        ) AS summary_location,
+        m.official_site AS summary_detail_url
+    </sql>
+
+    <select id="countPosts" resultType="long">
+        SELECT COUNT(*)
+        FROM board_posts bp
+        <include refid="postFilters"/>
+    </select>
+
+    <select id="findPosts" resultMap="boardPostMap">
+        SELECT <include refid="postSelectColumns"/>
+        FROM board_posts bp
+        LEFT JOIN marathons m ON m.id = bp.marathon_id
+        <include refid="postFilters"/>
+        ORDER BY bp.created_at DESC, bp.post_id DESC
+        LIMIT #{pageSize} OFFSET #{offset}
+    </select>
+
+    <select id="findById" resultMap="boardPostMap">
+        SELECT <include refid="postSelectColumns"/>
+        FROM board_posts bp
+        LEFT JOIN marathons m ON m.id = bp.marathon_id
+        WHERE bp.post_id = #{postId}
+    </select>
+
+    <insert id="insert"
+            parameterType="com.enjoytrip.web.model.BoardPost"
+            useGeneratedKeys="true"
+            keyProperty="postId"
+            keyColumn="post_id">
+        INSERT INTO board_posts(member_id, marathon_id, author_name, region, title, content)
+        VALUES(#{memberId}, #{marathonId}, #{authorName}, #{region}, #{title}, #{content})
+    </insert>
+
+    <update id="update">
+        UPDATE board_posts
+        SET marathon_id = #{marathonId},
+            region = #{region},
+            title = #{title},
+            content = #{content}
+        WHERE post_id = #{postId}
+          AND member_id = #{memberId}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM board_posts
+        WHERE post_id = #{postId}
+          AND member_id = #{memberId}
+    </delete>
+
+    <update id="increaseViewCount">
+        UPDATE board_posts
+        SET view_count = view_count + 1
+        WHERE post_id = #{postId}
+    </update>
+
+</mapper>

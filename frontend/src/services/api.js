@@ -1,0 +1,80 @@
+import { reactive } from 'vue'
+
+export const authState = reactive({
+  member: null,
+  csrf: null,
+  loaded: false,
+})
+
+async function responseData(response) {
+  const text = await response.text()
+  let data = {}
+  if (text) {
+    try {
+      data = JSON.parse(text)
+    } catch {
+      data = { message: text }
+    }
+  }
+  if (!response.ok) {
+    throw new Error(data.message || data.detail || `요청에 실패했습니다. (${response.status})`)
+  }
+  return data
+}
+
+export async function refreshSession() {
+  const response = await fetch('/api/members/session', {
+    credentials: 'same-origin',
+    cache: 'no-store',
+  })
+  const data = await responseData(response)
+  authState.member = data.member || null
+  authState.csrf = data.csrf || null
+  authState.loaded = true
+  return data
+}
+
+export async function memberRequest(path, values = {}) {
+  if (!authState.csrf) await refreshSession()
+  const response = await fetch(`/api/members/${path}`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+      'X-CSRF-Token': authState.csrf,
+    },
+    body: new URLSearchParams(values),
+  })
+  const data = await responseData(response)
+  await refreshSession()
+  return data
+}
+
+export async function communityRequest(path, options = {}) {
+  const method = (options.method || 'GET').toUpperCase()
+  const headers = { ...(options.headers || {}) }
+  const init = {
+    ...options,
+    method,
+    credentials: 'same-origin',
+    headers,
+  }
+  if (options.body !== undefined && typeof options.body !== 'string') {
+    headers['Content-Type'] = 'application/json'
+    init.body = JSON.stringify(options.body)
+  }
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    if (!authState.csrf) await refreshSession()
+    headers['X-CSRF-Token'] = authState.csrf
+  }
+  const response = await fetch(`/api/community/posts${path}`, init)
+  return responseData(response)
+}
+
+export async function marathonOptionsRequest() {
+  const response = await fetch('/api/marathons/options', {
+    credentials: 'same-origin',
+    cache: 'no-store',
+  })
+  return responseData(response)
+}

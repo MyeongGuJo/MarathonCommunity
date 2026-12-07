@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>AI 여행 채팅 · EnjoyTrip</title>
+    <link rel="stylesheet" href="ai-chat.css">
+    <script src="ai-chat.js" defer></script>
+</head>
+<body>
+    <header class="site-header">
+        <nav class="nav" aria-label="주 메뉴">
+            <a class="brand" href="./">EnjoyTrip</a>
+            <div class="nav-links">
+                <a href="./#explore">여행지 탐색</a>
+                <a href="ai-chat.html" aria-current="page">AI 여행 채팅</a>
+            </div>
+        </nav>
+    </header>
+
+    <main class="chat">
+        <header class="chat-heading">
+            <h1>AI 여행 채팅</h1>
+            <button type="button" id="reset" hidden>새 대화</button>
+        </header>
+
+        <div class="chat-panel">
+            <div id="welcome" class="welcome">
+                <div class="welcome-banner">
+                    <div class="welcome-copy">
+                        <h2>어디로 떠나고 싶으세요?</h2>
+                        <p>서울·부산은 물론 전국 관광지를 찾아보고, 궁금한 곳의 소개와 주소를 확인하세요.</p>
+                    </div>
+                    <div class="compass" aria-hidden="true">
+                        <span class="north">N</span>
+                        <span class="east">E</span>
+                        <span class="south">S</span>
+                        <span class="west">W</span>
+                        <i class="needle"></i>
+                    </div>
+                </div>
+
+                <div class="examples">
+                    <h3>이런 질문으로 시작해 보세요</h3>
+                    <div class="prompt-list">
+                        <button type="button" data-question="서울 관광지 목록을 보여줘.">
+                            <span class="place">서울</span>
+                            <span>관광지 목록 둘러보기</span>
+                        </button>
+                        <button type="button" data-question="부산 관광지 한 곳을 소개해 줘.">
+                            <span class="place">부산</span>
+                            <span>관광지 한 곳 소개받기</span>
+                        </button>
+                        <button type="button" data-question="서울 관광지 한 곳의 소개와 주소를 알려줘.">
+                            <span class="place">서울</span>
+                            <span>여행지 소개와 주소 보기</span>
+                        </button>
+                        <button type="button" data-question="제주도 관광지 한 곳을 소개해 줘.">
+                            <span class="place">제주</span>
+                            <span>전국 다른 지역 둘러보기</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="messages" class="messages" role="log" aria-label="대화 내용" aria-live="polite" tabindex="0" hidden></div>
+
+            <form id="composer" class="composer">
+                <label class="sr-only" for="question">여행 질문</label>
+                <div class="input-row">
+                    <textarea id="question" rows="2" maxlength="500" placeholder="예: 부산 관광지 한 곳을 소개해 줘"></textarea>
+                    <button id="send" class="send" type="submit" disabled>보내기</button>
+                </div>
+                <div class="composer-notes">
+                    <span id="chat-status" role="status">자료 제공 · 한국관광공사</span>
+                    <span class="key-hint">Enter 전송 · Shift+Enter 줄바꿈</span>
+                </div>
+            </form>
+        </div>
+    </main>
+</body>
+</html>
