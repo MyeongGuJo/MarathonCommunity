@@ -1,89 +1,60 @@
-<template>
-  <header>
-    <nav class="nav">
-      <RouterLink :to="{name: 'search'}" class="logo">EnjoyTrip</RouterLink>
-
-      <div class="nav-right">
-        <RouterLink :to="{ name: 'qna' }">Q&A</RouterLink>
-        <span id="memberName">{{ currentMember ? `${currentMember.name}님` : '비회원' }}</span>
-        <button v-if="currentMember" id="logoutButton" type="button" @click="handleLogout">로그아웃</button>
-        <a v-else href="#account" id="accountLink">로그인</a>
-      </div>
-    </nav>
-  </header>
-
-  <RouterView />
-
-  <footer>
-    EnjoyTrip · 대한민국 국내 여행 탐색 서비스
-  </footer>
-</template>
-
 <script setup>
 import { onMounted } from 'vue'
-import { RouterLink, RouterView } from 'vue-router'
-import { useMember } from '@/composables/useMember'
+import { RouterLink, RouterView, useRoute } from 'vue-router'
+import { authState, memberRequest, refreshSession } from './services/api'
 
-const { currentMember, loadSession, logout } = useMember()
-
-async function handleLogout() {
-  try {
-    await logout()
-    alert('로그아웃되었습니다.')
-  } catch (error) {
-    alert(error.message)
-  }
-}
+const route = useRoute()
 
 onMounted(() => {
-  loadSession().catch((error) => {
-    console.error('세션 확인 실패:', error)
-  })
+  refreshSession().catch((error) => console.error('세션 확인 실패:', error))
 })
+
+async function logout() {
+  try {
+    await memberRequest('logout')
+    await refreshSession()
+    if (route.path.startsWith('/community/write') || route.path.endsWith('/edit')) {
+      window.location.href = '/community'
+    }
+  } catch (error) {
+    window.alert(error.message)
+  }
+}
 </script>
 
+<template>
+  <div class="app-shell">
+    <header class="site-header">
+      <div class="nav-wrap">
+        <RouterLink class="brand" to="/">
+          <span class="brand-mark">M</span>
+          <span>마라토너</span>
+        </RouterLink>
+        <nav class="main-nav" aria-label="주요 메뉴">
+          <RouterLink to="/community">커뮤니티</RouterLink>
+          <a href="/#about">서비스 소개</a>
+        </nav>
+        <div class="nav-actions">
+          <template v-if="authState.member">
+            <span class="nav-member">{{ authState.member.name }}님</span>
+            <button class="button button-quiet button-small" @click="logout">로그아웃</button>
+          </template>
+          <RouterLink v-else class="button button-dark button-small" to="/account">로그인 / 회원가입</RouterLink>
+          <RouterLink class="button button-accent button-small write-shortcut" to="/community/write">글쓰기 <span>↗</span></RouterLink>
+        </div>
+      </div>
+    </header>
 
-<style scoped>
-header {
-  height: 68px;
-  background: white;
-  border-bottom: 1px solid #e5e9ef;
-}
+    <main>
+      <RouterView />
+    </main>
 
-.nav {
-  max-width: 1100px;
-  height: 100%;
-  margin: auto;
-  padding: 0 20px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.logo {
-  font-size: 23px;
-  font-weight: 800;
-  color: #2563eb;
-  text-decoration: none;
-}
-
-.nav-right {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.nav-right button {
-  border: 0;
-  background: transparent;
-  padding: 9px 12px;
-}
-
-footer {
-  padding: 25px;
-  text-align: center;
-  background: #1e293b;
-  color: white;
-  font-size: 13px;
-}
-</style>
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <RouterLink class="brand brand-footer" to="/"><span class="brand-mark">M</span><span>마라토너</span></RouterLink>
+        <p>함께 달리고, 함께 나누는 러너 커뮤니티</p>
+        <span>RUN TOGETHER · MARATHONER</span>
+      </div>
+    </footer>
+  </div>
+</template>

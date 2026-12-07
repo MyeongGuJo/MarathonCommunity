@@ -1,364 +1,90 @@
-<template>
-  <main>
-    <div class="hero">
-        <h1>
-            대한민국의 여행지를<br>
-            쉽고 편하게 찾아보세요.
-        </h1>
-
-        <p>
-            지역과 여행 테마를 선택하고<br>
-            나에게 맞는 국내 여행지를 발견해 보세요.
-        </p>
-
-        <div class="hero-actions">
-            <RouterLink class="primary" :to="{name: 'search'}">여행지 탐색하기</RouterLink>
-            <RouterLink class="chat-link" :to="{name: 'ai-chat'}">AI 여행 채팅</RouterLink>
-            </div>
-    </div>
-
-    <RouterView/>
-    <!-- 회원 관리 -->
-    <section id="account">
-        <div class="container">
-
-            <div class="section-title">
-                <h2>회원 서비스</h2>
-                <p>EnjoyTrip 회원으로 가입하고 여행을 시작하세요.</p>
-            </div>
-
-            <div class="account-box" id="accountBox" v-if="!currentMember">
-
-                <div class="account-forms">
-
-                    <form id="loginForm" @submit.prevent="handleLogin">
-                        <h3>로그인</h3>
-
-                        <input
-                            type="email"
-                            id="loginEmail"
-                            v-model="loginEmail"
-                            placeholder="이메일"
-                            required
-                        >
-
-                        <input
-                            type="password"
-                            id="loginPassword"
-                            v-model="loginPassword"
-                            placeholder="비밀번호"
-                            required
-                        >
-
-                        <button type="submit" class="primary" :disabled="isSubmitting">
-                            로그인
-                        </button>
-
-                        <p class="message" id="loginMessage">{{ loginMessage }}</p>
-                    </form>
-
-                    <form id="signupForm" @submit.prevent="handleSignup">
-                        <h3>회원가입</h3>
-
-                        <input
-                            type="text"
-                            id="signupName"
-                            v-model="signupName"
-                            placeholder="이름"
-                            required
-                        >
-
-                        <input
-                            type="email"
-                            id="signupEmail"
-                            v-model="signupEmail"
-                            placeholder="이메일"
-                            required
-                        >
-
-                        <input
-                            type="password"
-                            id="signupPassword"
-                            v-model="signupPassword"
-                            placeholder="비밀번호"
-                            required
-                        >
-
-                        <button type="submit" class="primary" :disabled="isSubmitting">
-                            가입하기
-                        </button>
-
-                        <p class="message" id="signupMessage">{{ signupMessage }}</p>
-                    </form>
-
-                </div>
-
-            </div>
-
-            <div class="account-box account-status" v-else>
-                <p><strong>{{ currentMember.name }}님</strong>으로 로그인되어 있습니다.</p>
-                <button type="button" class="primary" @click="handleLogout" :disabled="isSubmitting">
-                    로그아웃
-                </button>
-            </div>
-
-        </div>
-    </section>
-
-</main>
-</template>
-
 <script setup>
-import { onMounted, ref } from 'vue';
-import { ssafyapi } from '../../restapi';
-import { useMember } from '@/composables/useMember';
+import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
+import { authState } from '../services/api'
 
-const { currentMember, loadSession, login, signup, logout } = useMember();
-
-const tours = ref([]);
-const errorMessage = ref('');
-
-const loginEmail = ref('');
-const loginPassword = ref('');
-const loginMessage = ref('');
-
-const signupName = ref('');
-const signupEmail = ref('');
-const signupPassword = ref('');
-const signupMessage = ref('');
-
-const isSubmitting = ref(false);
-
-async function handleLogin() {
-    loginMessage.value = '';
-    isSubmitting.value = true;
-    try {
-        await login(loginEmail.value, loginPassword.value);
-        loginEmail.value = '';
-        loginPassword.value = '';
-        alert('로그인되었습니다.');
-    } catch (error) {
-        loginMessage.value = error.message;
-    } finally {
-        isSubmitting.value = false;
-    }
-}
-
-async function handleSignup() {
-    signupMessage.value = '';
-    isSubmitting.value = true;
-    try {
-        await signup(signupName.value, signupEmail.value, signupPassword.value);
-        signupName.value = '';
-        signupEmail.value = '';
-        signupPassword.value = '';
-        alert('회원가입이 완료되었습니다.');
-    } catch (error) {
-        signupMessage.value = error.message;
-    } finally {
-        isSubmitting.value = false;
-    }
-}
-
-async function handleLogout() {
-    isSubmitting.value = true;
-    try {
-        await logout();
-        alert('로그아웃되었습니다.');
-    } catch (error) {
-        alert(error.message);
-    } finally {
-        isSubmitting.value = false;
-    }
-}
-
-onMounted(async () => {
-    loadSession().catch((error) => {
-        console.error('세션 확인 실패:', error);
-    });
-});
+const greeting = computed(() => authState.member ? `${authState.member.name}님, 오늘도 좋은 러닝 되세요.` : '당신의 다음 러닝, 마라토너와 함께.')
+const featuredRegions = [
+  { name: '서울', en: 'SEOUL' },
+  { name: '부산', en: 'BUSAN' },
+  { name: '경기', en: 'GYEONGGI' },
+  { name: '강원', en: 'GANGWON' },
+  { name: '제주', en: 'JEJU' },
+  { name: '전국', en: 'ALL REGIONS' },
+]
 </script>
-<style scoped>
-        .hero {
-            padding: 85px 20px;
-            background: #eaf1ff;
-            text-align: center;
-        }
 
-        .hero h1 {
-            font-size: 38px;
-            line-height: 1.4;
-            margin: 0 0 18px;
-            color: #172554;
-        }
+<template>
+  <section class="hero-section">
+    <div class="hero-inner content-width">
+      <div class="hero-copy">
+        <p class="eyebrow eyebrow-light">RUN TOGETHER, REMEMBER FOREVER</p>
+        <h1>달리는 순간을<br /><em>우리의 이야기</em>로.</h1>
+        <p class="hero-description">대회 경험과 러닝 노하우를 나누고, 같은 지역의 러너들과 연결되는 마라톤 커뮤니티입니다.</p>
+        <div class="hero-actions">
+          <RouterLink class="button button-accent button-large" to="/community">커뮤니티 둘러보기 <span>↗</span></RouterLink>
+          <RouterLink class="hero-text-link" :to="authState.member ? '/community/write' : '/account'">{{ greeting }}</RouterLink>
+        </div>
+      </div>
+      <div class="hero-graphic" aria-hidden="true">
+        <div class="track-ring ring-one"></div>
+        <div class="track-ring ring-two"></div>
+        <div class="track-ring ring-three"></div>
+        <div class="runner-number">42.195<span>KM</span></div>
+        <div class="graphic-caption">EVERY RUN<br />HAS A STORY</div>
+        <div class="graphic-sticker">RUN<br />YOUR<br />WAY</div>
+      </div>
+    </div>
+    <div class="hero-bottomline content-width"><span>SHARE YOUR PACE</span><span>FIND YOUR PEOPLE</span><span>MAKE YOUR RECORD</span></div>
+  </section>
 
-        .hero p {
-            color: #64748b;
-            line-height: 1.8;
-            margin-bottom: 28px;
-        }
+  <section class="home-section content-width" id="about">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">WHAT IS MARATHONER</p>
+        <h2>러너에게 필요한 이야기를<br />한곳에서 나눕니다.</h2>
+      </div>
+      <p class="section-lead">기록을 공유하는 것부터 다음 대회를 준비하는 일까지.<br />마라톤을 즐기는 사람들이 함께 만드는 공간입니다.</p>
+    </div>
+    <div class="feature-grid">
+      <RouterLink class="feature-card" to="/community">
+        <span class="feature-index">01 / COMMUNITY</span>
+        <span class="feature-icon">↗</span>
+        <h3>지역별 러너 커뮤니티</h3>
+        <p>지역별 게시글에서 대회 후기와 훈련 팁, 러닝 정보를 확인하고 나눠보세요.</p>
+        <span class="feature-link">커뮤니티 바로가기 →</span>
+      </RouterLink>
+      <div class="feature-card feature-card-muted">
+        <span class="feature-index">02 / MARATHON</span>
+        <span class="feature-icon">◎</span>
+        <h3>마라톤 대회와 게시글</h3>
+        <p>대회 정보가 연결되면 관련 커뮤니티 게시글에서 대회 요약 정보를 함께 확인할 수 있습니다.</p>
+        <span class="feature-link">대회 데이터 연동 준비 중</span>
+      </div>
+      <div class="feature-card feature-card-muted">
+        <span class="feature-index">03 / RUNNER STORIES</span>
+        <span class="feature-icon">✳</span>
+        <h3>러너들의 경험 공유</h3>
+        <p>대회 참가 후기와 훈련 과정, 지역 러닝 정보를 자유롭게 나눠보세요.</p>
+        <span class="feature-link">지금 참여하기</span>
+      </div>
+    </div>
+  </section>
 
-        .hero-actions {
-            display: flex;
-            justify-content: center;
-            flex-wrap: wrap;
-            gap: 10px;
-        }
-
-        .hero-actions a {
-            display: inline-block;
-            text-decoration: none;
-        }
-
-        .chat-link {
-            padding: 11px 21px;
-            border: 1px solid #b6caf3;
-            border-radius: 7px;
-            color: #244ca0;
-            background: white;
-        }
-
-        .chat-link:hover {
-            border-color: #2563eb;
-        }
-/* 
-        section {
-            padding: 55px 0;
-        }
-
-        .section-title {
-            margin-bottom: 25px;
-        }
-
-        .section-title h2 {
-            font-size: 25px;
-            margin-bottom: 8px;
-        }
-
-        .section-title p {
-            color: #64748b;
-        }
-
-        .search-box {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 12px;
-            padding: 22px;
-            background: white;
-            border: 1px solid #e5e9ef;
-            border-radius: 12px;
-        }
-
-        .search-box select {
-            flex: 1;
-            min-width: 180px;
-            padding: 12px;
-            border: 1px solid #dce2eb;
-            border-radius: 7px;
-            background: white;
-        }
-
-        .search-box button {
-            min-width: 120px;
-        }
-
-        .result-info {
-            margin: 25px 0 15px;
-            color: #64748b;
-        }
-
-        .result-list {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-            gap: 20px;
-        }
-
-        .travel-card {
-            background: white;
-            border: 1px solid #e5e9ef;
-            border-radius: 12px;
-            overflow: hidden;
-        }
-
-        .travel-card img {
-            width: 100%;
-            height: 170px;
-            object-fit: cover;
-            background: #e2e8f0;
-        }
-
-        .travel-card-content {
-            padding: 17px;
-        }
-
-        .travel-card h3 {
-            margin: 0 0 10px;
-            font-size: 17px;
-        }
-
-        .travel-card p {
-            margin: 0;
-            color: #64748b;
-            font-size: 13px;
-            line-height: 1.6;
-        } */
-
-        .account-box {
-            max-width: 600px;
-            margin: auto;
-            padding: 25px;
-            background: white;
-            border: 1px solid #e5e9ef;
-            border-radius: 12px;
-        }
-
-        .account-forms {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 25px;
-        }
-
-        .account-forms h3 {
-            margin-top: 0;
-        }
-
-        .account-forms input {
-            width: 100%;
-            padding: 11px;
-            margin-bottom: 10px;
-            border: 1px solid #dce2eb;
-            border-radius: 6px;
-        }
-
-        .account-forms button {
-            width: 100%;
-        }
-
-        .account-status {
-            text-align: center;
-        }
-
-        .account-status p {
-            margin: 0 0 16px;
-        }
-
-        .message {
-            margin-top: 12px;
-            font-size: 13px;
-            color: #dc2626;
-        }
-
-        @media (max-width: 600px) {
-            .hero {
-                padding: 60px 15px;
-            }
-
-            .hero h1 {
-                font-size: 28px;
-            }
-
-            .account-forms {
-                grid-template-columns: 1fr;
-            }
-        }
-    </style>
+  <section class="region-section">
+    <div class="content-width">
+      <div class="section-heading compact-heading">
+        <div>
+          <p class="eyebrow">RUN IN YOUR AREA</p>
+          <h2>어느 지역에서 달리고 있나요?</h2>
+        </div>
+        <RouterLink class="plain-link" to="/community">전체 게시글 보기 ↗</RouterLink>
+      </div>
+      <div class="region-grid">
+        <RouterLink v-for="region in featuredRegions" :key="region.name" :to="{ path: '/community', query: region.name === '전국' ? {} : { region: region.name } }">
+          {{ region.name }} <span>{{ region.en }}</span>
+        </RouterLink>
+      </div>
+    </div>
+  </section>
+</template>

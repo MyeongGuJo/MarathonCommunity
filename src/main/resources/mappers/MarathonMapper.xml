@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!DOCTYPE mapper
+    PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.enjoytrip.web.dao.MarathonDao">
+
+    <resultMap id="marathonSummaryMap" type="com.enjoytrip.web.model.MarathonSummary">
+        <id property="marathonId" column="marathon_id"/>
+        <result property="name" column="name"/>
+        <result property="eventDate" column="event_date"/>
+        <result property="location" column="location"/>
+        <result property="detailUrl" column="detail_url"/>
+    </resultMap>
+
+    <select id="findOptions" resultMap="marathonSummaryMap">
+        SELECT
+            m.id AS marathon_id,
+            m.name,
+            m.start_date AS event_date,
+            CONCAT_WS(' · ',
+                NULLIF(TRIM(m.region), ''),
+                NULLIF(TRIM(m.venue), ''),
+                NULLIF(TRIM(m.address), '')
+            ) AS location,
+            m.official_site AS detail_url
+        FROM marathons m
+        ORDER BY
+            (m.start_date IS NULL) ASC,
+            m.start_date DESC,
+            m.id DESC
+    </select>
+
+    <select id="existsById" resultType="int">
+        SELECT COUNT(*)
+        FROM marathons
+        WHERE id = #{marathonId}
+    </select>
+
+</mapper>

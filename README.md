@@ -1,137 +1,160 @@
-# EnjoyTrip
+# 마라토너 (Marathoner)
 
-EnjoyTrip은 한국관광공사 TourAPI로 국내 관광지를 검색하고, AI로 관광지 소개를 읽고, Q&A 게시판에서 여행 질문과 답글을 나누는 서비스입니다. Vue SPA가 화면을 제공하고 Spring Boot가 관광지·회원·채팅·게시판 API를 제공합니다.
+지역별 러너 커뮤니티를 제공하는 Spring Boot + MyBatis + Vue 3 프로젝트입니다.
 
-## 주요 기능
+## 기술 구성
 
-| 기능 | 화면 | 동작 |
-| --- | --- | --- |
-| 관광지 탐색 | `/search` | 지역과 유형으로 관광지를 검색하고 결과를 카드로 표시합니다. |
-| 회원 | 탐색 및 Q&A 화면 하단 | 회원가입, 로그인, 로그아웃을 지원합니다. Spring 세션으로 로그인 상태를 유지합니다. |
-| AI 여행 채팅 | `/ai-chat` | 지역별 관광지 목록을 조회하거나 관광지 ID로 상세 정보를 조회합니다. 상세 정보에 소개 원문이 있으면 Spring AI가 요약합니다. |
-| Q&A | `/qna` | 질문 목록·상세·답글은 누구나 볼 수 있습니다. 로그인 회원은 질문과 답글을 등록할 수 있고, 질문 작성자는 자신의 글을 수정·삭제할 수 있습니다. 질문을 삭제하면 해당 답글도 함께 삭제됩니다. |
+- Backend: Spring Boot 4, Java 25, Spring MVC REST API
+- Persistence: MyBatis Mapper / Repository 계층 / MySQL
+- Frontend: Vue 3, Vue Router 4, Vite
+- Authentication: 기존 `/api/members` 세션 기반 회원 API 재사용
 
-회원 정보 조회·수정·탈퇴 및 비밀번호 재설정은 백엔드 API에서 제공됩니다. 개발 환경에서 비밀번호 재설정 코드는 이메일 대신 서버 작업 디렉터리의 `resetbox-dir/`에 저장됩니다.
+## 프로젝트 구조
 
-## 기능별 화면
-
-### 여행지 탐색
-
-제주 지역에서 관광지 유형을 선택해 검색한 결과입니다.
-
-![제주 관광지 검색 조건과 결과 카드](docs/images/search.png)
-
-### AI 여행 채팅
-
-제주 관광지의 소개와 주소를 요청한 화면입니다.
-
-![제주 관광지 질문과 EnjoyTrip AI 답변](docs/images/ai-chat.png)
-
-### Q&A 게시판
-
-캡처용 예시 데이터로 여행 질문 3건과 제주 코스 질문에 달린 답글 2건을 등록했습니다.
-
-![제주, 부산, 경주 여행 질문이 등록된 Q&A 목록](docs/images/qna-list.png)
-
-![제주 동쪽 당일 코스 질문과 두 회원의 답글](docs/images/qna-detail.png)
-
-## 기술 스택
-
-- 프런트엔드 · Vue 3, Vue Router, Vite, Axios, pnpm
-- 백엔드 · Java 25, Spring Boot 4.1.2, Spring MVC, Spring AI, MyBatis, Maven Wrapper
-- 데이터베이스 · MySQL
-- 외부 서비스 · 한국관광공사 국문 관광정보 서비스, OpenAI 또는 호환 게이트웨이
-
-## 로컬 실행
-
-JDK 25, Node.js 22.18 이상인 22.x 또는 24.12 이상, pnpm, MySQL을 준비합니다. 아래 명령은 Windows PowerShell 기준입니다.
-
-### 1. MySQL과 환경 변수 준비
-
-MySQL을 실행하고 관리자 계정으로 다음 SQL을 실행합니다. 아래 접속 정보는 프로젝트의 로컬 개발 기본값입니다.
-
-```sql
-CREATE DATABASE IF NOT EXISTS ssafy_gear
-  CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER IF NOT EXISTS 'ssafy'@'localhost' IDENTIFIED BY 'ssafy';
-GRANT ALL PRIVILEGES ON ssafy_gear.* TO 'ssafy'@'localhost';
+```text
+springproject2/
+├── frontend/                         # Vue 3 + Vite
+│   ├── src/
+│   │   ├── components/
+│   │   ├── services/api.js            # 회원 세션 및 커뮤니티 API 호출
+│   │   ├── views/
+│   │   │   ├── HomeView.vue
+│   │   │   ├── AccountView.vue
+│   │   │   ├── CommunityListView.vue
+│   │   │   ├── PostDetailView.vue
+│   │   │   └── PostFormView.vue
+│   │   ├── App.vue
+│   │   ├── router.js
+│   │   └── style.css
+│   ├── package.json
+│   └── vite.config.js
+└── src/main/
+    ├── java/com/enjoytrip/web/
+    │   ├── controller/                # REST API / SPA fallback
+    │   ├── service/                   # 비즈니스 로직
+    │   ├── repository/                # Repository 인터페이스 및 구현
+    │   ├── dao/                        # MyBatis Mapper Interface
+    │   ├── model/                      # 도메인 및 API 응답 모델
+    │   └── config/                     # DB 호환 마이그레이션
+    └── resources/
+        ├── mappers/BoardMapper.xml
+        ├── mappers/MarathonMapper.xml
+        ├── schema.sql
+        └── static/vue-app/             # Vite build 결과
 ```
 
-Spring Boot는 실행할 때 [schema.sql](src/main/resources/schema.sql)을 적용해 필요한 테이블을 생성합니다. MySQL 접속 주소와 계정 기본값은 [application.properties](src/main/resources/application.properties)에서 확인할 수 있습니다.
+## 구현된 커뮤니티 기능
 
-저장소 루트에서 [환경 변수 예시](.env.example)를 복사합니다. 기존 `.env`가 있다면 그 파일에 값을 설정하세요.
+- 전체 게시글 및 지역별 게시글 조회
+- 제목/본문 검색
+- 페이지네이션
+- 게시글 상세 조회 및 조회수 증가
+- 로그인 회원 게시글 작성
+- 작성자 본인 게시글 수정/삭제
+- 게시글 작성자 권한 서버 검증
+- 기존 세션 및 CSRF 토큰을 통한 요청 검증
 
-```powershell
-Copy-Item .env.example .env
+지역은 서울, 부산, 대구, 인천, 광주, 대전, 울산, 세종, 경기, 강원, 충북, 충남, 전북, 전남, 경북, 경남, 제주를 사용합니다.
+
+## Vue 개발 실행
+
+터미널 1: Spring Boot 백엔드 실행
+
+```bash
+./mvnw spring-boot:run
 ```
 
-| 변수 | 용도 |
-| --- | --- |
-| `TOUR_API_KEY` | 공공데이터포털에서 발급받은 관광공사 API 인증키(Decoding) |
-| `OPENAI_API_KEY` | Spring AI에 연결할 모델 제공자의 API 키 |
-| `OPENAI_BASE_URL` | 커스텀 게이트웨이 주소. 게이트웨이가 `/v1/chat/completions`를 사용하는 경우 기본 주소는 `/v1`까지 입력합니다. |
-
-### 2. Spring Boot 실행
-
-저장소 루트에서 실행합니다.
+Windows에서는 다음 명령을 사용합니다.
 
 ```powershell
 .\mvnw.cmd spring-boot:run
 ```
 
-- [Swagger UI](http://localhost:8080/swagger-ui.html)
-- [OpenAPI JSON](http://localhost:8080/v3/api-docs)
+터미널 2: Vue 개발 서버 실행
 
-### 3. Vue 개발 서버 실행
-
-새 터미널에서 실행합니다.
-
-```powershell
+```bash
 cd frontend
-pnpm install --frozen-lockfile
-pnpm dev
+npm install
+npm run dev
 ```
 
-[Vue 개발 서버](http://localhost:5173)를 열면 관광지 탐색 화면이 나옵니다. [Vite 설정](frontend/vite.config.js)이 브라우저의 `/api/*`와 `/ai/*` 요청을 `localhost:8080`의 Spring Boot로 전달합니다.
+개발 시 브라우저는 `http://localhost:5173`으로 접속합니다. Vite가 `/api` 요청을 `http://localhost:8080`으로 프록시합니다.
 
-AI 채팅은 **서울 관광지 목록을 보여줘**로 먼저 관광지 조회를 확인할 수 있습니다. 목록에 나온 실제 ID로 **ID 번호 소개해 줘**를 입력하면 상세 조회가 실행되고, 소개 원문이 있는 관광지는 AI 요약을 요청합니다.
+## 통합 실행 (배포용 정적 파일)
 
-## 프로젝트 구조
+Vue 코드를 수정한 후 다음 명령으로 빌드합니다.
 
-| 경로 | 역할 |
-| --- | --- |
-| `frontend/src/views/` | 홈·회원, 여행지 탐색, AI 채팅, Q&A 화면 |
-| `frontend/src/router/`, `frontend/src/composables/` | Vue 라우팅과 회원 세션 상태 |
-| `frontend/restapi/index.js` | `/api`를 사용하는 공통 Axios 인스턴스 |
-| `src/main/java/com/enjoytrip/web/controller/` | Spring MVC 진입점과 HTTP 응답 |
-| `src/main/java/com/enjoytrip/web/service/`, `planner/`, `tool/` | 회원 로직, TourAPI 연동, 채팅 요청 분류 및 관광지 조회 |
-| `src/main/java/com/enjoytrip/web/repository/`, `dao/` | 회원 저장소와 MyBatis 매퍼 |
-| `src/main/resources/` | 애플리케이션 설정, DB 스키마, MyBatis XML, AI 프롬프트 |
-| `src/main/webapp/WEB-INF/views/`, `src/main/resources/static/` | 기존 JSP 홈과 정적 채팅 화면 |
-
-## API 요약
-
-| 메서드 | 경로 | 용도 |
-| --- | --- | --- |
-| GET | `/api/tour/{operation}` | 관광지 조회. `areaBasedList2`로 지역별 목록을 조회합니다. |
-| GET | `/api/members/session`, `/api/members/me` | 세션·CSRF 토큰 또는 로그인 회원 정보 조회 |
-| POST | `/api/members/{action}` | `signup`, `login`, `logout`, `update`, `delete`, `password-request`, `password-reset` |
-| POST | `/ai/chat` | `{"message":"..."}`를 받아 `{"answer":"..."}` 반환 |
-| GET, POST | `/api/qna` | 질문 목록 조회, 질문 등록 |
-| GET, PUT, DELETE | `/api/qna/{id}` | 질문 상세 조회, 수정, 삭제 |
-| GET, POST | `/api/qna/{id}/replies` | 답글 목록 조회, 답글 등록 |
-
-Swagger 등에서 회원과 Q&A의 변경 API를 직접 호출할 때는 `GET /api/members/session`에서 받은 `csrf`를 `X-CSRF-Token` 헤더에 담고 같은 세션 쿠키를 사용합니다. 로그인이나 회원가입으로 세션이 바뀌면 토큰을 다시 조회합니다.
-
-## 빌드 및 테스트
-
-```powershell
-# 저장소 루트
-.\mvnw.cmd test
-
-# 프런트엔드
+```bash
 cd frontend
-pnpm build
+npm install
+npm run build
 ```
 
-Vue 빌드 결과는 `frontend/dist/`에 생성됩니다.
+빌드 결과는 `src/main/resources/static/vue-app/`에 생성됩니다. 이후 Spring Boot만 실행하고 `http://localhost:8080`으로 접속하면 됩니다.
+
+`HomeController`가 `/`, `/account`, `/community/**` 경로를 Vue의 `index.html`로 전달하므로 Vue Router history mode의 직접 URL 접근과 새로고침을 지원합니다.
+
+## DB 설정
+
+프로젝트 루트의 `.env.example`을 `.env`로 복사하고 MySQL 접속 정보를 수정합니다.
+
+```properties
+DB_URL=jdbc:mysql://localhost:3306/ssafy_gear?serverTimezone=UTC&createDatabaseIfNotExist=true
+DB_USERNAME=ssafy
+DB_PASSWORD=ssafy
+```
+
+기본 데이터베이스는 `ssafy_gear`입니다. `schema.sql`은 데이터베이스와 테이블에 `IF NOT EXISTS`를 사용하며, 기존 회원/게시글 데이터를 삭제하지 않습니다. 신규 환경에서 DB 및 계정을 준비할 때는 root 권한으로 데이터베이스를 먼저 생성하고 `ssafy` 계정에 `ssafy_gear.*` 권한을 부여합니다. 애플리케이션 계정은 기존 DB 내부 테이블 작업에 필요한 권한만 갖도록 운영 환경에서 별도 관리합니다.
+
+기존 `board_posts` 테이블이 이미 생성된 DB도 지원하기 위해 애플리케이션 시작 시 `BoardSchemaMigration`이 `marathon_id` 컬럼과 인덱스의 존재 여부를 확인합니다. 없는 경우에만 추가합니다. 이 과정에서 기존 게시글이나 회원 데이터는 삭제하지 않습니다.
+
+마라톤 샘플 데이터가 필요한 신규/개발 DB에서는 `src/main/resources/marathonSampleData.sql`을 MySQL에서 한 번 실행합니다. 이 파일은 샘플 대회와 코스를 INSERT하므로 동일 DB에서 반복 실행하지 않습니다.
+
+## 마라톤 대회 선택 및 게시글 연동
+
+- 게시글 작성/수정 화면에서 DB에 등록된 마라톤 대회를 선택 상자로 제공합니다. 별도 검색 기능은 없으며, 대회 연결은 선택 사항입니다.
+- 선택하지 않으면 `board_posts.marathon_id`는 `NULL`로 저장됩니다.
+- 대회를 선택하면 서버에서 해당 대회 ID의 존재 여부를 검증한 후 게시글에 저장합니다.
+- 게시글 목록과 상세 조회는 `marathons`를 `LEFT JOIN`하여 대회명, 개최일, 지역/장소, 공식 홈페이지 URL을 `marathonSummary`로 반환합니다.
+- 게시글 수정 화면에서 연결 대회를 변경하거나 `대회와 연결하지 않음`을 선택해 연결을 해제할 수 있습니다.
+
+마라톤 선택 목록 API:
+
+- `GET /api/marathons/options` — 전체 마라톤 선택 목록(이름, 개최일, 위치, 공식 홈페이지). 검색 파라미터 없이 목록을 반환합니다.
+
+마라톤 연결은 nullable 관계로 유지하며, 기존 게시글과 회원 데이터는 삭제하지 않습니다.
+
+## API 목록
+
+### 회원 API (기존 기능 재사용)
+
+- `GET /api/members/session`
+- `POST /api/members/login`
+- `POST /api/members/signup`
+- `POST /api/members/logout`
+
+회원 API의 요청 형식과 CSRF 토큰 규약은 기존 구현을 유지합니다.
+
+### 커뮤니티 API
+
+| Method | Endpoint | 설명 | 인증 |
+|---|---|---|---|
+| GET | `/api/marathons/options` | 게시글 작성/수정용 마라톤 선택 목록 | 불필요 |
+| GET | `/api/community/posts` | 게시글 목록, 지역 필터, 검색, 페이지 | 불필요 |
+| GET | `/api/community/posts/{postId}` | 게시글 상세 및 조회수 증가 | 불필요 |
+| POST | `/api/community/posts` | 게시글 작성 | 필요 |
+| PUT | `/api/community/posts/{postId}` | 게시글 수정 | 작성자 본인 |
+| DELETE | `/api/community/posts/{postId}` | 게시글 삭제 | 작성자 본인 |
+
+게시글 작성 요청 JSON은 `region`, `title`, `content`, `marathonId`를 받습니다. `marathonId`는 생략하거나 `null`로 보내면 대회와 연결하지 않습니다. 숫자 ID를 보내면 서버가 실제 대회 존재 여부를 검증합니다. 수정 요청에서도 `marathonId: null`을 보내 연결을 해제할 수 있습니다.
+
+쓰기 API는 기존 `/api/members/session`에서 발급받은 `csrf` 값을 `X-CSRF-Token` 헤더로 전달합니다. 세션 쿠키를 사용하므로 프론트엔드 요청은 `credentials: 'same-origin'`으로 전송합니다.
+
+## 후속 개발 범위
+
+다음 기능은 현재 구현 범위에 포함되지 않았으며 별도 작업이 필요합니다.
+
+- 마라톤 코스 지도 및 지도 시각화
+- 완주 이력 및 회원 칭호
+- 관련 게시글 AI 요약
+- 댓글 및 좋아요
