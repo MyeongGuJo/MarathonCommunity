@@ -1,7 +1,13 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
+import MarathonCourseMap from '../components/MarathonCourseMap.vue'
 import { marathonDetailRequest } from '../services/api'
+import {
+  fetchPublishedCourseGeoJson,
+  loadPublishedCourseCatalog,
+  matchPublishedCourse,
+} from '../services/publishedCourses'
 
 const route = useRoute()
 
@@ -11,6 +17,12 @@ const loading = ref(true)
 const notFound = ref(false)
 const errorMessage = ref('')
 const previousTitle = document.title
+
+const publishedCatalog = ref({})
+const courseFeature = ref(null)
+const courseLoading = ref(false)
+const courseLoadError = ref('')
+let courseRequestSeq = 0
 
 function todayIsoDate() {
   const now = new Date()
@@ -212,6 +224,99 @@ function resolveCourseBib(course) {
 
 const courseBib = computed(() => resolveCourseBib(selectedCourse.value))
 
+const publishedCourseMeta = computed(() =>
+  matchPublishedCourse(publishedCatalog.value, marathon.value, selectedCourse.value),
+)
+
+const hasVerifiedCourseMap = computed(() => Boolean(publishedCourseMeta.value && courseFeature.value))
+
+const courseOriginLabel = computed(() => {
+  const meta = publishedCourseMeta.value
+  if (!meta) return ''
+  let base = '주최 측 공개 경로'
+  if (meta.sourceType === 'gpxkorea-reconstruction') base = 'GPX코리아 참고 경로'
+  else if (meta.reconstructed) base = '공식 안내도 기반 복원 경로'
+
+  if (meta.reviewStatus === 'unreviewed') return `${base} · 미검증 참고`
+  if (meta.reviewStatus === 'failed') return `${base} · 검증 실패(참고)`
+  return base
+})
+
+const courseStatusLine = computed(() => {
+  if (courseLoading.value) return '코스 지도를 불러오고 있습니다.'
+  if (hasVerifiedCourseMap.value) {
+    const parts = [courseOriginLabel.value]
+    const trackKm = courseFeature.value?.properties?.trackLengthKm ?? publishedCourseMeta.value?.trackLengthKm
+    if (Number.isFinite(trackKm)) {
+      parts.push(`경로 ${trackKm.toFixed(2)} km`)
+    }
+    return parts.join(' · ')
+  }
+  if (courseLoadError.value) return '코스 지도를 불러오지 못했습니다. 공식 코스 안내를 확인해 주세요.'
+  return '이 종목의 코스 지도 자료가 없습니다.'
+})
+
+const courseSourceUrl = computed(() => {
+  const featureSource = courseFeature.value?.properties?.source
+  if (isExternalHttpUrl(featureSource)) return featureSource
+  if (isExternalHttpUrl(publishedCourseMeta.value?.source)) return publishedCourseMeta.value.source
+  return officialUrl.value
+})
+
+const courseFootnote = computed(() => {
+  if (!hasVerifiedCourseMap.value) {
+    return '검증 통과된 코스 지도가 등록되면 이 영역에 경로·출발·도착·반환점이 표시됩니다.'
+  }
+  const props = courseFeature.value?.properties || {}
+  const meta = publishedCourseMeta.value
+  const parts = []
+  if (Number.isFinite(props.advertisedDistanceKm)) {
+    parts.push(`안내 거리 ${props.advertisedDistanceKm} km`)
+  }
+  if (Number.isFinite(props.trackLengthKm)) {
+    parts.push(`${meta.reconstructed ? '복원' : '경로'} 거리 ${props.trackLengthKm.toFixed(2)} km`)
+  }
+  if (meta.sourceType === 'gpxkorea-reconstruction') {
+    parts.push('출처 GPX코리아 · © OpenStreetMap contributors · ODbL')
+  } else if (meta.reconstructed) {
+    parts.push('공식 안내도 기반 복원 · 출발·도착·반환 위치는 참고용입니다')
+  } else {
+    parts.push('출처 주최 측 공개 자료 · © OpenStreetMap contributors')
+  }
+  if (meta.reviewNote) {
+    parts.push(meta.reviewNote)
+  }
+  return parts.join(' · ')
+})
+
+async function loadSelectedCourseGeoJson() {
+  const seq = ++courseRequestSeq
+  courseFeature.value = null
+  courseLoadError.value = ''
+
+  const meta = publishedCourseMeta.value
+  if (!meta) {
+    courseLoading.value = false
+    return
+  }
+
+  courseLoading.value = true
+  try {
+    const feature = await fetchPublishedCourseGeoJson(meta.geojsonUrl)
+    if (seq !== courseRequestSeq) return
+    courseFeature.value = feature
+  } catch (error) {
+    if (seq !== courseRequestSeq) return
+    courseLoadError.value = error.message || '코스 지도를 불러오지 못했습니다.'
+  } finally {
+    if (seq === courseRequestSeq) {
+      courseLoading.value = false
+    }
+  }
+}
+
+watch(publishedCourseMeta, loadSelectedCourseGeoJson, { immediate: true })
+
 const contactPhoneHref = computed(() => {
   const phone = marathon.value?.extraInfo?.hosts?.phone
   if (!phone) return ''
@@ -235,7 +340,11 @@ async function loadMarathon() {
   }
 
   try {
-    const data = await marathonDetailRequest(rawId)
+    const [data, catalog] = await Promise.all([
+      marathonDetailRequest(rawId),
+      loadPublishedCourseCatalog(),
+    ])
+    publishedCatalog.value = catalog
     marathon.value = data
     selectedCourseId.value = data.courses?.[0]?.courseId ?? null
     document.title = `${data.name} · 런슐랭`
@@ -408,11 +517,11 @@ onBeforeUnmount(() => {
               <h2 id="course-title" class="rs-section-title">
                 코스 지도<template v-if="selectedCourse"> · <span aria-live="polite">{{ courseLabel(selectedCourse) }}</span></template>
               </h2>
-              <p>이 종목의 검증된 코스 지도가 아직 연결되지 않았습니다.</p>
+              <p>{{ courseStatusLine }}</p>
             </div>
             <a
-              v-if="officialUrl"
-              :href="officialUrl"
+              v-if="courseSourceUrl"
+              :href="courseSourceUrl"
               target="_blank"
               rel="noopener noreferrer"
             >
@@ -420,7 +529,7 @@ onBeforeUnmount(() => {
             </a>
           </div>
 
-          <div class="rs-map-area">
+          <div class="rs-map-area" :class="{ 'has-map': hasVerifiedCourseMap }">
             <div class="rs-course-bib" :class="{ 'is-text': courseBib.isText }" aria-label="선택한 종목의 거리">
               <span class="rs-bib-brand">런슐랭</span>
               <span class="rs-bib-body">
@@ -429,24 +538,37 @@ onBeforeUnmount(() => {
               </span>
             </div>
 
-            <div class="rs-map-empty">
+            <MarathonCourseMap
+              v-if="hasVerifiedCourseMap"
+              :feature="courseFeature"
+              :reconstructed="Boolean(publishedCourseMeta?.reconstructed)"
+            />
+
+            <div v-else-if="courseLoading" class="rs-map-empty">
+              <div>
+                <strong>코스 지도를 불러오고 있습니다</strong>
+                <p>선택한 종목의 검증된 경로를 준비하는 중입니다.</p>
+              </div>
+            </div>
+
+            <div v-else class="rs-map-empty">
               <div>
                 <strong>이 종목의 지도 자료가 없습니다</strong>
                 <p>코스는 공식 홈페이지에서 확인할 수 있습니다.</p>
                 <a
-                  v-if="officialUrl"
+                  v-if="courseSourceUrl"
                   class="rs-map-empty-link"
-                  :href="officialUrl"
+                  :href="courseSourceUrl"
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  공식 홈페이지에서 코스 보기 ↗
+                  공식 코스 안내 보기 ↗
                 </a>
               </div>
             </div>
           </div>
 
-          <p class="rs-map-note">검증 통과된 코스 지도가 연결되면 이 영역에 경로와 반환점이 표시됩니다.</p>
+          <p class="rs-map-note">{{ courseFootnote }}</p>
         </section>
 
         <section class="rs-review" id="reviews" aria-labelledby="review-title">
@@ -906,7 +1028,7 @@ onBeforeUnmount(() => {
 
 .rs-course-bib {
   position: absolute;
-  z-index: 2;
+  z-index: 460;
   left: 16px;
   top: 16px;
   min-width: 99px;
@@ -919,6 +1041,12 @@ onBeforeUnmount(() => {
   border-radius: 1px;
   box-shadow: 1px 3px 6px rgba(28, 28, 33, 0.24);
   transform: rotate(-4deg);
+}
+
+.rs-map-area.has-map .rs-course-bib {
+  left: 12px;
+  top: auto;
+  bottom: 34px;
 }
 
 .rs-course-bib::before,
