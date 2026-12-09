@@ -1,0 +1,22 @@
+{
+  "type": "Feature",
+  "properties": {
+    "externalId": "uljin-geumgangsong-marathon-2026",
+    "marathonId": 415,
+    "courseId": 1025,
+    "course": "10km",
+    "eventDate": "2026-09-13",
+    "source": "http://www.ujrun.kr/s1p5",
+    "sourceType": "unavailable",
+    "officialTrack": false,
+    "trackLengthKm": null,
+    "pointCount": 0,
+    "attribution": "OpenStreetMap contributors (ODbL)",
+    "license": "https://www.openstreetmap.org/copyright",
+    "reviewNote": "공식 코스 안내 페이지에 2026년 도안이 없고, 공개된 반환점 이름만으로는 실제 경로와 왕복 진입로를 확인할 수 없다.",
+    "revisedBy": "codex",
+    "advertisedDistanceKm": 10,
+    "courseDataStatus": "unavailable"
+  },
+  "geometry": null
+}

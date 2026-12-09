@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "externalId": "2006-gold-rush",
+    "marathonId": 288,
+    "courseId": 719,
+    "course": "10km-1",
+    "eventDate": "2026-05-16",
+    "source": "https://runable.me/product/4022?comp=3735",
+    "sourceType": "unavailable",
+    "courseDataStatus": "unavailable",
+    "officialTrack": false,
+    "reviewNote": "러너블과 JTBC의 안내에서 미사경정공원 10K의 1·2부는 확인했습니다. 확인한 공개 자료에는 코스도, 바퀴 수, 출발·도착 위치가 없어 기존 14.83km 추정 경로를 제거했습니다."
+  },
+  "geometry": null
+}

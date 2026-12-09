@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "externalId": "hanbat-run-and-walk-2026",
+    "marathonId": 315,
+    "courseId": 777,
+    "course": "초등이하",
+    "eventDate": "2026-05-30",
+    "source": "https://www.hrun.co.kr/",
+    "sourceType": "unavailable",
+    "courseDataStatus": "unavailable",
+    "officialTrack": false,
+    "reviewNote": "대회 홈페이지의 호스팅이 만료되었습니다. 이 종목의 코스도 또는 반환 위치가 확인되는 공개 자료를 찾지 못했습니다."
+  },
+  "geometry": null
+}

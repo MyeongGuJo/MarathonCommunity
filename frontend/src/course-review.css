@@ -1,0 +1,46 @@
+:root {
+  font-family: 'Malgun Gothic', system-ui, sans-serif;
+  color: #1b302f;
+  background: #f3f5f1;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { padding: 24px clamp(8px, 1vw, 16px); }
+h1 { margin: 6px 0 14px; font-size: clamp(1.65rem, 4vw, 2.6rem); }
+h2 { margin: 0; font-size: 1.1rem; }
+p { margin: 0; line-height: 1.65; }
+#course-gap, #map-status { color: #435755; }
+.summary { margin-top: 10px; font-weight: 700; }
+select { max-width: 100%; margin-left: 6px; padding: 6px; font: inherit; }
+#course-gap { margin-top: 6px; }
+.candidate-review:not([hidden]) { display: grid; gap: 8px; margin-top: 14px; max-width: 650px; }
+.review-results { display: flex; flex-wrap: wrap; gap: 8px; border: 0; padding: 0; margin: 0; }
+.review-results legend { padding: 0; margin-bottom: 6px; }
+.review-results label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid #92aba8; border-radius: 6px; cursor: pointer; }
+.review-results label:has(:checked) { background: #e8f0ef; border-color: #123b42; }
+.review-results input { margin: 0; accent-color: #123b42; }
+.candidate-review textarea { width: 100%; padding: 8px; border: 1px solid #92aba8; border-radius: 6px; font: inherit; resize: vertical; }
+#review-feedback { margin-left: 8px; }
+
+.comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 24px;
+}
+
+section { border: 1px solid #ced8d2; border-radius: 12px; background: white; overflow: hidden; }
+.panel-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; }
+a { color: #184d57; }
+button { border: 1px solid #92aba8; border-radius: 6px; padding: 7px 10px; background: white; color: #123b42; font: inherit; cursor: pointer; }
+button:disabled { opacity: 0.6; cursor: default; }
+#course-map, .reference { height: clamp(360px, 68vh, 720px); background: #e5ebe7; }
+.reference img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.reference-frame { display: block; width: 100%; height: clamp(360px, 68vh, 720px); border: 0; background: #e5ebe7; }
+.reference-hint { padding: 8px 14px; font-size: 0.875rem; color: #435755; }
+#map-status { padding: 8px 14px; }
+
+@media (max-width: 760px) {
+  .comparison { grid-template-columns: minmax(0, 1fr); }
+}

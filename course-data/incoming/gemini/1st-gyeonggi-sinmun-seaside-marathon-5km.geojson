@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "externalId": "1st-gyeonggi-sinmun-seaside-marathon",
+    "marathonId": 286,
+    "courseId": 713,
+    "course": "5km",
+    "eventDate": "2026-05-16",
+    "source": "https://kgseasiderun.co.kr/",
+    "sourceType": "unavailable",
+    "courseDataStatus": "unavailable",
+    "officialTrack": false,
+    "reviewNote": "대회 홈페이지가 사이트 준비 중 상태입니다. 공개 자료에서도 이 종목의 경로와 반환점을 확인할 수 없어 지도 선을 제거했습니다."
+  },
+  "geometry": null
+}

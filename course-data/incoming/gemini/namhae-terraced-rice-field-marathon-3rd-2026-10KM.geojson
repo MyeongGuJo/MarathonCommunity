@@ -1,0 +1,22 @@
+{
+  "type": "Feature",
+  "properties": {
+    "externalId": "namhae-terraced-rice-field-marathon-3rd-2026",
+    "marathonId": 266,
+    "courseId": 670,
+    "course": "10KM",
+    "eventDate": "2026-05-02",
+    "source": "https://2026darangrun.org/",
+    "sourceType": "unavailable",
+    "officialTrack": false,
+    "attribution": "OpenStreetMap contributors (ODbL)",
+    "license": "https://www.openstreetmap.org/copyright",
+    "reviewNote": "주최 측의 2026년 코스 안내에서 참가 종목과 경유 마을은 확인했다. 농로 분기, 종목별 반환점, 결승 진입로를 특정할 수 있는 도안이나 트랙이 공개 자료에서 확인되지 않아 데이터 없음으로 표시했다.",
+    "trackLengthKm": null,
+    "pointCount": 0,
+    "revisedBy": "codex",
+    "advertisedDistanceKm": 10,
+    "courseDataStatus": "unavailable"
+  },
+  "geometry": null
+}

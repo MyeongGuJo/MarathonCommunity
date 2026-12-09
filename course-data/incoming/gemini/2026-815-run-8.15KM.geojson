@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "externalId": "2026-815-run",
+    "marathonId": 383,
+    "courseId": 939,
+    "course": "8.15KM",
+    "eventDate": "2026-08-15",
+    "source": "https://happybean.naver.com/campaign/2026815run",
+    "sourceType": "unavailable",
+    "courseDataStatus": "unavailable",
+    "officialTrack": false,
+    "reviewNote": "해피빈과 공개 대회 안내에서 상암 월드컵공원과 오프라인 8.15km 종목은 확인했으나 2026년 실제 코스도나 반환·경유 위치를 확인할 수 있는 공개 자료를 찾지 못했습니다. 기존 추정 경로는 제거했습니다."
+  },
+  "geometry": null
+}

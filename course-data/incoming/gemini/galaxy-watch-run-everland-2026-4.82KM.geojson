@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "externalId": "galaxy-watch-run-everland-2026",
+    "marathonId": 284,
+    "courseId": 710,
+    "course": "4.82KM",
+    "eventDate": "2026-05-16",
+    "source": "https://www.samsung.com/sec/event/galaxywatchrun2026/",
+    "sourceType": "unavailable",
+    "courseDataStatus": "unavailable",
+    "officialTrack": false,
+    "reviewNote": "공식 행사 소개에서 로스트밸리, 사파리월드, 장미원은 확인되지만 구간 사이의 실제 연결 동선과 출발·도착 위치는 확인할 수 없어 기존 경로를 제거했습니다."
+  },
+  "geometry": null
+}

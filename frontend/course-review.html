@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>마라톤 코스 검증</title>
+    <script type="module" src="/src/course-review.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>마라톤 코스 검증</h1>
+        <label for="course-select">대회와 종목</label>
+        <select id="course-select"></select>
+        <p id="candidate-status" role="status" hidden></p>
+        <p class="summary" id="course-length"></p>
+        <p id="course-gap"></p>
+        <details id="gemini-review-history" hidden>
+          <summary>Gemini 원본 검사 기록</summary>
+          <p id="gemini-review-record"></p>
+        </details>
+        <form id="candidate-review" class="candidate-review" hidden>
+          <fieldset class="review-results">
+            <legend id="review-result-label">검사 결과</legend>
+            <label><input type="radio" name="review-result" value="failed"> 실패</label>
+            <label><input type="radio" name="review-result" value="" checked> 미검사</label>
+            <label><input type="radio" name="review-result" value="passed"> 통과</label>
+          </fieldset>
+          <label for="review-notes">검사 의견</label>
+          <textarea id="review-notes" rows="3" placeholder="확인한 지점이나 수정할 내용을 적어 주세요."></textarea>
+          <div>
+            <button type="submit">검사 결과 저장</button>
+            <button id="export-review" type="button">Gemini 수정 요청 내보내기</button>
+            <span id="review-feedback" role="status"></span>
+          </div>
+        </form>
+        <button id="export-all-reviews" type="button">전체 검사 결과 내보내기</button>
+        <span id="export-all-feedback" role="status"></span>
+      </header>
+
+      <div class="comparison">
+        <section aria-labelledby="map-heading">
+          <div class="panel-header">
+            <h2 id="map-heading">코스 경로</h2>
+            <button id="fit-course" type="button" disabled>전체 경로 보기</button>
+          </div>
+          <div id="course-map" aria-label="코스 경로 지도"></div>
+          <p id="map-status" role="status" hidden></p>
+        </section>
+        <section aria-labelledby="reference-heading">
+          <div class="panel-header">
+            <h2 id="reference-heading">공식 코스 안내도</h2>
+            <a id="course-source" target="_blank" rel="noopener noreferrer">출처 열기 ↗</a>
+          </div>
+          <div class="reference" id="course-reference" hidden>
+            <img id="course-image" alt="" />
+          </div>
+          <div id="course-web-reference" hidden>
+            <iframe id="course-source-frame" class="reference-frame"
+              title="코스 출처 페이지" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
+            <p class="reference-hint">출처 페이지가 여기에서 열리지 않으면 위의 ‘출처 열기’를 눌러 주세요.</p>
+          </div>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

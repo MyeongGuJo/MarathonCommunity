@@ -1,0 +1,804 @@
+{
+  "batches": [
+    {
+      "batch": 1,
+      "courses": [
+        {
+          "courseId": 719,
+          "title": "2026 골드 러시 마라톤 10km-1",
+          "file": "course-data/incoming/gemini/2006-gold-rush-10km-1.geojson"
+        },
+        {
+          "courseId": 720,
+          "title": "2026 골드 러시 마라톤 10km-2",
+          "file": "course-data/incoming/gemini/2006-gold-rush-10km-2.geojson"
+        },
+        {
+          "courseId": 939,
+          "title": "2026 815런 8.15KM",
+          "file": "course-data/incoming/gemini/2026-815-run-8.15KM.geojson"
+        },
+        {
+          "courseId": 757,
+          "title": "2026 안양천 장미꽃 축제 마라톤 10km",
+          "file": "course-data/incoming/gemini/2026-anyangcheon-rose-festival-marathon-10km.geojson"
+        },
+        {
+          "courseId": 756,
+          "title": "2026 안양천 장미꽃 축제 마라톤 5km",
+          "file": "course-data/incoming/gemini/2026-anyangcheon-rose-festival-marathon-5km.geojson"
+        },
+        {
+          "courseId": 758,
+          "title": "2026 안양천 장미꽃 축제 마라톤 HALF",
+          "file": "course-data/incoming/gemini/2026-anyangcheon-rose-festival-marathon-HALF.geojson"
+        },
+        {
+          "courseId": 633,
+          "title": "2026 춘천 호반 마라톤 10km",
+          "file": "course-data/incoming/gemini/2026-chuncheon-hoban-marathon-10km.geojson"
+        },
+        {
+          "courseId": 1062,
+          "title": "2026 공주백제 마라톤 10KM",
+          "file": "course-data/incoming/gemini/2026-gongju-baekje-marathon-10KM.geojson"
+        },
+        {
+          "courseId": 1063,
+          "title": "2026 공주백제 마라톤 32KM",
+          "file": "course-data/incoming/gemini/2026-gongju-baekje-marathon-32KM.geojson"
+        },
+        {
+          "courseId": 1064,
+          "title": "2026 공주백제 마라톤 FULL",
+          "file": "course-data/incoming/gemini/2026-gongju-baekje-marathon-FULL.geojson"
+        },
+        {
+          "courseId": 1065,
+          "title": "2026 공주백제 마라톤 HALF",
+          "file": "course-data/incoming/gemini/2026-gongju-baekje-marathon-HALF.geojson"
+        },
+        {
+          "courseId": 672,
+          "title": "2026 하트시그널 러닝 페스타 10km",
+          "file": "course-data/incoming/gemini/2026-heart-signal-running-festa-10km.geojson"
+        },
+        {
+          "courseId": 682,
+          "title": "2026 나는 솔로런 10km",
+          "file": "course-data/incoming/gemini/2026-i-am-solo-run-10km.geojson"
+        },
+        {
+          "courseId": 823,
+          "title": "2026 마인드 마라톤 10km",
+          "file": "course-data/incoming/gemini/2026-mind-marathon-10km.geojson"
+        },
+        {
+          "courseId": 822,
+          "title": "2026 마인드 마라톤 5km",
+          "file": "course-data/incoming/gemini/2026-mind-marathon-5km.geojson"
+        },
+        {
+          "courseId": 824,
+          "title": "2026 마인드 마라톤 HALF",
+          "file": "course-data/incoming/gemini/2026-mind-marathon-HALF.geojson"
+        },
+        {
+          "courseId": 828,
+          "title": "2026 성남마라톤 10KM",
+          "file": "course-data/incoming/gemini/2026-seongnam-marathon-10KM.geojson"
+        },
+        {
+          "courseId": 827,
+          "title": "2026 성남마라톤 5KM",
+          "file": "course-data/incoming/gemini/2026-seongnam-marathon-5KM.geojson"
+        },
+        {
+          "courseId": 829,
+          "title": "2026 성남마라톤 HALF",
+          "file": "course-data/incoming/gemini/2026-seongnam-marathon-HALF.geojson"
+        },
+        {
+          "courseId": 639,
+          "title": "2026 서울 하프 마라톤 10km",
+          "file": "course-data/incoming/gemini/2026-seoul-half-marathon-10km.geojson"
+        },
+        {
+          "courseId": 640,
+          "title": "2026 서울 하프 마라톤 HALF",
+          "file": "course-data/incoming/gemini/2026-seoul-half-marathon-HALF.geojson"
+        },
+        {
+          "courseId": 717,
+          "title": "2026 서울신문 하프마라톤 대회 10km",
+          "file": "course-data/incoming/gemini/2026-seoul-shinmun-half-marathon-10km.geojson"
+        },
+        {
+          "courseId": 716,
+          "title": "2026 서울신문 하프마라톤 대회 5KM",
+          "file": "course-data/incoming/gemini/2026-seoul-shinmun-half-marathon-5KM.geojson"
+        },
+        {
+          "courseId": 718,
+          "title": "2026 서울신문 하프마라톤 대회 HALF",
+          "file": "course-data/incoming/gemini/2026-seoul-shinmun-half-marathon-HALF.geojson"
+        },
+        {
+          "courseId": 689,
+          "title": "2026 용인 마라톤대회 10km",
+          "file": "course-data/incoming/gemini/2026-yongin-marathon-10km.geojson"
+        },
+        {
+          "courseId": 690,
+          "title": "2026 용인 마라톤대회 5km 가족런(1인)",
+          "file": "course-data/incoming/gemini/2026-yongin-marathon-5km 가족런(1인).geojson"
+        },
+        {
+          "courseId": 691,
+          "title": "2026 용인 마라톤대회 5km 커플런(2인)",
+          "file": "course-data/incoming/gemini/2026-yongin-marathon-5km 커플런(2인).geojson"
+        },
+        {
+          "courseId": 688,
+          "title": "2026 용인 마라톤대회 5km",
+          "file": "course-data/incoming/gemini/2026-yongin-marathon-5km.geojson"
+        },
+        {
+          "courseId": 1030,
+          "title": "2026 일간스포츠 서울마라톤(런서울런) 10KM",
+          "file": "course-data/incoming/gemini/20th-seoul-marathon-2026-10KM.geojson"
+        },
+        {
+          "courseId": 1031,
+          "title": "2026 일간스포츠 서울마라톤(런서울런) HALF",
+          "file": "course-data/incoming/gemini/20th-seoul-marathon-2026-HALF.geojson"
+        }
+      ]
+    },
+    {
+      "batch": 2,
+      "courses": [
+        {
+          "courseId": 677,
+          "title": "제21회 보성녹차 마라톤대회 10KM",
+          "file": "course-data/incoming/gemini/21st-boseong-green-tea-marathon-10KM.geojson"
+        },
+        {
+          "courseId": 676,
+          "title": "제21회 보성녹차 마라톤대회 5KM",
+          "file": "course-data/incoming/gemini/21st-boseong-green-tea-marathon-5KM.geojson"
+        },
+        {
+          "courseId": 678,
+          "title": "제21회 보성녹차 마라톤대회 FULL",
+          "file": "course-data/incoming/gemini/21st-boseong-green-tea-marathon-FULL.geojson"
+        },
+        {
+          "courseId": 679,
+          "title": "제21회 보성녹차 마라톤대회 HALF",
+          "file": "course-data/incoming/gemini/21st-boseong-green-tea-marathon-HALF.geojson"
+        },
+        {
+          "courseId": 674,
+          "title": "제26회 5·18 마라톤대회 10km",
+          "file": "course-data/incoming/gemini/518-marathon-26th-2026-10km.geojson"
+        },
+        {
+          "courseId": 675,
+          "title": "제26회 5·18 마라톤대회 5.18km",
+          "file": "course-data/incoming/gemini/518-marathon-26th-2026-5.18km.geojson"
+        },
+        {
+          "courseId": 1074,
+          "title": "2026 안산 마라톤 대회 5KM",
+          "file": "course-data/incoming/gemini/ansan-marathon-2026-5KM.geojson"
+        },
+        {
+          "courseId": 814,
+          "title": "2026 백산수 심심런 10km",
+          "file": "course-data/incoming/gemini/baeksansu-simsim-run-2026-10km.geojson"
+        },
+        {
+          "courseId": 813,
+          "title": "2026 백산수 심심런 5KM",
+          "file": "course-data/incoming/gemini/baeksansu-simsim-run-2026-5KM.geojson"
+        },
+        {
+          "courseId": 712,
+          "title": "2026 연구단지 생물다양성 마라톤 다다다런 10km",
+          "file": "course-data/incoming/gemini/biodiversity-dadadarun-2026-10km.geojson"
+        },
+        {
+          "courseId": 711,
+          "title": "2026 연구단지 생물다양성 마라톤 다다다런 5km",
+          "file": "course-data/incoming/gemini/biodiversity-dadadarun-2026-5km.geojson"
+        },
+        {
+          "courseId": 982,
+          "title": "2026 봉화송이 전국마라톤대회 10KM",
+          "file": "course-data/incoming/gemini/bonghwa-songi-marathon-2026-10KM.geojson"
+        },
+        {
+          "courseId": 981,
+          "title": "2026 봉화송이 전국마라톤대회 5KM",
+          "file": "course-data/incoming/gemini/bonghwa-songi-marathon-2026-5KM.geojson"
+        },
+        {
+          "courseId": 983,
+          "title": "2026 봉화송이 전국마라톤대회 HALF",
+          "file": "course-data/incoming/gemini/bonghwa-songi-marathon-2026-HALF.geojson"
+        },
+        {
+          "courseId": 761,
+          "title": "버닝런 2026 10km",
+          "file": "course-data/incoming/gemini/burning-run-2026-10km.geojson"
+        },
+        {
+          "courseId": 759,
+          "title": "버닝런 2026 5km",
+          "file": "course-data/incoming/gemini/burning-run-2026-5km.geojson"
+        },
+        {
+          "courseId": 760,
+          "title": "버닝런 2026 7km",
+          "file": "course-data/incoming/gemini/burning-run-2026-7km.geojson"
+        },
+        {
+          "courseId": 934,
+          "title": "2026 나이트 레이스 인 부산 A-F 일반그룹",
+          "file": "course-data/incoming/gemini/busan-night-race-2026-A-F 일반그룹.geojson"
+        },
+        {
+          "courseId": 933,
+          "title": "2026 나이트 레이스 인 부산 S(special) Plus",
+          "file": "course-data/incoming/gemini/busan-night-race-2026-S(special) Plus.geojson"
+        },
+        {
+          "courseId": 935,
+          "title": "2026 나이트 레이스 인 부산 S(special) 그룹",
+          "file": "course-data/incoming/gemini/busan-night-race-2026-S(special) 그룹.geojson"
+        },
+        {
+          "courseId": 764,
+          "title": "2026 야반도주 in Busan 10km",
+          "file": "course-data/incoming/gemini/busan-night-run-2026-10km.geojson"
+        },
+        {
+          "courseId": 843,
+          "title": "2026 문화마라톤 컬처런 10KM",
+          "file": "course-data/incoming/gemini/culture-run-2026-10KM.geojson"
+        },
+        {
+          "courseId": 842,
+          "title": "2026 문화마라톤 컬처런 5KM",
+          "file": "course-data/incoming/gemini/culture-run-2026-5KM.geojson"
+        },
+        {
+          "courseId": 844,
+          "title": "2026 문화마라톤 컬처런 HALF",
+          "file": "course-data/incoming/gemini/culture-run-2026-HALF.geojson"
+        },
+        {
+          "courseId": 858,
+          "title": "2026 대전 월드런 마라톤 축제 10KM",
+          "file": "course-data/incoming/gemini/daejeon-worldrun-marathon-festival-2026-10KM.geojson"
+        },
+        {
+          "courseId": 857,
+          "title": "2026 대전 월드런 마라톤 축제 5KM",
+          "file": "course-data/incoming/gemini/daejeon-worldrun-marathon-festival-2026-5KM.geojson"
+        },
+        {
+          "courseId": 859,
+          "title": "2026 대전 월드런 마라톤 축제 HALF",
+          "file": "course-data/incoming/gemini/daejeon-worldrun-marathon-festival-2026-HALF.geojson"
+        },
+        {
+          "courseId": 752,
+          "title": "달려용,인 2026 RUN FESTA 10KM",
+          "file": "course-data/incoming/gemini/dallyeoyongin-2026-run-festa-10KM.geojson"
+        },
+        {
+          "courseId": 751,
+          "title": "달려용,인 2026 RUN FESTA 5KM",
+          "file": "course-data/incoming/gemini/dallyeoyongin-2026-run-festa-5KM.geojson"
+        },
+        {
+          "courseId": 980,
+          "title": "제23회 새벽강변 국제마라톤대회 3km 가족런",
+          "file": "course-data/incoming/gemini/dawn-riverside-marathon-2026-3km 가족런.geojson"
+        }
+      ]
+    },
+    {
+      "batch": 3,
+      "courses": [
+        {
+          "courseId": 1006,
+          "title": "2026 에너지 히어로 레이스 10KM",
+          "file": "course-data/incoming/gemini/energy-hero-race-2026-10KM.geojson"
+        },
+        {
+          "courseId": 1005,
+          "title": "2026 에너지 히어로 레이스 5KM",
+          "file": "course-data/incoming/gemini/energy-hero-race-2026-5KM.geojson"
+        },
+        {
+          "courseId": 737,
+          "title": "2026 식품안전 마라톤대회 10KM",
+          "file": "course-data/incoming/gemini/food-safety-marathon-2026-10KM.geojson"
+        },
+        {
+          "courseId": 736,
+          "title": "2026 식품안전 마라톤대회 4KM",
+          "file": "course-data/incoming/gemini/food-safety-marathon-2026-4KM.geojson"
+        },
+        {
+          "courseId": 738,
+          "title": "2026 식품안전 마라톤대회 HALF",
+          "file": "course-data/incoming/gemini/food-safety-marathon-2026-HALF.geojson"
+        },
+        {
+          "courseId": 766,
+          "title": "강남 하프 레이스 2026 10km",
+          "file": "course-data/incoming/gemini/gangnam-half-race-2026-10km.geojson"
+        },
+        {
+          "courseId": 767,
+          "title": "강남 하프 레이스 2026 HALF",
+          "file": "course-data/incoming/gemini/gangnam-half-race-2026-HALF.geojson"
+        },
+        {
+          "courseId": 835,
+          "title": "2026 강릉 옥계헌화로11K RUN 11KM 커플런",
+          "file": "course-data/incoming/gemini/gangneung-okgye-heonhwa-ro-11k-run-2026-11KM 커플런.geojson"
+        },
+        {
+          "courseId": 834,
+          "title": "2026 강릉 옥계헌화로11K RUN 11KM",
+          "file": "course-data/incoming/gemini/gangneung-okgye-heonhwa-ro-11k-run-2026-11KM.geojson"
+        },
+        {
+          "courseId": 833,
+          "title": "2026 강릉 옥계헌화로11K RUN 5KM",
+          "file": "course-data/incoming/gemini/gangneung-okgye-heonhwa-ro-11k-run-2026-5KM.geojson"
+        },
+        {
+          "courseId": 1040,
+          "title": "2026 금산인삼축제 마라톤대회 10km",
+          "file": "course-data/incoming/gemini/geumsan-ginseng-festival-marathon-2026-10km.geojson"
+        },
+        {
+          "courseId": 1039,
+          "title": "2026 금산인삼축제 마라톤대회 4km",
+          "file": "course-data/incoming/gemini/geumsan-ginseng-festival-marathon-2026-4km.geojson"
+        },
+        {
+          "courseId": 1041,
+          "title": "2026 금산인삼축제 마라톤대회 HALF",
+          "file": "course-data/incoming/gemini/geumsan-ginseng-festival-marathon-2026-HALF.geojson"
+        },
+        {
+          "courseId": 864,
+          "title": "2026 김해숲길 마라톤 대회 10KM",
+          "file": "course-data/incoming/gemini/gimhae-forest-trail-marathon-2026-10KM.geojson"
+        },
+        {
+          "courseId": 863,
+          "title": "2026 김해숲길 마라톤 대회 5KM",
+          "file": "course-data/incoming/gemini/gimhae-forest-trail-marathon-2026-5KM.geojson"
+        },
+        {
+          "courseId": 865,
+          "title": "2026 김해숲길 마라톤 대회 HALF",
+          "file": "course-data/incoming/gemini/gimhae-forest-trail-marathon-2026-HALF.geojson"
+        },
+        {
+          "courseId": 871,
+          "title": "2026 글로벌 6K 마라톤 서울 6k",
+          "file": "course-data/incoming/gemini/global-6k-marathon-seoul-2026-6k.geojson"
+        },
+        {
+          "courseId": 1002,
+          "title": "제2회 초록우산 런웨이 마라톤 10km",
+          "file": "course-data/incoming/gemini/green-umbrella-runway-marathon-2026-10km.geojson"
+        },
+        {
+          "courseId": 1004,
+          "title": "제2회 초록우산 런웨이 마라톤 3km 걷기",
+          "file": "course-data/incoming/gemini/green-umbrella-runway-marathon-2026-3km 걷기.geojson"
+        },
+        {
+          "courseId": 1000,
+          "title": "제2회 초록우산 런웨이 마라톤 3km",
+          "file": "course-data/incoming/gemini/green-umbrella-runway-marathon-2026-3km.geojson"
+        },
+        {
+          "courseId": 1001,
+          "title": "제2회 초록우산 런웨이 마라톤 5km",
+          "file": "course-data/incoming/gemini/green-umbrella-runway-marathon-2026-5km.geojson"
+        },
+        {
+          "courseId": 1003,
+          "title": "제2회 초록우산 런웨이 마라톤 HALF",
+          "file": "course-data/incoming/gemini/green-umbrella-runway-marathon-2026-HALF.geojson"
+        },
+        {
+          "courseId": 667,
+          "title": "제1회 구례지리산 봄길 마라톤대회 10KM",
+          "file": "course-data/incoming/gemini/gurye-jirisan-spring-trail-marathon-1st-2026-10KM.geojson"
+        },
+        {
+          "courseId": 666,
+          "title": "제1회 구례지리산 봄길 마라톤대회 5KM",
+          "file": "course-data/incoming/gemini/gurye-jirisan-spring-trail-marathon-1st-2026-5KM.geojson"
+        },
+        {
+          "courseId": 668,
+          "title": "제1회 구례지리산 봄길 마라톤대회 HALF",
+          "file": "course-data/incoming/gemini/gurye-jirisan-spring-trail-marathon-1st-2026-HALF.geojson"
+        },
+        {
+          "courseId": 873,
+          "title": "제2회 희망 서울 마라톤 10KM",
+          "file": "course-data/incoming/gemini/hope-seoul-marathon-2nd-2026-10KM.geojson"
+        },
+        {
+          "courseId": 872,
+          "title": "제2회 희망 서울 마라톤 5KM",
+          "file": "course-data/incoming/gemini/hope-seoul-marathon-2nd-2026-5KM.geojson"
+        },
+        {
+          "courseId": 874,
+          "title": "제2회 희망 서울 마라톤 HALF",
+          "file": "course-data/incoming/gemini/hope-seoul-marathon-2nd-2026-HALF.geojson"
+        },
+        {
+          "courseId": 723,
+          "title": "2026 인천광역시육상연맹회장배 마라톤대회 10KM",
+          "file": "course-data/incoming/gemini/incheon-athletics-federation-presidents-marathon-2026-10KM.geojson"
+        },
+        {
+          "courseId": 722,
+          "title": "2026 인천광역시육상연맹회장배 마라톤대회 5KM",
+          "file": "course-data/incoming/gemini/incheon-athletics-federation-presidents-marathon-2026-5KM.geojson"
+        }
+      ]
+    },
+    {
+      "batch": 4,
+      "courses": [
+        {
+          "courseId": 724,
+          "title": "2026 인천광역시육상연맹회장배 마라톤대회 HALF",
+          "file": "course-data/incoming/gemini/incheon-athletics-federation-presidents-marathon-2026-HALF.geojson"
+        },
+        {
+          "courseId": 938,
+          "title": "2026 인천 나이트 레이스 8.15KM",
+          "file": "course-data/incoming/gemini/incheon-night-race-2026-8.15KM.geojson"
+        },
+        {
+          "courseId": 815,
+          "title": "2026 무한도전 Run with 쿠팡플레이 10km",
+          "file": "course-data/incoming/gemini/infinite-challenge-run-with-coupangplay-2026-10km.geojson"
+        },
+        {
+          "courseId": 909,
+          "title": "아이언런 2026 15.38KM",
+          "file": "course-data/incoming/gemini/iron-run-2026-15.38KM.geojson"
+        },
+        {
+          "courseId": 907,
+          "title": "아이언런 2026 3.8KM",
+          "file": "course-data/incoming/gemini/iron-run-2026-3.8KM.geojson"
+        },
+        {
+          "courseId": 908,
+          "title": "아이언런 2026 7.87KM",
+          "file": "course-data/incoming/gemini/iron-run-2026-7.87KM.geojson"
+        },
+        {
+          "courseId": 916,
+          "title": "2026 전마협 무주 풀코스 마라톤 12KM",
+          "file": "course-data/incoming/gemini/kma-muju-full-course-marathon-2026-12KM.geojson"
+        },
+        {
+          "courseId": 917,
+          "title": "2026 전마협 무주 풀코스 마라톤 24KM",
+          "file": "course-data/incoming/gemini/kma-muju-full-course-marathon-2026-24KM.geojson"
+        },
+        {
+          "courseId": 914,
+          "title": "2026 전마협 무주 풀코스 마라톤 4KM",
+          "file": "course-data/incoming/gemini/kma-muju-full-course-marathon-2026-4KM.geojson"
+        },
+        {
+          "courseId": 915,
+          "title": "2026 전마협 무주 풀코스 마라톤 8KM",
+          "file": "course-data/incoming/gemini/kma-muju-full-course-marathon-2026-8KM.geojson"
+        },
+        {
+          "courseId": 918,
+          "title": "2026 전마협 무주 풀코스 마라톤 FULL",
+          "file": "course-data/incoming/gemini/kma-muju-full-course-marathon-2026-FULL.geojson"
+        },
+        {
+          "courseId": 1053,
+          "title": "제4회 문경시 청년의 날 기념 문경 오미자런 10km",
+          "file": "course-data/incoming/gemini/mungyeong-omija-run-2026-10km.geojson"
+        },
+        {
+          "courseId": 1052,
+          "title": "제4회 문경시 청년의 날 기념 문경 오미자런 5km",
+          "file": "course-data/incoming/gemini/mungyeong-omija-run-2026-5km.geojson"
+        },
+        {
+          "courseId": 670,
+          "title": "제3회 남해다랑논 마라톤대회 10KM",
+          "file": "course-data/incoming/gemini/namhae-terraced-rice-field-marathon-3rd-2026-10KM.geojson"
+        },
+        {
+          "courseId": 669,
+          "title": "제3회 남해다랑논 마라톤대회 5KM",
+          "file": "course-data/incoming/gemini/namhae-terraced-rice-field-marathon-3rd-2026-5KM.geojson"
+        },
+        {
+          "courseId": 661,
+          "title": "2026 전국 의병 마라톤대회 10KM",
+          "file": "course-data/incoming/gemini/national-righteous-army-marathon-2026-10KM.geojson"
+        },
+        {
+          "courseId": 664,
+          "title": "2026 전국 의병 마라톤대회 5KM 학생부",
+          "file": "course-data/incoming/gemini/national-righteous-army-marathon-2026-5KM 학생부.geojson"
+        },
+        {
+          "courseId": 660,
+          "title": "2026 전국 의병 마라톤대회 5KM",
+          "file": "course-data/incoming/gemini/national-righteous-army-marathon-2026-5KM.geojson"
+        },
+        {
+          "courseId": 662,
+          "title": "2026 전국 의병 마라톤대회 FULL",
+          "file": "course-data/incoming/gemini/national-righteous-army-marathon-2026-FULL.geojson"
+        },
+        {
+          "courseId": 663,
+          "title": "2026 전국 의병 마라톤대회 HALF",
+          "file": "course-data/incoming/gemini/national-righteous-army-marathon-2026-HALF.geojson"
+        },
+        {
+          "courseId": 903,
+          "title": "제1회 리프레시런 10K",
+          "file": "course-data/incoming/gemini/refresh-run-2026-10K.geojson"
+        },
+        {
+          "courseId": 902,
+          "title": "제1회 리프레시런 5K",
+          "file": "course-data/incoming/gemini/refresh-run-2026-5K.geojson"
+        },
+        {
+          "courseId": 786,
+          "title": "2026 런포 아일랜드 10km",
+          "file": "course-data/incoming/gemini/run-for-islands-10km.geojson"
+        },
+        {
+          "courseId": 1325,
+          "title": "달리는 세상 10km 런 10km 매니아",
+          "file": "course-data/incoming/gemini/running-world-10km-run-2026-10km 매니아.geojson"
+        },
+        {
+          "courseId": 1324,
+          "title": "달리는 세상 10km 런 10km",
+          "file": "course-data/incoming/gemini/running-world-10km-run-2026-10km.geojson"
+        },
+        {
+          "courseId": 1323,
+          "title": "달리는 세상 10km 런 5km",
+          "file": "course-data/incoming/gemini/running-world-10km-run-2026-5km.geojson"
+        },
+        {
+          "courseId": 984,
+          "title": "2026 제2회 샌드런 in 영덕 4km",
+          "file": "course-data/incoming/gemini/sandrun-yeongdeok-2026-4km.geojson"
+        },
+        {
+          "courseId": 985,
+          "title": "2026 제2회 샌드런 in 영덕 8km",
+          "file": "course-data/incoming/gemini/sandrun-yeongdeok-2026-8km.geojson"
+        },
+        {
+          "courseId": 687,
+          "title": "2026 세이브더칠드런 국제어린마라톤 안산 4km",
+          "file": "course-data/incoming/gemini/save-the-children-ansan-2026-4km.geojson"
+        },
+        {
+          "courseId": 665,
+          "title": "2026 세이브더칠드런 국제어린마라톤 부산 4km",
+          "file": "course-data/incoming/gemini/save-the-children-busan-2026-4km.geojson"
+        }
+      ]
+    },
+    {
+      "batch": 5,
+      "courses": [
+        {
+          "courseId": 692,
+          "title": "2026 세이브더칠드런 국제어린마라톤 창원 4km",
+          "file": "course-data/incoming/gemini/save-the-children-changwon-2026-4km.geojson"
+        },
+        {
+          "courseId": 740,
+          "title": "2026 세이브더칠드런 국제어린마라톤 대구 4km",
+          "file": "course-data/incoming/gemini/save-the-children-daegu-2026-4km.geojson"
+        },
+        {
+          "courseId": 673,
+          "title": "2026 세이브더칠드런 국제어린마라톤 대전 4km",
+          "file": "course-data/incoming/gemini/save-the-children-daejeon-2026-4km.geojson"
+        },
+        {
+          "courseId": 659,
+          "title": "2026 세이브더칠드런 국제어린마라톤 익산 4km",
+          "file": "course-data/incoming/gemini/save-the-children-iksan-2026-4km.geojson"
+        },
+        {
+          "courseId": 671,
+          "title": "2026 세이브더칠드런 국제어린마라톤 인천 4km",
+          "file": "course-data/incoming/gemini/save-the-children-incheon-2026-4km.geojson"
+        },
+        {
+          "courseId": 750,
+          "title": "2026 세이브더칠드런 국제어린마라톤 나주 4km",
+          "file": "course-data/incoming/gemini/save-the-children-naju-2026-4km.geojson"
+        },
+        {
+          "courseId": 742,
+          "title": "2026 세이브더칠드런 국제어린마라톤 포항 4km",
+          "file": "course-data/incoming/gemini/save-the-children-pohang-2026-4km.geojson"
+        },
+        {
+          "courseId": 654,
+          "title": "2026 세이브더칠드런 국제어린마라톤 서울 4km",
+          "file": "course-data/incoming/gemini/save-the-children-seoul-2026-4km.geojson"
+        },
+        {
+          "courseId": 728,
+          "title": "2026 서천한산모시 마라톤대회 10KM",
+          "file": "course-data/incoming/gemini/seocheon-hansan-ramie-marathon-2026-10KM.geojson"
+        },
+        {
+          "courseId": 729,
+          "title": "2026 서천한산모시 마라톤대회 5KM 가족런",
+          "file": "course-data/incoming/gemini/seocheon-hansan-ramie-marathon-2026-5KM 가족런.geojson"
+        },
+        {
+          "courseId": 727,
+          "title": "2026 서천한산모시 마라톤대회 5KM",
+          "file": "course-data/incoming/gemini/seocheon-hansan-ramie-marathon-2026-5KM.geojson"
+        },
+        {
+          "courseId": 1301,
+          "title": "서울올림픽기념 마라톤대회 88RUN 10km",
+          "file": "course-data/incoming/gemini/seoul-olympic-88run-2026-10km.geojson"
+        },
+        {
+          "courseId": 1302,
+          "title": "서울올림픽기념 마라톤대회 88RUN 5km",
+          "file": "course-data/incoming/gemini/seoul-olympic-88run-2026-5km.geojson"
+        },
+        {
+          "courseId": 1303,
+          "title": "서울올림픽기념 마라톤대회 88RUN 가족런",
+          "file": "course-data/incoming/gemini/seoul-olympic-88run-2026-가족런.geojson"
+        },
+        {
+          "courseId": 905,
+          "title": "2026 서울런 10KM",
+          "file": "course-data/incoming/gemini/seoul-run-2026-10KM.geojson"
+        },
+        {
+          "courseId": 904,
+          "title": "2026 서울런 5KM",
+          "file": "course-data/incoming/gemini/seoul-run-2026-5KM.geojson"
+        },
+        {
+          "courseId": 906,
+          "title": "2026 서울런 HALF",
+          "file": "course-data/incoming/gemini/seoul-run-2026-HALF.geojson"
+        },
+        {
+          "courseId": 696,
+          "title": "2026 서울 유아차 레이스 2인권",
+          "file": "course-data/incoming/gemini/seoul-stroller-run-2026-2인권.geojson"
+        },
+        {
+          "courseId": 697,
+          "title": "2026 서울 유아차 레이스 3인권",
+          "file": "course-data/incoming/gemini/seoul-stroller-run-2026-3인권.geojson"
+        },
+        {
+          "courseId": 698,
+          "title": "2026 서울 유아차 레이스 4인권",
+          "file": "course-data/incoming/gemini/seoul-stroller-run-2026-4인권.geojson"
+        },
+        {
+          "courseId": 901,
+          "title": "2026 송도 이봉주 마라톤 10KM",
+          "file": "course-data/incoming/gemini/songdo-lee-bongju-marathon-2026-10KM.geojson"
+        },
+        {
+          "courseId": 900,
+          "title": "2026 송도 이봉주 마라톤 5KM",
+          "file": "course-data/incoming/gemini/songdo-lee-bongju-marathon-2026-5KM.geojson"
+        },
+        {
+          "courseId": 825,
+          "title": "2026 더 레이스 대구 10K 10KM",
+          "file": "course-data/incoming/gemini/the-race-daegu-10k-2026-10KM.geojson"
+        },
+        {
+          "courseId": 739,
+          "title": "2026 더 레이스 대전 10K 10KM",
+          "file": "course-data/incoming/gemini/the-race-daejeon-10k-2026-10KM.geojson"
+        },
+        {
+          "courseId": 765,
+          "title": "2026 더 레이스 광주 10K 10km",
+          "file": "course-data/incoming/gemini/the-race-gwangju-10k-2026-10km.geojson"
+        },
+        {
+          "courseId": 1025,
+          "title": "2026 울진 금강송배 전국마라톤대회 10km",
+          "file": "course-data/incoming/gemini/uljin-geumgangsong-marathon-2026-10km.geojson"
+        },
+        {
+          "courseId": 1024,
+          "title": "2026 울진 금강송배 전국마라톤대회 5km",
+          "file": "course-data/incoming/gemini/uljin-geumgangsong-marathon-2026-5km.geojson"
+        },
+        {
+          "courseId": 1026,
+          "title": "2026 울진 금강송배 전국마라톤대회 HALF",
+          "file": "course-data/incoming/gemini/uljin-geumgangsong-marathon-2026-HALF.geojson"
+        },
+        {
+          "courseId": 888,
+          "title": "월리를 찾아라! 런 in Seoul 10KM",
+          "file": "course-data/incoming/gemini/wally-run-seoul-2026-10KM.geojson"
+        },
+        {
+          "courseId": 887,
+          "title": "월리를 찾아라! 런 in Seoul 5KM",
+          "file": "course-data/incoming/gemini/wally-run-seoul-2026-5KM.geojson"
+        }
+      ]
+    },
+    {
+      "batch": 6,
+      "courses": [
+        {
+          "courseId": 866,
+          "title": "2026 웰메이드 런 5KM",
+          "file": "course-data/incoming/gemini/wellmade-run-2026-5KM.geojson"
+        },
+        {
+          "courseId": 993,
+          "title": "2026 양양 강변 전국 마라톤대회 10km",
+          "file": "course-data/incoming/gemini/yangyang-yrun-marathon-2026-10km.geojson"
+        },
+        {
+          "courseId": 992,
+          "title": "2026 양양 강변 전국 마라톤대회 5km",
+          "file": "course-data/incoming/gemini/yangyang-yrun-marathon-2026-5km.geojson"
+        },
+        {
+          "courseId": 994,
+          "title": "2026 양양 강변 전국 마라톤대회 HALF",
+          "file": "course-data/incoming/gemini/yangyang-yrun-marathon-2026-HALF.geojson"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "properties": {
+    "externalId": "yangju-honey-run-2026",
+    "marathonId": 291,
+    "courseId": 725,
+    "course": "3KM",
+    "eventDate": "2026-05-16",
+    "source": "https://www.sfinder.co.kr/contest/contest_info/390",
+    "sourceType": "unavailable",
+    "courseDataStatus": "unavailable",
+    "officialTrack": false,
+    "reviewNote": "대회 안내에 농장 위치와 종목 거리는 있으나 코스도, 경유지, 반환점은 확인할 수 없어 지도 선을 제거했습니다."
+  },
+  "geometry": null
+}
