@@ -341,3 +341,7 @@ QnA 입력 제한은 제목 1~120자, 본문 1~5,000자, 답글 1~2,000자입니
 - Vue 빌드 후 정적 파일 경로, API 프록시, Vue Router 직접 URL 접근 및 새로고침 검증
 - DB 및 외부 API 키를 환경변수/Secret으로 분리하고 저장소에 실제 키가 포함되지 않도록 확인
 - 신규 DB 초기화와 기존 DB 재시작을 각각 테스트하고, `marathonSampleData.sql`은 중복 실행하지 않도록 관리
+## 마라톤 코스 검증
+
+- [코스 데이터와 출처](docs/marathon-course-data.md)
+- [검증 페이지 실행과 결과 내보내기](docs/marathon-course-review.md)
