@@ -1,5 +1,6 @@
 package com.enjoytrip.web.controller;
 
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -16,9 +17,12 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import com.enjoytrip.web.model.BoardPage;
+import com.enjoytrip.web.model.BoardPost;
 import com.enjoytrip.web.model.MarathonCourse;
 import com.enjoytrip.web.model.MarathonDetail;
 import com.enjoytrip.web.model.MarathonSummary;
+import com.enjoytrip.web.service.BoardService;
 import com.enjoytrip.web.service.MarathonService;
 
 @ExtendWith(MockitoExtension.class)
@@ -27,11 +31,14 @@ class MarathonControllerTest {
     @Mock
     private MarathonService marathonService;
 
+    @Mock
+    private BoardService boardService;
+
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new MarathonController(marathonService)).build();
+        mockMvc = MockMvcBuilders.standaloneSetup(new MarathonController(marathonService, boardService)).build();
     }
 
     @Test
@@ -96,5 +103,49 @@ class MarathonControllerTest {
 
         mockMvc.perform(get("/api/marathons/999999"))
             .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void reviewsEndpointReturnsPostsLinkedToMarathon() throws Exception {
+        BoardPost post = new BoardPost();
+        post.setPostId(1L);
+        post.setMarathonId(3L);
+        post.setAuthorName("러너A");
+        post.setRegion("경기");
+        post.setTitle("화성 효 하프 완주 후기");
+        post.setContent("초반엔 평탄하고 후반에 바람이 조금 불었습니다.");
+
+        BoardPage page = new BoardPage(List.of(post), 1, 10, 1, 1, "", "");
+        when(marathonService.exists(3L)).thenReturn(true);
+        when(boardService.findMarathonReviews(3L, 1)).thenReturn(page);
+
+        mockMvc.perform(get("/api/marathons/3/reviews"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalCount").value(1))
+            .andExpect(jsonPath("$.posts[0].postId").value(1))
+            .andExpect(jsonPath("$.posts[0].marathonId").value(3))
+            .andExpect(jsonPath("$.posts[0].title").value("화성 효 하프 완주 후기"));
+    }
+
+    @Test
+    void reviewsEndpointReturnsEmptyPageWhenNoReviews() throws Exception {
+        BoardPage emptyPage = new BoardPage(List.of(), 1, 10, 0, 0, "", "");
+        when(marathonService.exists(527L)).thenReturn(true);
+        when(boardService.findMarathonReviews(527L, 1)).thenReturn(emptyPage);
+
+        mockMvc.perform(get("/api/marathons/527/reviews"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalCount").value(0))
+            .andExpect(jsonPath("$.posts.length()").value(0));
+    }
+
+    @Test
+    void reviewsEndpointReturns404WhenMarathonDoesNotExist() throws Exception {
+        when(marathonService.exists(999999L)).thenReturn(false);
+
+        mockMvc.perform(get("/api/marathons/999999/reviews"))
+            .andExpect(status().isNotFound());
+
+        verifyNoInteractions(boardService);
     }
 }

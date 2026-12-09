@@ -28,6 +28,16 @@ public class BoardRepositoryImpl implements BoardRepository {
     }
 
     @Override
+    public long countPostsByMarathonId(long marathonId) {
+        return dao.countPostsByMarathonId(marathonId);
+    }
+
+    @Override
+    public List<BoardPost> findPostsByMarathonId(long marathonId, int offset, int pageSize) {
+        return dao.findPostsByMarathonId(marathonId, offset, pageSize);
+    }
+
+    @Override
     public BoardPost findById(long postId) {
         return dao.findById(postId);
     }

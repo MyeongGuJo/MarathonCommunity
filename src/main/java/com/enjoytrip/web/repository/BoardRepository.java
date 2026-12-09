@@ -10,6 +10,10 @@ public interface BoardRepository {
 
     List<BoardPost> findPosts(String region, String keyword, int offset, int pageSize);
 
+    long countPostsByMarathonId(long marathonId);
+
+    List<BoardPost> findPostsByMarathonId(long marathonId, int offset, int pageSize);
+
     BoardPost findById(long postId);
 
     long create(BoardPost post);

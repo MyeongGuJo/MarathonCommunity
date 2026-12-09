@@ -7,7 +7,10 @@ const route = useRoute()
 const router = useRouter()
 const isEdit = computed(() => !!route.params.postId)
 const regions = ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주']
-const form = ref({ region: '서울', marathonId: null, title: '', content: '' })
+const initialMarathonId = !isEdit.value && /^\d+$/.test(String(route.query.marathonId || ''))
+  ? Number(route.query.marathonId)
+  : null
+const form = ref({ region: '서울', marathonId: initialMarathonId, title: '', content: '' })
 const marathonOptions = ref([])
 const marathonLoading = ref(true)
 const marathonError = ref('')

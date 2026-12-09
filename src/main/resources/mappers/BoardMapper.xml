@@ -84,6 +84,21 @@
         LIMIT #{pageSize} OFFSET #{offset}
     </select>
 
+    <select id="countPostsByMarathonId" resultType="long">
+        SELECT COUNT(*)
+        FROM board_posts bp
+        WHERE bp.marathon_id = #{marathonId}
+    </select>
+
+    <select id="findPostsByMarathonId" resultMap="boardPostMap">
+        SELECT <include refid="postSelectColumns"/>
+        FROM board_posts bp
+        LEFT JOIN marathons m ON m.id = bp.marathon_id
+        WHERE bp.marathon_id = #{marathonId}
+        ORDER BY bp.created_at DESC, bp.post_id DESC
+        LIMIT #{pageSize} OFFSET #{offset}
+    </select>
+
     <select id="findById" resultMap="boardPostMap">
         SELECT <include refid="postSelectColumns"/>
         FROM board_posts bp

@@ -22,6 +22,14 @@ public interface BoardDao {
         @Param("pageSize") int pageSize
     );
 
+    long countPostsByMarathonId(@Param("marathonId") long marathonId);
+
+    List<BoardPost> findPostsByMarathonId(
+        @Param("marathonId") long marathonId,
+        @Param("offset") int offset,
+        @Param("pageSize") int pageSize
+    );
+
     BoardPost findById(@Param("postId") long postId);
 
     int insert(BoardPost post);

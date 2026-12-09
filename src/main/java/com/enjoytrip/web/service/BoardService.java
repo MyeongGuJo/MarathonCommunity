@@ -62,6 +62,33 @@ public class BoardService {
         );
     }
 
+    public BoardPage findMarathonReviews(long marathonId, int requestedPage) {
+        long totalCount = repository.countPostsByMarathonId(marathonId);
+        int totalPages = (int) Math.ceil(totalCount / (double) PAGE_SIZE);
+        int page = Math.max(1, requestedPage);
+
+        if (totalPages > 0) {
+            page = Math.min(page, totalPages);
+        } else {
+            page = 1;
+        }
+
+        int offset = (page - 1) * PAGE_SIZE;
+        List<BoardPost> posts = totalCount > 0
+            ? repository.findPostsByMarathonId(marathonId, offset, PAGE_SIZE)
+            : List.of();
+
+        return new BoardPage(
+            posts,
+            page,
+            PAGE_SIZE,
+            totalCount,
+            totalPages,
+            "",
+            ""
+        );
+    }
+
     public BoardPost findPost(long postId) {
         if (postId <= 0) {
             return null;

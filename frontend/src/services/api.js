@@ -88,3 +88,12 @@ export async function marathonDetailRequest(marathonId) {
   })
   return responseData(response)
 }
+
+export async function marathonReviewsRequest(marathonId, page = 1) {
+  const params = new URLSearchParams({ page: String(Math.max(1, Number(page) || 1)) })
+  const response = await fetch(`/api/marathons/${encodeURIComponent(marathonId)}/reviews?${params.toString()}`, {
+    credentials: 'same-origin',
+    cache: 'no-store',
+  })
+  return responseData(response)
+}

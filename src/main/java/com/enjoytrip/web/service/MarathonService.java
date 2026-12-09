@@ -32,6 +32,11 @@ public class MarathonService {
     }
 
     @Transactional(readOnly = true)
+    public boolean exists(long marathonId) {
+        return marathonId > 0 && repository.existsById(marathonId);
+    }
+
+    @Transactional(readOnly = true)
     public void validateOptionalMarathon(Long marathonId) {
         if (marathonId == null) {
             return;
