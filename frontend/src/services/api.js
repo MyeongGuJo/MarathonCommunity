@@ -17,7 +17,9 @@ async function responseData(response) {
     }
   }
   if (!response.ok) {
-    throw new Error(data.message || data.detail || `요청에 실패했습니다. (${response.status})`)
+    const error = new Error(data.message || data.detail || `요청에 실패했습니다. (${response.status})`)
+    error.status = response.status
+    throw error
   }
   return data
 }
@@ -73,6 +75,14 @@ export async function communityRequest(path, options = {}) {
 
 export async function marathonOptionsRequest() {
   const response = await fetch('/api/marathons/options', {
+    credentials: 'same-origin',
+    cache: 'no-store',
+  })
+  return responseData(response)
+}
+
+export async function marathonDetailRequest(marathonId) {
+  const response = await fetch(`/api/marathons/${encodeURIComponent(marathonId)}`, {
     credentials: 'same-origin',
     cache: 'no-store',
   })

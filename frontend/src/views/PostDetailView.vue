@@ -68,13 +68,20 @@ onMounted(loadPost)
         <div class="marathon-summary-icon">RUN</div>
         <div class="marathon-summary-copy">
           <span class="summary-kicker">RELATED MARATHON</span>
-          <h2>{{ post.marathonSummary.name }}</h2>
+          <h2>
+            <RouterLink class="summary-title-link" :to="`/marathons/${post.marathonSummary.marathonId}`">
+              {{ post.marathonSummary.name }}
+            </RouterLink>
+          </h2>
           <p>
             <span v-if="post.marathonSummary.eventDate">{{ new Date(`${post.marathonSummary.eventDate}T00:00:00`).toLocaleDateString('ko-KR') }}</span>
             <span v-if="post.marathonSummary.location"> · {{ post.marathonSummary.location }}</span>
           </p>
         </div>
-        <a v-if="isExternalHttpUrl(post.marathonSummary.detailUrl)" class="summary-link" :href="post.marathonSummary.detailUrl" target="_blank" rel="noopener noreferrer">공식 홈페이지 ↗</a>
+        <div class="summary-actions">
+          <RouterLink class="summary-link summary-detail-link" :to="`/marathons/${post.marathonSummary.marathonId}`">대회 상세 →</RouterLink>
+          <a v-if="isExternalHttpUrl(post.marathonSummary.detailUrl)" class="summary-link" :href="post.marathonSummary.detailUrl" target="_blank" rel="noopener noreferrer">공식 홈페이지 ↗</a>
+        </div>
       </section>
       <section v-else-if="post.marathonId" class="marathon-summary-pending">
         <span>◎</span><p>연결된 마라톤 정보를 찾을 수 없습니다. 대회 데이터 상태를 확인해 주세요.</p>

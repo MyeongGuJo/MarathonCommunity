@@ -11,7 +11,8 @@ public class HomeController {
 
     @GetMapping({
         "/", "/home", "/account",
-        "/community", "/community/**"
+        "/community", "/community/**",
+        "/marathons", "/marathons/**"
     })
     public String vueApplication(HttpServletResponse response) {
         response.setHeader("Referrer-Policy", "same-origin");

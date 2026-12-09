@@ -4,6 +4,7 @@ import CommunityListView from './views/CommunityListView.vue'
 import PostDetailView from './views/PostDetailView.vue'
 import PostFormView from './views/PostFormView.vue'
 import AccountView from './views/AccountView.vue'
+import MarathonDetailView from './views/MarathonDetailView.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -18,6 +19,7 @@ const router = createRouter({
     { path: '/community/write', component: PostFormView, meta: { requiresAuth: true } },
     { path: '/community/posts/:postId', component: PostDetailView },
     { path: '/community/posts/:postId/edit', component: PostFormView, meta: { requiresAuth: true } },
+    { path: '/marathons/:id', name: 'marathon-detail', component: MarathonDetailView, meta: { standaloneLayout: true } },
   ],
 })
 

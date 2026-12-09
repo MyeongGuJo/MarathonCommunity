@@ -23,7 +23,8 @@ async function logout() {
 </script>
 
 <template>
-  <div class="app-shell">
+  <RouterView v-if="route.meta.standaloneLayout" />
+  <div v-else class="app-shell">
     <header class="site-header">
       <div class="nav-wrap">
         <RouterLink class="brand" to="/">

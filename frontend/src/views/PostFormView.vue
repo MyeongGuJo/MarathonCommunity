@@ -125,6 +125,14 @@ async function submit() {
         <strong>{{ selectedMarathon.name }}</strong>
         <span>{{ formatDate(selectedMarathon.eventDate) }}</span>
         <span v-if="selectedMarathon.location">{{ selectedMarathon.location }}</span>
+        <RouterLink
+          class="selected-marathon-link"
+          :to="`/marathons/${selectedMarathon.marathonId}`"
+          target="_blank"
+          rel="noopener"
+        >
+          대회 상세 보기 ↗
+        </RouterLink>
       </div>
 
       <label for="postTitle">제목</label>

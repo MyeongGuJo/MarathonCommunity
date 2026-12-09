@@ -121,11 +121,16 @@ onMounted(loadPosts)
           </div>
           <p class="post-excerpt">{{ post.content }}</p>
           <div class="post-row-meta"><span>{{ post.authorName }}</span><span>{{ new Date(post.createdAt).toLocaleDateString('ko-KR') }}</span><span>조회 {{ post.viewCount }}</span></div>
-          <div v-if="post.marathonSummary" class="post-marathon-inline">
+          <RouterLink
+            v-if="post.marathonSummary"
+            class="post-marathon-inline post-marathon-link"
+            :to="`/marathons/${post.marathonSummary.marathonId}`"
+          >
             <span>연결 대회</span><strong>{{ post.marathonSummary.name }}</strong>
             <span v-if="post.marathonSummary.eventDate">{{ new Date(`${post.marathonSummary.eventDate}T00:00:00`).toLocaleDateString('ko-KR') }}</span>
             <span v-if="post.marathonSummary.location">{{ post.marathonSummary.location }}</span>
-          </div>
+            <span class="post-marathon-cta">대회 상세 →</span>
+          </RouterLink>
         </div>
         <RouterLink class="post-row-arrow" :to="`/community/posts/${post.postId}`" aria-label="게시글 상세 보기">↗</RouterLink>
       </article>
