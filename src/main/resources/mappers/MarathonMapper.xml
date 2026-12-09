@@ -14,6 +14,37 @@
         <result property="detailUrl" column="detail_url"/>
     </resultMap>
 
+    <resultMap id="marathonDetailMap" type="com.enjoytrip.web.model.MarathonDetail">
+        <id property="marathonId" column="marathon_id"/>
+        <result property="externalId" column="external_id"/>
+        <result property="slug" column="slug"/>
+        <result property="name" column="name"/>
+        <result property="description" column="description"/>
+        <result property="type" column="type"/>
+        <result property="scale" column="scale"/>
+        <result property="officialSite" column="official_site"/>
+        <result property="startDate" column="start_date"/>
+        <result property="endDate" column="end_date"/>
+        <result property="startTime" column="start_time"/>
+        <result property="endTime" column="end_time"/>
+        <result property="regStartDate" column="reg_start_date"/>
+        <result property="regEndDate" column="reg_end_date"/>
+        <result property="region" column="region"/>
+        <result property="venue" column="venue"/>
+        <result property="address" column="address"/>
+        <result property="latitude" column="latitude"/>
+        <result property="longitude" column="longitude"/>
+        <result property="extraInfo" column="extra_info"
+                typeHandler="com.enjoytrip.web.dao.MarathonExtraInfoTypeHandler"/>
+    </resultMap>
+
+    <resultMap id="marathonCourseMap" type="com.enjoytrip.web.model.MarathonCourse">
+        <id property="courseId" column="course_id"/>
+        <result property="rawName" column="raw_name"/>
+        <result property="courseType" column="course_type"/>
+        <result property="price" column="price"/>
+    </resultMap>
+
     <select id="findOptions" resultMap="marathonSummaryMap">
         SELECT
             m.id AS marathon_id,
@@ -30,6 +61,43 @@
             (m.start_date IS NULL) ASC,
             m.start_date DESC,
             m.id DESC
+    </select>
+
+    <select id="findDetailById" resultMap="marathonDetailMap">
+        SELECT
+            m.id AS marathon_id,
+            m.external_id,
+            m.slug,
+            m.name,
+            NULLIF(TRIM(m.description), '') AS description,
+            NULLIF(TRIM(m.type), '') AS type,
+            m.scale,
+            NULLIF(TRIM(m.official_site), '') AS official_site,
+            m.start_date,
+            m.end_date,
+            m.start_time,
+            m.end_time,
+            m.reg_start_date,
+            m.reg_end_date,
+            NULLIF(TRIM(m.region), '') AS region,
+            NULLIF(TRIM(m.venue), '') AS venue,
+            NULLIF(TRIM(m.address), '') AS address,
+            m.latitude,
+            m.longitude,
+            m.extra_info
+        FROM marathons m
+        WHERE m.id = #{marathonId}
+    </select>
+
+    <select id="findCoursesByMarathonId" resultMap="marathonCourseMap">
+        SELECT
+            mc.id AS course_id,
+            mc.raw_name,
+            mc.course_type,
+            mc.price
+        FROM marathon_courses mc
+        WHERE mc.marathon_id = #{marathonId}
+        ORDER BY mc.id ASC
     </select>
 
     <select id="existsById" resultType="int">

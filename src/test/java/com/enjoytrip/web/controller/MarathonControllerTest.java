@@ -1,0 +1,100 @@
+package com.enjoytrip.web.controller;
+
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.LocalDate;
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import com.enjoytrip.web.model.MarathonCourse;
+import com.enjoytrip.web.model.MarathonDetail;
+import com.enjoytrip.web.model.MarathonSummary;
+import com.enjoytrip.web.service.MarathonService;
+
+@ExtendWith(MockitoExtension.class)
+class MarathonControllerTest {
+
+    @Mock
+    private MarathonService marathonService;
+
+    private MockMvc mockMvc;
+
+    @BeforeEach
+    void setUp() {
+        mockMvc = MockMvcBuilders.standaloneSetup(new MarathonController(marathonService)).build();
+    }
+
+    @Test
+    void optionsEndpointRemainsAvailable() throws Exception {
+        MarathonSummary summary = new MarathonSummary();
+        summary.setMarathonId(1L);
+        summary.setName("2026 서울 라이프 마라톤");
+        summary.setEventDate(LocalDate.of(2026, 5, 2));
+        when(marathonService.findOptions()).thenReturn(List.of(summary));
+
+        mockMvc.perform(get("/api/marathons/options"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].marathonId").value(1))
+            .andExpect(jsonPath("$[0].name").value("2026 서울 라이프 마라톤"));
+    }
+
+    @Test
+    void detailEndpointReturnsMarathonAndCourses() throws Exception {
+        MarathonCourse half = new MarathonCourse();
+        half.setCourseId(10L);
+        half.setRawName("HALF");
+        half.setCourseType("HALF");
+        half.setPrice(40000);
+
+        MarathonCourse unpriced = new MarathonCourse();
+        unpriced.setCourseId(11L);
+        unpriced.setRawName("5km 가족런(2인)");
+        unpriced.setCourseType("5K");
+        unpriced.setPrice(null);
+
+        MarathonDetail detail = new MarathonDetail();
+        detail.setMarathonId(3L);
+        detail.setName("2026 화성 효 마라톤 대회");
+        detail.setStartDate(LocalDate.of(2026, 5, 5));
+        detail.setRegion("경기");
+        detail.setVenue("화성종합경기타운");
+        detail.setOfficialSite("https://hscity-marathon.com");
+        detail.setCourses(List.of(half, unpriced));
+
+        when(marathonService.findDetail(3L)).thenReturn(detail);
+
+        mockMvc.perform(get("/api/marathons/3"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.marathonId").value(3))
+            .andExpect(jsonPath("$.name").value("2026 화성 효 마라톤 대회"))
+            .andExpect(jsonPath("$.region").value("경기"))
+            .andExpect(jsonPath("$.venue").value("화성종합경기타운"))
+            .andExpect(jsonPath("$.regStartDate").doesNotExist())
+            .andExpect(jsonPath("$.courses.length()").value(2))
+            .andExpect(jsonPath("$.courses[0].courseId").value(10))
+            .andExpect(jsonPath("$.courses[0].rawName").value("HALF"))
+            .andExpect(jsonPath("$.courses[0].courseType").value("HALF"))
+            .andExpect(jsonPath("$.courses[0].price").value(40000))
+            .andExpect(jsonPath("$.courses[1].courseId").value(11))
+            .andExpect(jsonPath("$.courses[1].rawName").value("5km 가족런(2인)"))
+            .andExpect(jsonPath("$.courses[1].price").doesNotExist());
+    }
+
+    @Test
+    void detailEndpointReturns404WhenMarathonNotFound() throws Exception {
+        when(marathonService.findDetail(999999L)).thenReturn(null);
+
+        mockMvc.perform(get("/api/marathons/999999"))
+            .andExpect(status().isNotFound());
+    }
+}

@@ -14,6 +14,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.enjoytrip.web.model.MarathonDetail;
 import com.enjoytrip.web.model.MarathonSummary;
 import com.enjoytrip.web.repository.MarathonRepository;
 
@@ -70,5 +71,32 @@ class MarathonServiceTest {
             .isInstanceOf(IllegalArgumentException.class);
 
         verifyNoInteractions(repository);
+    }
+
+    @Test
+    void findDetailReturnsRepositoryResultForPositiveId() {
+        MarathonDetail detail = new MarathonDetail();
+        detail.setMarathonId(3L);
+        detail.setName("2026 화성 효 마라톤 대회");
+        when(repository.findDetailById(3L)).thenReturn(detail);
+
+        assertThat(service.findDetail(3L)).isSameAs(detail);
+        verify(repository).findDetailById(3L);
+    }
+
+    @Test
+    void findDetailReturnsNullForNonPositiveIdWithoutDatabaseLookup() {
+        assertThat(service.findDetail(0L)).isNull();
+        assertThat(service.findDetail(-5L)).isNull();
+
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void findDetailReturnsNullWhenNotFound() {
+        when(repository.findDetailById(999L)).thenReturn(null);
+
+        assertThat(service.findDetail(999L)).isNull();
+        verify(repository).findDetailById(999L);
     }
 }

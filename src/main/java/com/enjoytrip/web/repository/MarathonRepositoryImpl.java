@@ -5,6 +5,8 @@ import java.util.List;
 import org.springframework.stereotype.Repository;
 
 import com.enjoytrip.web.dao.MarathonDao;
+import com.enjoytrip.web.model.MarathonCourse;
+import com.enjoytrip.web.model.MarathonDetail;
 import com.enjoytrip.web.model.MarathonSummary;
 
 @Repository
@@ -19,6 +21,17 @@ public class MarathonRepositoryImpl implements MarathonRepository {
     @Override
     public List<MarathonSummary> findOptions() {
         return dao.findOptions();
+    }
+
+    @Override
+    public MarathonDetail findDetailById(long marathonId) {
+        MarathonDetail detail = dao.findDetailById(marathonId);
+        if (detail == null) {
+            return null;
+        }
+        List<MarathonCourse> courses = dao.findCoursesByMarathonId(marathonId);
+        detail.setCourses(courses == null ? List.of() : courses);
+        return detail;
     }
 
     @Override
