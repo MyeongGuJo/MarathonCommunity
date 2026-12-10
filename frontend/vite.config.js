@@ -45,11 +45,5 @@ export default defineConfig({
   build: {
     outDir: '../src/main/resources/static',
     emptyOutDir: false,
-    rollupOptions: {
-      input: {
-        main: projectPath('index.html'),
-        courseReview: projectPath('course-review.html'),
-      },
-    },
   },
 })
