@@ -6,6 +6,7 @@ import PostFormView from './views/PostFormView.vue'
 import AccountView from './views/AccountView.vue'
 import MarathonDetailView from './views/MarathonDetailView.vue'
 import MarathonReviewsView from './views/MarathonReviewsView.vue'
+import {refreshSession, authState} from './services/api'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -27,7 +28,6 @@ const router = createRouter({
 
 router.beforeEach(async (to) => {
   if (!to.meta.requiresAuth) return true
-  const { refreshSession, authState } = await import('./services/api')
   if (!authState.loaded) await refreshSession()
   if (!authState.member) return { path: '/account', query: { redirect: to.fullPath } }
   return true
