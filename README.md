@@ -1,4 +1,4 @@
-# 마라토너 (Marathoner)
+# 런슐랭 (Runchelin) 
 
 지역별 러너 커뮤니티를 제공하는 Spring Boot + MyBatis + Vue 3 프로젝트입니다.
 
@@ -13,34 +13,89 @@
 
 ```text
 springproject2/
-├── frontend/                         # Vue 3 + Vite
+├── course-data/                        # 마라톤 코스 원본 데이터 (GPX / GeoJSON)
+│   ├── gpxkorea/                       # GPX Korea 수집 코스 데이터
+│   └── incoming/                       # 신규 수집/검증 대기 코스 데이터
+├── docs/                               # 기획, API 명세, DDL, 코스 검증 문서
+│   ├── marathon-community-*.md         # 요구사항, API 명세, 유스케이스, WBS, 인수기준
+│   ├── marathon-community-ddl.sql      # 커뮤니티 DDL 초안
+│   ├── marathon-community-wireframe.html
+│   ├── marathon-course-data.md         # 코스 데이터 및 출처 문서
+│   └── marathon-course-review.md       # 코스 검증 페이지 가이드
+├── prototypes/                         # 마라톤 상세/리뷰 HTML 프로토타입
+├── frontend/                           # Vue 3 + Vite
+│   ├── public/
+│   │   └── courses/                    # 공개용 코스 데이터 (published-courses.json, geojson/)
+│   ├── scripts/
+│   │   ├── build-published-courses.mjs # 코스 데이터 퍼블리시 빌드 스크립트
+│   │   └── build-published-courses.test.mjs
 │   ├── src/
+│   │   ├── assets/                     # 공용 CSS (base.css, main.css)
 │   │   ├── components/
-│   │   ├── services/api.js            # 회원 세션 및 커뮤니티 API 호출
+│   │   │   ├── MarathonCourseMap.vue   # 마라톤 코스 지도 컴포넌트
+│   │   │   └── TravelCard.vue
+│   │   ├── composables/
+│   │   │   └── useMember.js            # 회원 세션 상태 컴포저블
+│   │   ├── router/
+│   │   │   └── index.js                # 기존 검색/QnA/AI 채팅 라우터 정의
+│   │   ├── services/
+│   │   │   ├── api.js                  # 회원 세션, 커뮤니티, 마라톤 API 호출
+│   │   │   └── publishedCourses.js     # 퍼블리시된 코스 GeoJSON 로더
 │   │   ├── views/
 │   │   │   ├── HomeView.vue
 │   │   │   ├── AccountView.vue
 │   │   │   ├── CommunityListView.vue
+│   │   │   ├── MarathonDetailView.vue
+│   │   │   ├── MarathonReviewsView.vue
 │   │   │   ├── PostDetailView.vue
-│   │   │   └── PostFormView.vue
+│   │   │   ├── PostFormView.vue
+│   │   │   ├── AIChatView.vue
+│   │   │   ├── QnaView.vue
+│   │   │   └── SearchView.vue
 │   │   ├── App.vue
-│   │   ├── router.js
-│   │   └── style.css
+│   │   ├── main.js
+│   │   ├── router.js                   # 활성 Vue Router 설정
+│   │   ├── style.css
+│   │   ├── course-review.js            # 코스 검증 페이지 스크립트
+│   │   └── course-review.css
+│   ├── course-review.html              # 코스 검증 페이지 진입점
+│   ├── index.html
 │   ├── package.json
 │   └── vite.config.js
-└── src/main/
-    ├── java/com/enjoytrip/web/
-    │   ├── controller/                # REST API / SPA fallback
-    │   ├── service/                   # 비즈니스 로직
-    │   ├── repository/                # Repository 인터페이스 및 구현
-    │   ├── dao/                        # MyBatis Mapper Interface
-    │   ├── model/                      # 도메인 및 API 응답 모델
-    │   └── config/                     # DB 호환 마이그레이션
-    └── resources/
-        ├── mappers/BoardMapper.xml
-        ├── mappers/MarathonMapper.xml
-        ├── schema.sql
-        └── static/vue-app/             # Vite build 결과
+├── src/
+│   ├── main/
+│   │   ├── java/com/enjoytrip/web/
+│   │   │   ├── config/                 # DB 스키마 마이그레이션 및 AI Tool 설정
+│   │   │   ├── controller/             # REST API / SPA fallback (Community, Marathon, Member, QnA, Tour, AI, Home)
+│   │   │   ├── service/                # 비즈니스 로직
+│   │   │   ├── repository/             # Repository 인터페이스 및 구현
+│   │   │   ├── dao/                    # MyBatis Mapper 인터페이스 및 TypeHandler
+│   │   │   ├── model/                  # 도메인 및 API 응답 모델
+│   │   │   ├── exception/              # 커스텀 예외
+│   │   │   ├── planner/                # AI 여행 질의 계획 (TravelPlanner)
+│   │   │   ├── resource/               # AI Tool 리소스
+│   │   │   ├── tool/                   # Spring AI Tool 정의 (TourTools)
+│   │   │   └── EnjoytripApplication.java
+│   │   └── resources/
+│   │       ├── mappers/
+│   │       │   ├── BoardMapper.xml
+│   │       │   ├── MarathonMapper.xml
+│   │       │   └── UserMapper.xml
+│   │       ├── prompts/
+│   │       │   └── attraction-summary.txt
+│   │       ├── static/                 # Vite 빌드 결과 (index.html, assets/, courses/, ai-chat.*)
+│   │       ├── application.properties
+│   │       ├── schema.sql
+│   │       └── marathonSampleData.sql
+│   └── test/
+│       └── java/com/enjoytrip/web/
+│           ├── controller/MarathonControllerTest.java
+│           ├── dao/MarathonExtraInfoTypeHandlerTest.java
+│           ├── planner/TravelPlannerTest.java
+│           ├── service/BoardServiceTest.java
+│           └── service/MarathonServiceTest.java
+├── .env.example
+└── pom.xml
 ```
 
 ## 구현된 커뮤니티 기능
