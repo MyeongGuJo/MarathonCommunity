@@ -8,13 +8,15 @@
 
 | 관계 | 저장 규칙 |
 | --- | --- |
-| 대회 회차·리뷰 | `marathons.id` 한 건을 한 회차로 취급한다. 리뷰는 `board_posts.marathon_id`가 설정된 게시글이다. `marathon_course_id`는 선택이며 서버에서 게시글과 같은 회차의 종목인지 검증한다. 일반 게시글은 대회 연결 없이 등록할 수 있다. 대회 ID를 지정하면 서버가 해당 회차의 존재 여부를 확인한다. |
-| 코스 경로 | 검증된 [코스 데이터](marathon-course-data.md)를 `course_id` 기준으로 연결한다. 경로·좌표·고도는 자료가 있는 항목만 제공한다. `route_geojson`은 표준 GeoJSON Geometry, `route_points`는 DB JSON에 `start_point`, `finish_point`, `turnaround_points`로 두고 API에서 camelCase로 변환한다. 좌표 배열 순서는 경도, 위도다. |
+| 대회 회차·리뷰 | `marathons.id` 한 건을 한 회차로 취급한다. 리뷰는 `board_posts.marathon_id`가 설정된 게시글이다. `marathon_course_id`는 선택이며 서버에서 게시글과 같은 회차의 종목인지 검증한다. 일반 게시글은 대회 연결 없이 등록할 수 있다. 대회 ID를 지정하면 외래 키와 서버 검증으로 회차의 존재를 보장한다. 종목에는 소속 대회가 필수이며, 게시글에 종목을 지정하면 서버가 게시글의 대회와 일치하는지 확인한다. 대회 삭제 시 게시글은 보존하고 대회·종목 연결은 해제한다. |
+| 코스 경로 | 검증된 [코스 데이터](marathon-course-data.md)를 `course_id` 기준으로 연결한다. 대회 상세의 `courses[].courseType`으로 `FULL`은 42.195km, `HALF`는 21.0975km, `10K`는 10km, `5K`는 5km를 표시한다. `ETC`는 확인된 경로의 `distanceMeters`가 있을 때만 숫자 거리를 표시한다. 경로·거리 실측값·좌표·고도는 자료가 있는 항목만 제공한다. `route_geojson`은 표준 GeoJSON Geometry, `route_points`는 DB JSON에 `start_point`, `finish_point`, `turnaround_points`로 두고 API에서 camelCase로 변환한다. 좌표 배열 순서는 경도, 위도다. |
 | 리뷰 조회 | 요청한 대회 회차 ID에 연결된 게시글만 조회한다. AC-17에서는 같은 시리즈로 확인된 이전 회차의 공개 후기를 별도로 모아 조회한다. 시리즈 식별자, 회차 매핑 기준 및 통합 조회 계약은 AC-17 구현 전에 확정한다. |
 | 참가 인증 | 회원·회차당 한 건. 파일은 비공개 저장소에 두고 DB에는 객체 키만 저장한다. `participationVerified`는 게시글의 작성자 ID와 `marathonId`가 모두 일치하는 `VERIFIED` 인증이 있을 때만 `true`다. 지난 회차 통합 조회에서도 조회 화면이 가리키는 대회와 관계없이 각 리뷰에 연결된 원래 회차를 사용한다. 증빙 검토 주체와 허용 형식·한도는 구현 전 확정한다. |
 | 댓글 | 대댓글은 같은 글의 최상위 댓글에만 달 수 있다. FK는 같은 글 소속을 보장하고 서버는 깊이 1 제한을 확인한다. 삭제 시 본문을 지우고 삭제 시각을 기록해 남아 있는 대댓글의 문맥을 보존한다. |
 | 정기 수집 | `external_id`로 같은 회차를 갱신한다. 종목 매칭 키가 확정되기 전에는 기존 `course_id`를 보존하고 모호한 종목의 변경은 보류한다. 회차별 성공 시각은 데이터와 같은 트랜잭션에서 갱신한다. 수집 실패 시 기존 정보와 시각을 유지한다. |
 | AI 대화 | 회원 소유권 기준으로 조회한다. 임시 대화 가져오기는 회원·`client_import_id`당 한 번이며, 메시지와 메타데이터를 같은 트랜잭션에서 생성한다. 동일 ID·동일 본문 재시도는 기존 결과를 사용한다. 삭제 시 메시지를 지우고, 삭제된 가져오기 요청의 재시도로 대화가 재생성되지 않도록 ID와 해시를 보관 기간 동안 유지한다. |
+
+초기 스키마 적용 후 [대회 샘플 데이터](../src/main/resources/marathonSampleData.sql)를 같은 DB에 한 번 적재한다. 초기 조회와 추천은 적재된 데이터를 사용하고, 정기 수집은 이후 갱신을 담당한다.
 
 ## 공통 계약
 
@@ -51,7 +53,7 @@
 | --- | --- | --- |
 | GET `/api/marathons/options` | 없음 | 200 대회 요약 배열 |
 | GET `/api/marathons/{id}` | 대회 ID | 200 대회 상세, 접수 상태, 마지막 수집 시각 |
-| GET `/api/marathons/{id}/courses/{courseId}/route` | 대회와 종목 ID | 200 코스 경로. 미등록 경로는 200과 `courseDataStatus: "UNAVAILABLE"`, `geometry: null` |
+| GET `/api/marathons/{id}/courses/{courseId}/route` | 대회와 종목 ID | 200 코스 경로. 종목이 존재하고 경로 행이 없거나 경로가 미등록이면 200과 `courseDataStatus: "UNAVAILABLE"`, `geometry: null`을 반환한다. 경로 행도 없으면 `distanceMeters`는 null이다. |
 
 대회 요약 예시: `{"marathonId":1,"name":"서울 봄 마라톤","eventDate":"2027-03-14","location":"서울 올림픽공원","detailUrl":"/marathons/1"}`.
 
@@ -152,7 +154,7 @@
 | GET `/api/members/me/ai-conversations/{conversationId}` | 선택 `beforeMessageId` | 200 대화 및 최근 메시지. 커서로 이전 메시지 조회 |
 | DELETE `/api/members/me/ai-conversations/{conversationId}` | 없음 | 204 |
 
-추천 요청 예시는 `{"message":"3월 서울의 첫 5km 대회를 추천해 줘","conversationId":null,"history":[]}`다. `message`는 1~500자로 받는다. 비회원은 최근 브라우저 대화를 `history`로 전달할 수 있다. 회원 대화는 서버의 본인 대화 기록을 사용하며 `conversationId`가 없으면 첫 성공 응답에서 새 ID를 발급한다. AC-16 적용 전에는 `conversationId: null`로 결과를 반환한다. 비회원의 공개 추천 호출에는 회원 세션이 필요 없고, 회원 대화에 저장되는 호출은 CSRF 검증을 적용한다.
+추천 요청 예시는 `{"message":"3월 서울의 첫 5km 대회를 추천해 줘","conversationId":null,"history":[]}`다. `message`는 1~500자로 받는다. 날짜 조건은 이 자연어 메시지에서 해석한다. 날짜가 불명확하면 다시 묻고, 존재하지 않는 날짜나 역전된 기간은 400 `AI_INVALID_DATE_RANGE`로 반환한다. 날짜 오류가 있으면 추천 목록은 표시하지 않고 기존 대화는 유지한다. 비회원은 최근 브라우저 대화를 `history`로 전달할 수 있다. 회원 대화는 서버의 본인 대화 기록을 사용하며 `conversationId`가 없으면 첫 성공 응답에서 새 ID를 발급한다. AC-16 적용 전에는 `conversationId: null`로 결과를 반환한다. 비회원의 공개 추천 호출에는 회원 세션이 필요 없고, 회원 대화에 저장되는 호출은 CSRF 검증을 적용한다.
 
 ```json
 {

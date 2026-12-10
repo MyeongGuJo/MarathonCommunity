@@ -45,7 +45,7 @@ CREATE TABLE marathons (
 
 CREATE TABLE marathon_courses (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
-    marathon_id BIGINT,
+    marathon_id BIGINT NOT NULL,
     raw_name VARCHAR(200),
     course_type ENUM('FULL', 'HALF', '10K', '5K', 'ETC') NOT NULL DEFAULT 'ETC',
     price INT,
@@ -71,6 +71,8 @@ CREATE TABLE board_posts (
     INDEX idx_board_posts_race_created (marathon_id, created_at, post_id),
     CONSTRAINT fk_board_posts_member
         FOREIGN KEY (member_id) REFERENCES members(id) ON DELETE SET NULL,
+    CONSTRAINT fk_board_posts_marathon
+        FOREIGN KEY (marathon_id) REFERENCES marathons(id) ON DELETE SET NULL,
     CONSTRAINT fk_board_posts_course
         FOREIGN KEY (marathon_course_id) REFERENCES marathon_courses(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

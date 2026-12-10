@@ -1151,7 +1151,7 @@
                 </div>
               </div>
               <div class="wf-banner info" style="margin-top: 8px;">
-                <span>[참고 · AC-05] 경로 미등록 종목(예: 10K) 선택 시: "해당 회차 종목의 공개 코스 경로가 미등록 상태입니다." 표시</span>
+                <span>[참고 · AC-05] 경로가 미등록된 10K 종목은 표준 거리 10km와 경로 미등록 안내를 함께 표시합니다. 기타 종목의 거리를 확인할 수 없으면 거리 미등록으로 표시합니다.</span>
               </div>
             </div>
 
@@ -1248,7 +1248,7 @@
       <div class="wf-screen-intro">
         <div>
           <h1>화면 2. 대회 연결 게시글 작성 · 상세 및 댓글/대댓글</h1>
-          <p>로그인한 회원이 특정 대회에 연결된 리뷰를 작성합니다. 필수 입력 및 길이 검증(EX-01), 참가 인증 메달(AC-12), 댓글·대댓글(AC-15)을 포함합니다.</p>
+          <p>로그인한 회원은 대회 상세에서 해당 회차의 리뷰를 작성하거나, 커뮤니티에서 대회 연결 없이 일반 글을 작성할 수 있습니다. 필수 입력 및 길이 검증(EX-01), 참가 인증 메달(AC-12), 댓글·대댓글(AC-15)을 포함합니다.</p>
         </div>
         <div class="wf-ac-list">
           <span class="ac-badge must">AC-06 대회 연결 글쓰기</span>
@@ -1583,20 +1583,6 @@
             </div>
 
             <div class="wf-box">
-              <div class="wf-section-title">
-                <span>날짜 조건 보조 입력 (선택)</span>
-                <span class="wf-subtitle">시작일 ≤ 종료일</span>
-              </div>
-              <div class="wf-two-col" style="margin-bottom: 10px;">
-                <div class="wf-field">
-                  <label class="wf-label">시작일</label>
-                  <div class="wf-input">2027-04-01</div>
-                </div>
-                <div class="wf-field">
-                  <label class="wf-label">종료일</label>
-                  <div class="wf-input">2027-04-30</div>
-                </div>
-              </div>
               <div class="wf-field">
                 <label class="wf-label">AI에게 원하는 지역 · 날짜 · 코스 수준 입력</label>
                 <div class="wf-textarea focused" style="min-height: 58px;">
@@ -1763,18 +1749,9 @@
                 <span>오류 케이스 A · 날짜 조건 오류</span>
                 <span class="ac-badge ex">EX-02</span>
               </div>
-              <div class="wf-two-col" style="margin-bottom: 8px;">
-                <div class="wf-field">
-                  <label class="wf-label">시작일 (오류)</label>
-                  <div class="wf-input error">2027-05-10</div>
-                </div>
-                <div class="wf-field">
-                  <label class="wf-label">종료일 (오류)</label>
-                  <div class="wf-input error">2027-04-01</div>
-                </div>
-              </div>
+              <div class="wf-input error">2027년 5월 10일부터 4월 1일까지 서울 대회를 알려줘</div>
               <div class="wf-error-msg">
-                시작일(2027-05-10)이 종료일(2027-04-01)보다 뒤로 입력되었습니다. 시작일 또는 종료일을 수정해 주세요. (추천 목록 미표시 · 기존 대화 유지)
+                시작일(2027-05-10)이 종료일(2027-04-01)보다 뒤로 입력되었습니다. 메시지에서 날짜 범위를 수정해 주세요. (추천 목록 미표시 · 기존 대화 유지)
               </div>
             </div>
 
