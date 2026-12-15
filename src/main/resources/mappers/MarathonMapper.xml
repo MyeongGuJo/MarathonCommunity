@@ -106,4 +106,29 @@
         WHERE id = #{marathonId}
     </select>
 
+    <select id="findRecommendationCandidates" resultType="com.enjoytrip.web.model.MarathonRecommendationCandidate">
+        SELECT m.id AS marathon_id, m.name, m.region, m.start_date, mc.id AS course_id, mc.raw_name AS course_name, mc.course_type, mc.price
+        FROM marathons AS m JOIN marathon_courses AS mc ON mc.marathon_id = m.id
+        <where>
+            <if test="region != null">
+                AND m.region = #{region}
+            </if>
+            <if test="startDateFrom != null">
+                AND m.start_date &gt;= #{startDateFrom}
+            </if>
+            <if test="startDateTo != null">
+                AND m.start_date &lt;= #{startDateTo}
+            </if>
+            <if test="courseType != null">
+                AND mc.course_type = #{courseType}
+            </if>
+            <if test="priceFrom != null">
+                AND mc.price &gt;= #{priceFrom}
+            </if>
+            <if test="priceTo != null">
+                AND mc.price &lt;= #{priceTo}
+            </if>
+        </where>
+        ORDER BY m.start_date
+    </select>
 </mapper>

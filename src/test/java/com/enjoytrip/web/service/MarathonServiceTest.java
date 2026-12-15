@@ -6,6 +6,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -15,6 +16,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.enjoytrip.web.model.MarathonDetail;
+import com.enjoytrip.web.model.MarathonRecommendationCandidate;
 import com.enjoytrip.web.model.MarathonSummary;
 import com.enjoytrip.web.repository.MarathonRepository;
 
@@ -40,6 +42,77 @@ class MarathonServiceTest {
         verify(repository).findOptions();
     }
 
+    @Test
+    void findRecommendationCandidatesNormalizesAndReturnsRepositoryResults() {
+        LocalDate from = LocalDate.of(2026, 5, 1);
+        LocalDate to = LocalDate.of(2026, 5, 31);
+        List<MarathonRecommendationCandidate> candidates = List.of(new MarathonRecommendationCandidate());
+        when(repository.findRecommendationCandidates("서울", from, to, "HALF", 30000, 50000))
+            .thenReturn(candidates);
+
+        List<MarathonRecommendationCandidate> result = service.findRecommendationCandidates(
+            " 서울 ", from, to, " half ", 30000, 50000);
+
+        assertThat(result).isSameAs(candidates);
+        verify(repository).findRecommendationCandidates("서울", from, to, "HALF", 30000, 50000);
+    }
+
+    @Test
+    void findRecommendationCandidatesAllowsPartialConditions() {
+        List<MarathonRecommendationCandidate> candidates = List.of(new MarathonRecommendationCandidate());
+        when(repository.findRecommendationCandidates(null, null, null, null, 30000, null))
+            .thenReturn(candidates);
+
+        List<MarathonRecommendationCandidate> result = service.findRecommendationCandidates(
+            "   ", null, null, "", 30000, null);
+
+        assertThat(result).isSameAs(candidates);
+        verify(repository).findRecommendationCandidates(null, null, null, null, 30000, null);
+    }
+
+    @Test
+    void findRecommendationCandidatesRejectsWhenNoConditionProvided() {
+        assertThatThrownBy(() -> service.findRecommendationCandidates(null, null, null, null, null, null))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("1개 이상의 조건");
+
+        assertThatThrownBy(() -> service.findRecommendationCandidates("   ", null, null, "", null, null))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("1개 이상의 조건");
+
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void findRecommendationCandidatesRejectsInvalidDateRange() {
+        LocalDate from = LocalDate.of(2026, 6, 1);
+        LocalDate to = LocalDate.of(2026, 5, 1);
+
+        assertThatThrownBy(() -> service.findRecommendationCandidates(null, from, to, null, null, null))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("날짜 조건");
+
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void findRecommendationCandidatesRejectsInvalidPriceRange() {
+        assertThatThrownBy(() -> service.findRecommendationCandidates(null, null, null, null, 50000, 30000))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("가격 조건");
+
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void findRecommendationCandidatesRejectsUnsupportedCourseType() {
+        assertThatThrownBy(() -> service.findRecommendationCandidates(null, null, null, "20K", null, null))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("올바르지 않은 마라톤 종목");
+
+        verifyNoInteractions(repository);
+    }
+    
     @Test
     void nullMarathonIdIsAllowed() {
         service.validateOptionalMarathon(null);

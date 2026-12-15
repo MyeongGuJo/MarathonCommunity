@@ -1,5 +1,6 @@
 package com.enjoytrip.web.repository;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import org.springframework.stereotype.Repository;
@@ -7,6 +8,7 @@ import org.springframework.stereotype.Repository;
 import com.enjoytrip.web.dao.MarathonDao;
 import com.enjoytrip.web.model.MarathonCourse;
 import com.enjoytrip.web.model.MarathonDetail;
+import com.enjoytrip.web.model.MarathonRecommendationCandidate;
 import com.enjoytrip.web.model.MarathonSummary;
 
 @Repository
@@ -37,5 +39,14 @@ public class MarathonRepositoryImpl implements MarathonRepository {
     @Override
     public boolean existsById(long marathonId) {
         return dao.existsById(marathonId) > 0;
+    }
+
+    @Override
+    public List<MarathonRecommendationCandidate> findRecommendationCandidates (
+        String region, LocalDate startDateFrom, LocalDate startDateTo,
+        String courseType, Integer priceFrom, Integer priceTo) {
+
+        return dao.findRecommendationCandidates(region, startDateFrom, startDateTo, courseType, priceFrom, priceTo);
+
     }
 }
