@@ -2,7 +2,6 @@ package com.enjoytrip.web.dao;
 
 import java.sql.Timestamp;
 
-import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import com.enjoytrip.web.model.MemberAccount;

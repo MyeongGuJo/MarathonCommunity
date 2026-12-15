@@ -1,5 +1,4 @@
 package com.enjoytrip.web.controller;
-
 import java.util.Map;
 
 import org.springframework.http.ResponseEntity;
@@ -10,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.enjoytrip.web.service.MarathonChatService;
 import com.enjoytrip.web.service.TravelChatService;
 
 @RestController
@@ -19,16 +19,22 @@ public class AIController {
     public record ChatResponse(String answer) {}
 
     private final TravelChatService travelChat;
+    private final MarathonChatService marathonChat;
 
-    public AIController(TravelChatService travelChat) {
+    public AIController(TravelChatService travelChat, MarathonChatService marathonChat) {
         this.travelChat = travelChat;
+        this.marathonChat = marathonChat;
     }
 
     @PostMapping("/chat")
     public ChatResponse chat(@RequestBody ChatRequest request) {
         return new ChatResponse(travelChat.answer(request.message()));
     }
-
+    
+    @PostMapping("/marathons/chat")
+    public ChatResponse marathonChat(@RequestBody ChatRequest request) {
+        return new ChatResponse(marathonChat.answer(request.message()));
+    }
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<Map<String, String>> handleChatError(ResponseStatusException error) {
         return ResponseEntity.status(error.getStatusCode()).body(Map.of("message", error.getReason()));

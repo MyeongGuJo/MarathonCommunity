@@ -60,4 +60,18 @@ public class MarathonRecommendationCandidate {
     public void setPrice(Integer price) {
         this.price = price;
     }
+
+    @Override
+    public String toString() {
+        return "MarathonRecommendationCandidate{"
+            + "marathonId=" + marathonId
+            + ", name='" + name + '\''
+            + ", region='" + region + '\''
+            + ", startDate=" + startDate
+            + ", courseId=" + courseId
+            + ", courseName='" + courseName + '\''
+            + ", courseType='" + courseType + '\''
+            + ", price=" + price
+            + '}';
+    }
 }

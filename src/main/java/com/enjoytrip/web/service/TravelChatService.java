@@ -30,9 +30,9 @@ public class TravelChatService {
     private final TravelPlanner planner;
 
     public TravelChatService(ToolCallbackProvider tourToolCallbacks, ObjectMapper json,
-                             ChatClient.Builder builder,
-                             TravelPlanner planner,
-                             @Value("classpath:prompts/attraction-summary.txt") Resource prompt) {
+                            ChatClient.Builder builder,
+                            TravelPlanner planner,
+                            @Value("classpath:prompts/attraction-summary.txt") Resource prompt) {
         this.tools = Arrays.stream(tourToolCallbacks.getToolCallbacks())
             .collect(Collectors.toMap(tool -> tool.getToolDefinition().name(), Function.identity()));
         this.json = json;
@@ -42,7 +42,8 @@ public class TravelChatService {
 
     public String answer(String question) {
         if (question == null || question.isBlank() || question.length() > 500) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "질문을 1~500자로 입력해 주세요.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "질문을 1~500자로 입력해 주세요.");
         }
         var plan = planner.plan(question);
         if (plan.isEmpty()) {
