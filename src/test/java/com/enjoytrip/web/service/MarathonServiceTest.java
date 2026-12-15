@@ -17,6 +17,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.enjoytrip.web.model.MarathonDetail;
 import com.enjoytrip.web.model.MarathonRecommendationCandidate;
+import com.enjoytrip.web.model.MarathonRecommendationCriteria;
 import com.enjoytrip.web.model.MarathonSummary;
 import com.enjoytrip.web.repository.MarathonRepository;
 
@@ -46,37 +47,52 @@ class MarathonServiceTest {
     void findRecommendationCandidatesNormalizesAndReturnsRepositoryResults() {
         LocalDate from = LocalDate.of(2026, 5, 1);
         LocalDate to = LocalDate.of(2026, 5, 31);
+        MarathonRecommendationCriteria expected = new MarathonRecommendationCriteria(
+            "서울", from, to, "HALF", 30000, 50000);
         List<MarathonRecommendationCandidate> candidates = List.of(new MarathonRecommendationCandidate());
-        when(repository.findRecommendationCandidates("서울", from, to, "HALF", 30000, 50000))
-            .thenReturn(candidates);
+        when(repository.findRecommendationCandidates(expected)).thenReturn(candidates);
 
-        List<MarathonRecommendationCandidate> result = service.findRecommendationCandidates(
+        MarathonRecommendationCriteria criteria = new MarathonRecommendationCriteria(
             " 서울 ", from, to, " half ", 30000, 50000);
+        List<MarathonRecommendationCandidate> result = service.findRecommendationCandidates(criteria);
 
         assertThat(result).isSameAs(candidates);
-        verify(repository).findRecommendationCandidates("서울", from, to, "HALF", 30000, 50000);
+        verify(repository).findRecommendationCandidates(expected);
     }
 
     @Test
     void findRecommendationCandidatesAllowsPartialConditions() {
+        MarathonRecommendationCriteria expected = new MarathonRecommendationCriteria(
+            null, null, null, null, 30000, null);
         List<MarathonRecommendationCandidate> candidates = List.of(new MarathonRecommendationCandidate());
-        when(repository.findRecommendationCandidates(null, null, null, null, 30000, null))
-            .thenReturn(candidates);
+        when(repository.findRecommendationCandidates(expected)).thenReturn(candidates);
 
-        List<MarathonRecommendationCandidate> result = service.findRecommendationCandidates(
+        MarathonRecommendationCriteria criteria = new MarathonRecommendationCriteria(
             "   ", null, null, "", 30000, null);
+        List<MarathonRecommendationCandidate> result = service.findRecommendationCandidates(criteria);
 
         assertThat(result).isSameAs(candidates);
-        verify(repository).findRecommendationCandidates(null, null, null, null, 30000, null);
+        verify(repository).findRecommendationCandidates(expected);
+    }
+
+    @Test
+    void findRecommendationCandidatesRejectsNullCriteria() {
+        assertThatThrownBy(() -> service.findRecommendationCandidates(null))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("조회 조건");
+
+        verifyNoInteractions(repository);
     }
 
     @Test
     void findRecommendationCandidatesRejectsWhenNoConditionProvided() {
-        assertThatThrownBy(() -> service.findRecommendationCandidates(null, null, null, null, null, null))
+        assertThatThrownBy(() -> service.findRecommendationCandidates(
+            new MarathonRecommendationCriteria(null, null, null, null, null, null)))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("1개 이상의 조건");
 
-        assertThatThrownBy(() -> service.findRecommendationCandidates("   ", null, null, "", null, null))
+        assertThatThrownBy(() -> service.findRecommendationCandidates(
+            new MarathonRecommendationCriteria("   ", null, null, "", null, null)))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("1개 이상의 조건");
 
@@ -88,7 +104,8 @@ class MarathonServiceTest {
         LocalDate from = LocalDate.of(2026, 6, 1);
         LocalDate to = LocalDate.of(2026, 5, 1);
 
-        assertThatThrownBy(() -> service.findRecommendationCandidates(null, from, to, null, null, null))
+        assertThatThrownBy(() -> service.findRecommendationCandidates(
+            new MarathonRecommendationCriteria(null, from, to, null, null, null)))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("날짜 조건");
 
@@ -97,7 +114,8 @@ class MarathonServiceTest {
 
     @Test
     void findRecommendationCandidatesRejectsInvalidPriceRange() {
-        assertThatThrownBy(() -> service.findRecommendationCandidates(null, null, null, null, 50000, 30000))
+        assertThatThrownBy(() -> service.findRecommendationCandidates(
+            new MarathonRecommendationCriteria(null, null, null, null, 50000, 30000)))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("가격 조건");
 
@@ -106,7 +124,8 @@ class MarathonServiceTest {
 
     @Test
     void findRecommendationCandidatesRejectsUnsupportedCourseType() {
-        assertThatThrownBy(() -> service.findRecommendationCandidates(null, null, null, "20K", null, null))
+        assertThatThrownBy(() -> service.findRecommendationCandidates(
+            new MarathonRecommendationCriteria(null, null, null, "20K", null, null)))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("올바르지 않은 마라톤 종목");
 

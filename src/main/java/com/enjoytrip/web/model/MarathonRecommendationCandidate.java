@@ -54,10 +54,10 @@ public class MarathonRecommendationCandidate {
     public void setCourseName(String courseName) {
         this.courseName = courseName;
     }
-    public int getPrice() {
+    public Integer getPrice() {
         return price;
     }
-    public void setPrice(int price) {
+    public void setPrice(Integer price) {
         this.price = price;
     }
 }
