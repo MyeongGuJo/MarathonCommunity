@@ -33,6 +33,7 @@ async function logout() {
         </RouterLink>
         <nav class="main-nav" aria-label="주요 메뉴">
           <RouterLink to="/community">커뮤니티</RouterLink>
+          <RouterLink to="/ai-chat">AI 대회 추천</RouterLink>
           <a href="/#about">서비스 소개</a>
         </nav>
         <div class="nav-actions">

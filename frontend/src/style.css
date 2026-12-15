@@ -45,6 +45,8 @@ main { flex: 1; }
 .button-dark:hover { background: #203749; }
 .button-accent { color: var(--navy); background: var(--lime); }
 .button-accent:hover { background: #d7ff83; }
+.button-hero-secondary { color: #f6f7f4; background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.28); }
+.button-hero-secondary:hover { color: #fff; background: rgba(255,255,255,.14); border-color: rgba(201,243,107,.7); }
 .button-quiet { color: #52616b; background: transparent; border-color: #dfe5e1; }
 .button-quiet:hover, .button-outline:hover { border-color: #aab7b0; background: #fff; }
 .button-outline { color: #43515b; background: white; border-color: #dfe5e1; }
@@ -61,7 +63,7 @@ main { flex: 1; }
 .hero-copy h1, .community-hero h1, .account-intro h1 { margin: 0; color: white; font-size: clamp(42px, 5vw, 66px); font-weight: 900; line-height: 1.18; letter-spacing: -2.8px; }
 .hero-copy h1 em, .community-hero h1 em, .account-intro h1 em { color: var(--lime); font-style: normal; }
 .hero-description { max-width: 445px; margin: 25px 0 0; color: #b4c1c4; font-size: 14px; line-height: 1.9; word-break: keep-all; }
-.hero-actions { display: flex; align-items: center; gap: 25px; margin-top: 34px; }
+.hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 16px; margin-top: 34px; }
 .hero-text-link { color: #d1d9d9; font-size: 12px; }
 .hero-text-link:hover { color: var(--lime); }
 .hero-graphic { position: relative; flex: 0 0 410px; height: 390px; display: grid; place-items: center; }

@@ -23,6 +23,7 @@ const featuredRegions = [
         <p class="hero-description">대회 경험과 러닝 노하우를 나누고, 같은 지역의 러너들과 연결되는 마라톤 커뮤니티입니다.</p>
         <div class="hero-actions">
           <RouterLink class="button button-accent button-large" to="/community">커뮤니티 둘러보기 <span>↗</span></RouterLink>
+          <RouterLink class="button button-hero-secondary button-large" to="/ai-chat">AI 대회 추천 받기 <span>↗</span></RouterLink>
           <RouterLink class="hero-text-link" :to="authState.member ? '/community/write' : '/account'">{{ greeting }}</RouterLink>
         </div>
       </div>

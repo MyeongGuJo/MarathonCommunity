@@ -6,6 +6,7 @@ import PostFormView from './views/PostFormView.vue'
 import AccountView from './views/AccountView.vue'
 import MarathonDetailView from './views/MarathonDetailView.vue'
 import MarathonReviewsView from './views/MarathonReviewsView.vue'
+import AIChatView from './views/AIChatView.vue'
 import {refreshSession, authState} from './services/api'
 
 const router = createRouter({
@@ -23,6 +24,7 @@ const router = createRouter({
     { path: '/community/posts/:postId/edit', component: PostFormView, meta: { requiresAuth: true } },
     { path: '/marathons/:id', name: 'marathon-detail', component: MarathonDetailView, meta: { standaloneLayout: true } },
     { path: '/marathons/:id/reviews', name: 'marathon-reviews', component: MarathonReviewsView, meta: { standaloneLayout: true } },
+    { path: '/ai-chat', name: 'ai-chat', component: AIChatView, meta: { standaloneLayout: true } },
   ],
 })
 

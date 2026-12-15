@@ -97,3 +97,19 @@ export async function marathonReviewsRequest(marathonId, page = 1) {
   })
   return responseData(response)
 }
+
+export async function marathonChatRequest(message) {
+  const response = await fetch('/ai/marathons/chat', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ message }),
+  })
+  const data = await responseData(response)
+  if (!data || typeof data.answer !== 'string' || !data.answer.trim()) {
+    throw new Error('답변을 받지 못했어요. 잠시 후 다시 시도해 주세요.')
+  }
+  return data
+}
