@@ -93,6 +93,36 @@ describe('AIChatView', () => {
     wrapper.unmount()
   })
 
+  it('compares races by course and topic, keeping missing prices and reviews distinct', async () => {
+    api.marathonChatRequest.mockResolvedValue({
+      answer: '두 대회를 비교했어요.', recommendations: [],
+      reviewCards: [
+        { marathon: { marathonId: 248, name: '벚꽃 마라톤' },
+          courses: [{ courseType: '10K', price: 0 }], topics: { 주차: '의견 혼재' },
+          reviews: { reviewCount: 12, positivePoints: ['주차 공간'], negativePoints: ['주차 대기'] } },
+        { marathon: { marathonId: 250, name: '목포 마라톤' },
+          courses: [{ courseType: '10K', price: null }], topics: {}, reviews: { reviewCount: 0 } },
+      ],
+    })
+    const wrapper = mountView()
+    await wrapper.get('textarea').setValue('벚꽃 마라톤과 목포 마라톤 비교')
+    await wrapper.get('form.rg-composer').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('#results-title').text()).toBe('대회 비교')
+    const table = wrapper.get('.rg-compare')
+    expect(table.findAll('thead a').map(a => a.attributes('href'))).toEqual(['/marathons/248', '/marathons/250'])
+    expect(table.text()).toContain('무료')
+    expect(table.text()).toContain('참가비 미등록')
+    expect(table.text()).toContain('의견 혼재')
+    expect(table.text()).toContain('정보 부족')
+    expect(table.text()).toContain('후기 없음')
+    wrapper.unmount()
+    const restored = mountView()
+    await flushPromises()
+    expect(restored.get('.rg-compare').text()).toContain('주차 대기')
+    restored.unmount()
+  })
+
   it('shows the review card and restores it without a second request', async () => {
     api.marathonChatRequest.mockResolvedValue({
       answer: '후기를 확인했어요.',

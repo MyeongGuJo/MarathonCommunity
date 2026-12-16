@@ -24,6 +24,10 @@ import com.enjoytrip.web.model.MarathonRecommendationCandidate;
 import com.enjoytrip.web.model.MarathonRecommendationCriteria;
 import com.enjoytrip.web.model.MarathonReviewSummaryResponse;
 import com.enjoytrip.web.model.MarathonSummary;
+import com.enjoytrip.web.model.MarathonCourse;
+import com.enjoytrip.web.model.MarathonDetail;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import com.enjoytrip.web.service.MarathonReviewSummaryService;
 import com.enjoytrip.web.service.MarathonService;
 
@@ -96,6 +100,49 @@ class MarathonToolsTest {
         assertThat(tools.getLastCriteria()).isNull();
         assertThat(tools.getLastCandidates()).isEmpty();
         verifyNoInteractions(service);
+    }
+
+    @Test
+    void comparesResolvedRacesInQuestionOrderWithPartialData() {
+        for (long id : List.of(248L, 249L, 250L)) {
+            var race = new MarathonSummary();
+            race.setMarathonId(id);
+            race.setName("대회" + id);
+            when(service.searchMarathonsByName(race.getName())).thenReturn(List.of(race));
+            tools.searchMarathonsByName(race.getName());
+            var detail = new MarathonDetail();
+            var course = new MarathonCourse();
+            course.setCourseType("10K");
+            course.setPrice(0);
+            detail.setCourses(List.of(course));
+            when(service.findDetail(id)).thenReturn(detail);
+        }
+        when(reviewService.summarizeReviews(248L)).thenReturn(
+            new MarathonReviewSummaryResponse("요약", 12, List.of("풍경", "급수"), List.of("주차", "급수")));
+        when(reviewService.summarizeReviews(249L)).thenThrow(new ResponseStatusException(HttpStatus.BAD_GATEWAY));
+        when(reviewService.summarizeReviews(250L)).thenReturn(
+            new MarathonReviewSummaryResponse(null, 0, List.of(), List.of()));
+        String result = callback("compareMarathons").call("{\"marathonIds\":[250,248,249]}");
+        assertThat(result).contains("의견 혼재", "10K");
+        var cards = tools.getReviewCards();
+        assertThat(cards).extracting(c -> c.marathon().getMarathonId()).containsExactly(250L, 248L, 249L);
+        assertThat(cards.getFirst().reviews().reviewCount()).isZero();
+        assertThat(cards.get(1).topics()).containsEntry("급수", "의견 혼재")
+            .containsEntry("풍경", "긍정").containsEntry("주차", "아쉬움");
+        assertThat(cards.getLast().message()).isNotBlank();
+        assertThat(cards.getLast().courses().getFirst().getPrice()).isZero();
+    }
+
+    @Test
+    void rejectsInvalidComparisonBeforeAnalysis() {
+        var race = new MarathonSummary();
+        race.setMarathonId(248L);
+        when(service.searchMarathonsByName("경주 벚꽃")).thenReturn(List.of(race));
+        tools.searchMarathonsByName("경주 벚꽃");
+        assertThat(tools.compareMarathons(List.of(248L, 248L)).races()).isEmpty();
+        assertThat(tools.compareMarathons(List.of(248L, 999L)).races()).isEmpty();
+        assertThat(tools.getReviewCards()).isEmpty();
+        verifyNoInteractions(reviewService);
     }
 
     @Test

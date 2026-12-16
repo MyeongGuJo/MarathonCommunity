@@ -41,7 +41,7 @@ public class MarathonTools {
 
     @Tool(description = """
         특정 대회의 후기나 평가를 묻는 경우 먼저 대회명으로 검색한다.
-        결과가 하나면 해당 marathonId로 getMarathonReviewSummary를 호출한다.
+        단일 대회 후기에는 getMarathonReviewSummary, 복수 대회 비교에는 compareMarathons를 사용한다.
         여러 개면 날짜와 장소를 보여 주고 선택을 요청한다. 결과가 없으면 대회명을 다시 확인한다.
         """)
     public List<MarathonSummary> searchMarathonsByName(
@@ -66,16 +66,49 @@ public class MarathonTools {
         if (race == null) {
             return new ReviewLookup(marathonId, null, "대회명 검색으로 대회 한 곳을 먼저 확인해 주세요.");
         }
-        ReviewLookup result;
-        try {
-            result = new ReviewLookup(marathonId, reviewService.summarizeReviews(marathonId), null);
-        } catch (ResponseStatusException error) {
-            result = new ReviewLookup(marathonId, null, "현재 리뷰 요약을 불러올 수 없습니다. 잠시 후 다시 시도해 주세요.");
-        }
+        ReviewCard card = loadReview(race);
         synchronized (reviewCards) {
-            reviewCards.put(marathonId, new ReviewCard(race, result.reviews(), result.message()));
+            reviewCards.put(marathonId, card);
         }
-        return result;
+        return new ReviewLookup(marathonId, card.reviews(), card.message());
+    }
+
+    private ReviewCard loadReview(MarathonSummary race) {
+        try {
+            return new ReviewCard(race, reviewService.summarizeReviews(race.getMarathonId()), null);
+        } catch (ResponseStatusException error) {
+            return new ReviewCard(race, null, "현재 리뷰 요약을 불러올 수 없습니다. 잠시 후 다시 시도해 주세요.");
+        }
+    }
+
+    public record Comparison(List<ReviewCard> races, String message) {}
+
+    @Tool(description = """
+        사용자가 지정한 서로 다른 대회 2~3개의 개최 정보, 종목별 참가비와 참가 후기를 비교한다.
+        먼저 searchMarathonsByName으로 각 대회를 하나씩 확정한 뒤 한 번만 호출한다.
+        """)
+    public Comparison compareMarathons(
+        @ToolParam(description = "각 이름 검색에서 단일 결과로 받은 marathonId 목록. 질문 순서대로 전달한다.")
+        List<Long> marathonIds) {
+        if (marathonIds == null || marathonIds.size() < 2 || marathonIds.size() > 3
+            || marathonIds.stream().distinct().count() != marathonIds.size()
+            || marathonIds.stream().anyMatch(id -> id == null || !resolved.containsKey(id))) {
+            return new Comparison(List.of(), "서로 다른 대회 2~3곳의 이름을 각각 확인해 주세요.");
+        }
+        List<ReviewCard> cards = marathonIds.stream().map(id -> {
+            var detail = service.findDetail(id);
+            var race = resolved.get(id);
+            if (detail == null) return new ReviewCard(race, null, "대회 정보를 찾을 수 없습니다.");
+            return loadReview(race).forComparison(detail.getCourses());
+        }).toList();
+        synchronized (reviewCards) {
+            reviewCards.clear();
+            cards.forEach(card -> reviewCards.put(card.marathon().getMarathonId(), card));
+        }
+        reviewRecommendations = null;
+        lastCriteria = null;
+        lastCandidates = List.of();
+        return new Comparison(cards, null);
     }
 
     public List<ReviewCard> getReviewCards() {

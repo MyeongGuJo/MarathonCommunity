@@ -1,6 +1,8 @@
 package com.enjoytrip.web.model;
 
 import java.util.List;
+import java.util.Map;
+import java.util.LinkedHashMap;
 
 public record MarathonChatResponse(
     String answer,
@@ -9,7 +11,26 @@ public record MarathonChatResponse(
     List<ReviewCard> reviewCards,
     List<ReviewRecommendation> reviewRecommendations
 ) {
-    public record ReviewCard(MarathonSummary marathon, MarathonReviewSummaryResponse reviews, String message) {}
+    public record ReviewCard(MarathonSummary marathon, MarathonReviewSummaryResponse reviews, String message,
+        List<MarathonCourse> courses, Map<String, String> topics) {
+        public ReviewCard(MarathonSummary marathon, MarathonReviewSummaryResponse reviews, String message) {
+            this(marathon, reviews, message, List.of(), Map.of());
+        }
+
+        public ReviewCard forComparison(List<MarathonCourse> courses) {
+            Map<String, String> ratings = new LinkedHashMap<>();
+            if (reviews != null && reviews.reviewCount() > 0) {
+                for (ReviewTopic topic : ReviewTopic.values()) {
+                    boolean positive = reviews.positivePoints().stream().anyMatch(topic::matches);
+                    boolean negative = reviews.negativePoints().stream().anyMatch(topic::matches);
+                    if (positive || negative) {
+                        ratings.put(topic.label(), positive && negative ? "의견 혼재" : positive ? "긍정" : "아쉬움");
+                    }
+                }
+            }
+            return new ReviewCard(marathon, reviews, message, courses == null ? List.of() : courses, ratings);
+        }
+    }
 
     public MarathonChatResponse {
         recommendations = recommendations == null ? List.of() : List.copyOf(recommendations);

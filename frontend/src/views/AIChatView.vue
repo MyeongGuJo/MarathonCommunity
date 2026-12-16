@@ -15,6 +15,7 @@ const exampleQuestions = [
   '5만 원 이하 하프',
   '경주 벚꽃 마라톤 후기 어때?',
   '풍경이 예쁜 경주 10km 대회 추천해줘',
+  '경주 벚꽃 마라톤과 대한경제 마라톤 비교해줘',
 ]
 
 const guideCriteria = [
@@ -105,10 +106,28 @@ const appliedCriteria = computed(() => lastExchange.value?.appliedCriteria || nu
 const recommendations = computed(() => lastExchange.value?.recommendations || [])
 const reviewCards = computed(() => lastExchange.value?.reviewCards || [])
 const showingReviews = computed(() => !pending.value && reviewCards.value.length > 0)
+const comparing = computed(() => showingReviews.value && reviewCards.value.length > 1)
+const comparisonTopics = computed(() =>
+  [...new Set(reviewCards.value.flatMap(card => Object.keys(card.topics || {})))]
+)
+const opinionLabels = { positivePoints: '좋았던 점', negativePoints: '아쉬웠던 점' }
+const comparisonCourses = computed(() =>
+  [...new Set(reviewCards.value.flatMap(card => (card.courses || []).map(courseLabel)))]
+)
+function courseLabel(course) {
+  return course.courseType && course.courseType !== 'ETC'
+    ? formatCourseType(course.courseType) : course.rawName || '기타 종목'
+}
+function comparisonPrice(card, label) {
+  const prices = (card.courses || []).filter(course => courseLabel(course) === label)
+    .map(course => formatPrice(course.price))
+  return [...new Set(prices)].join(' / ') || '정보 없음'
+}
 const reviewPicks = computed(() => lastExchange.value?.reviewRecommendations)
 const showingPicks = computed(() => !pending.value && Array.isArray(reviewPicks.value))
 const resultTitle = computed(() => {
   if (pending.value) return '조회 중'
+  if (comparing.value) return '대회 비교'
   if (showingPicks.value) return '후기 기반 추천'
   return showingReviews.value ? 'AI 리뷰 요약' : '추천 대회'
 })
@@ -134,6 +153,7 @@ const resultBadgeText = computed(() => {
 
 const resultSubtitle = computed(() => {
   if (pending.value) return '질문에 필요한 정보를 확인하고 있어요'
+  if (comparing.value) return '개최 정보 · 종목별 참가비 · 러너 후기'
   if (showingPicks.value) return formatAppliedCriteria(appliedCriteria.value) || '참가 후기가 분석된 대회 기준'
   if (showingReviews.value) return '러너들이 남긴 참가 후기'
   if (appliedCriteria.value) {
@@ -686,6 +706,67 @@ function resetConversation() {
             </article>
           </div>
 
+          <div v-else-if="comparing" class="rg-result-state">
+            <div class="rg-compare" role="region" aria-label="마라톤 대회 비교표" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">대회</th>
+                    <th v-for="{ marathon } in reviewCards" :key="marathon.marathonId" scope="col">
+                      <RouterLink class="rg-card-title-link" :to="`/marathons/${marathon.marathonId}`">
+                        {{ marathon.name }} ↗
+                      </RouterLink>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th scope="row">개최일</th>
+                    <td v-for="{ marathon } in reviewCards" :key="marathon.marathonId">{{ formatShortDate(marathon.eventDate) || '미정' }}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">장소</th>
+                    <td v-for="{ marathon } in reviewCards" :key="marathon.marathonId">{{ marathon.location || '정보 없음' }}</td>
+                  </tr>
+                  <tr v-for="course in comparisonCourses" :key="course">
+                    <th scope="row">{{ course }}</th>
+                    <td v-for="card in reviewCards" :key="card.marathon.marathonId">{{ comparisonPrice(card, course) }}</td>
+                  </tr>
+                  <tr class="rg-compare-count">
+                    <th scope="row">러너 후기</th>
+                    <td v-for="{ marathon, reviews, message } in reviewCards" :key="marathon.marathonId">
+                      <template v-if="!reviews">{{ message || '조회 실패' }}</template>
+                      <template v-else-if="!reviews.reviewCount">후기 없음</template>
+                      <template v-else>{{ reviews.reviewCount }}건{{ reviews.reviewCount <= 2 ? ' · 소수 의견' : '' }}</template>
+                    </td>
+                  </tr>
+                  <tr v-for="topic in comparisonTopics" :key="topic">
+                    <th scope="row">{{ topic }}</th>
+                    <td v-for="card in reviewCards" :key="card.marathon.marathonId">
+                      <span :data-rating="card.topics?.[topic]">{{ card.topics?.[topic] || '정보 부족' }}</span>
+                    </td>
+                  </tr>
+                  <tr v-for="(label, key) in opinionLabels" :key="key">
+                    <th scope="row">{{ label }}</th>
+                    <td v-for="{ marathon, reviews } in reviewCards" :key="marathon.marathonId">
+                      <ul v-if="reviews?.[key]?.length">
+                        <li v-for="point in reviews[key]" :key="point">{{ point }}</li>
+                      </ul>
+                      <template v-else>정보 부족</template>
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">자세히</th>
+                    <td v-for="{ marathon } in reviewCards" :key="marathon.marathonId">
+                      <RouterLink class="rg-detail-link" :to="`/marathons/${marathon.marathonId}/reviews`">전체 리뷰 →</RouterLink>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="rg-meta">주제별 평가는 대회 전체 후기 요약에서 관련 키워드를 찾아 분류했어요. 정보 부족은 평가 근거가 없다는 뜻이에요.</p>
+          </div>
+
           <div v-else-if="showingPicks" class="rg-result-state">
             <div v-if="!reviewPicks.length" class="rg-empty">
               <strong>분석된 후기에서 조건에 맞는 근거를 찾지 못했어요.</strong>
@@ -729,7 +810,7 @@ function resetConversation() {
               <template v-else>
                 <p>{{ reviews.summary }}</p>
                 <p v-if="reviews.reviewCount <= 2" class="rg-meta">후기 {{ reviews.reviewCount }}건을 바탕으로 한 소수의 의견이에요.</p>
-                <div v-for="(label, key) in { positivePoints: '좋았던 점', negativePoints: '아쉬웠던 점' }" :key="key">
+                <div v-for="(label, key) in opinionLabels" :key="key">
                   <template v-if="reviews[key]?.length">
                     <strong>{{ label }}</strong>
                     <ul><li v-for="point in reviews[key]" :key="point">{{ point }}</li></ul>
@@ -1625,6 +1706,44 @@ function resetConversation() {
 .rg-card-actions {
   margin-top: 9px;
 }
+
+.rg-compare {
+  overflow: auto;
+  max-height: 65vh;
+  border-bottom: 1px solid var(--rg-line);
+}
+.rg-compare table {
+  width: 100%;
+  border-spacing: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  text-align: left;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.rg-compare :is(th, td) {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--rg-line);
+  vertical-align: top;
+}
+.rg-compare th {
+  position: sticky;
+  background: #f2eeeb;
+  left: 0;
+  min-width: 72px;
+}
+.rg-compare thead th {
+  top: 0;
+  z-index: 1;
+  color: var(--rg-red-deep);
+}
+.rg-compare thead th:first-child { z-index: 2; }
+.rg-compare thead th:not(:first-child) { left: auto; min-width: 145px; }
+.rg-compare-count td { font-weight: 800; }
+.rg-compare ul { padding-left: 14px; margin: 0; }
+.rg-compare li + li { margin-top: 6px; }
+.rg-compare [data-rating="긍정"] { color: #196349; font-weight: 700; }
+.rg-compare [data-rating="아쉬움"] { color: var(--rg-red-deep); font-weight: 700; }
 
 .rg-review {
   font-size: 14px;
