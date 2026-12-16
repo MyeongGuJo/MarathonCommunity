@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.enjoytrip.web.model.MarathonChatResponse;
+import com.enjoytrip.web.model.MarathonChatContext;
 import com.enjoytrip.web.model.MarathonRecommendationCandidate;
 import com.enjoytrip.web.model.MarathonRecommendationCriteria;
 import com.enjoytrip.web.tool.MarathonTools;
@@ -34,13 +35,19 @@ public class MarathonChatService {
     }
 
     public MarathonChatResponse answer(String question) {
+        return answer(question, null);
+    }
+
+    public MarathonChatResponse answer(String question, MarathonChatContext previous) {
         if(question == null || question.isBlank() || question.length() > 500) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                 "질문을 1~500자로 입력해 주세요.");
         }
 
         MarathonTools tools = new MarathonTools(marathonService, reviewService);
-        String answer = chat.prompt().user(question).tools(tools).call().content();
+        if (previous != null) tools.usePreviousResults(previous.ordered());
+        String input = previous == null ? question : previous.withQuestion(question);
+        String answer = chat.prompt().user(input).tools(tools).call().content();
 
         MarathonRecommendationCriteria criteria = tools.getLastCriteria();
         List<MarathonRecommendationCandidate> recommendations = filterRecommendations(criteria, tools.getLastCandidates());

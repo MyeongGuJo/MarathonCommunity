@@ -9,8 +9,19 @@ public record MarathonChatResponse(
     MarathonRecommendationCriteria appliedCriteria,
     List<MarathonRecommendationCandidate> recommendations,
     List<ReviewCard> reviewCards,
-    List<ReviewRecommendation> reviewRecommendations
+    List<ReviewRecommendation> reviewRecommendations,
+    String conversationId
 ) {
+    public MarathonChatResponse(String answer, MarathonRecommendationCriteria appliedCriteria,
+        List<MarathonRecommendationCandidate> recommendations, List<ReviewCard> reviewCards,
+        List<ReviewRecommendation> reviewRecommendations) {
+        this(answer, appliedCriteria, recommendations, reviewCards, reviewRecommendations, null);
+    }
+
+    public MarathonChatResponse withConversationId(String id) {
+        return new MarathonChatResponse(answer, appliedCriteria, recommendations, reviewCards, reviewRecommendations, id);
+    }
+
     public record ReviewCard(MarathonSummary marathon, MarathonReviewSummaryResponse reviews, String message,
         List<MarathonCourse> courses, Map<String, String> topics) {
         public ReviewCard(MarathonSummary marathon, MarathonReviewSummaryResponse reviews, String message) {

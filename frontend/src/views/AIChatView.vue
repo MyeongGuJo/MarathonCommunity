@@ -212,6 +212,7 @@ function sanitizeExchange(rawExchange) {
   if (!rawExchange || typeof rawExchange !== 'object') return null
   return {
     question: typeof rawExchange.question === 'string' ? rawExchange.question : '',
+    conversationId: typeof rawExchange.conversationId === 'string' ? rawExchange.conversationId : undefined,
     answer: typeof rawExchange.answer === 'string' ? rawExchange.answer : '',
     appliedCriteria: rawExchange.appliedCriteria || null,
     reviewRecommendations: Array.isArray(rawExchange.reviewRecommendations)
@@ -426,13 +427,14 @@ async function sendQuestion(rawText) {
   await scrollChatToBottom()
 
   try {
-    const data = await marathonChatRequest(trimmed)
+    const data = await marathonChatRequest(trimmed, lastExchange.value?.conversationId)
     messages.value.push({
       id: nextMessageId++,
       role: 'assistant',
       text: data.answer,
     })
     lastExchange.value = {
+      conversationId: data.conversationId,
       question: trimmed,
       answer: data.answer,
       appliedCriteria: data.appliedCriteria,
@@ -676,7 +678,7 @@ function resetConversation() {
             </div>
             <div class="rg-composer-meta">
               <small class="rg-hint">
-                질문마다 대회명이나 원하는 조건을 함께 적어 주세요.
+                {{ lastExchange?.conversationId ? '같은 책갈피에서 이어서 물어보세요. 예: 첫 번째 대회 후기 알려줘' : '새 페이지를 열면 별도의 대화가 시작돼요.' }}
               </small>
               <small class="rg-counter" :class="{ 'is-limit': charCount >= MAX_LENGTH }">
                 {{ charCount }} / {{ MAX_LENGTH }}
@@ -772,12 +774,12 @@ function resetConversation() {
               <strong>분석된 후기에서 조건에 맞는 근거를 찾지 못했어요.</strong>
               <p>지역이나 코스 범위를 넓히거나 다른 관심사를 물어보세요.</p>
             </div>
-            <article v-for="pick in reviewPicks" :key="pick.marathonId" class="rg-guide-card rg-featured rg-review">
+            <article v-for="(pick, index) in reviewPicks" :key="pick.marathonId" class="rg-guide-card rg-featured rg-review">
               <div class="rg-card-top">
                 <span class="rg-tag">{{ pick.unconfirmed?.length ? '일부 조건 확인' : '후기 기반 추천' }}</span>
                 <span class="rg-meta">대회 후기 {{ pick.reviewCount }}건</span>
               </div>
-              <h3>{{ pick.name }}</h3>
+              <h3>{{ index + 1 }}. {{ pick.name }}</h3>
               <p class="rg-meta">{{ [formatShortDate(pick.startDate), pick.region].filter(Boolean).join(' · ') }}</p>
               <p v-if="pick.reviewCount <= 2" class="rg-meta">소수의 참가 후기를 참고했어요.</p>
               <strong>추천 이유</strong>
@@ -843,7 +845,7 @@ function resetConversation() {
                     class="rg-card-title-link"
                     :to="`/marathons/${item.marathonId}`"
                   >
-                    {{ item.name }}
+                    {{ index + 1 }}. {{ item.name }}
                   </RouterLink>
                 </h3>
                 <p v-if="cardMeta(item)" class="rg-meta">{{ cardMeta(item) }}</p>

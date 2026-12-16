@@ -113,14 +113,14 @@ export async function marathonReviewSummaryRequest(id) {
   return data
 }
 
-export async function marathonChatRequest(message) {
+export async function marathonChatRequest(message, conversationId) {
   const response = await fetch('/ai/marathons/chat', {
     method: 'POST',
     credentials: 'same-origin',
     headers: {
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ message }),
+    body: JSON.stringify({ message, conversationId: conversationId || undefined }),
   })
   const data = await responseData(response)
   if (!data || typeof data.answer !== 'string' || !data.answer.trim()) {
@@ -128,6 +128,7 @@ export async function marathonChatRequest(message) {
   }
   return {
     answer: data.answer.trim(),
+    conversationId: data.conversationId,
     appliedCriteria: data.appliedCriteria || null,
     recommendations: Array.isArray(data.recommendations) ? data.recommendations : [],
     reviewCards: Array.isArray(data.reviewCards) ? data.reviewCards : [],

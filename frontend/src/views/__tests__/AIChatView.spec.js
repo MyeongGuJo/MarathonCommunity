@@ -332,6 +332,7 @@ describe('AIChatView', () => {
     api.marathonChatRequest
       .mockResolvedValueOnce({
         answer: '부산 추천 답변',
+        conversationId: 'busan',
         appliedCriteria: { region: '부산' },
         recommendations: [
           { marathonId: 1, name: '부산 마라톤', region: '부산', startDate: '2026-10-25', courseId: 10, price: 50000 },
@@ -339,6 +340,7 @@ describe('AIChatView', () => {
       })
       .mockResolvedValueOnce({
         answer: '제주 추천 답변',
+        conversationId: 'jeju',
         appliedCriteria: { region: '제주' },
         recommendations: [
           { marathonId: 2, name: '제주 마라톤', region: '제주', startDate: '2026-11-01', courseId: 20, price: 40000 },
@@ -364,6 +366,7 @@ describe('AIChatView', () => {
     await flushPromises()
 
     const tabs = wrapper.findAll('.rg-bookmark-tab')
+    expect(api.marathonChatRequest).toHaveBeenNthCalledWith(2, '제주 마라톤', undefined)
     expect(tabs).toHaveLength(2)
     expect(tabs[0].find('.rg-bookmark-title').text()).toBe('제주')
     expect(tabs[1].find('.rg-bookmark-title').text()).toBe('부산')
@@ -382,6 +385,14 @@ describe('AIChatView', () => {
     expect(remounted.findAll('.rg-bookmark-tab')).toHaveLength(2)
     expect(remounted.text()).toContain('부산 마라톤')
     expect(remounted.text()).toContain('부산 추천 답변')
+
+    api.marathonChatRequest.mockResolvedValueOnce({
+      answer: '부산 후기', recommendations: [], conversationId: 'busan',
+    })
+    await remounted.get('textarea').setValue('첫 번째 후기 알려줘')
+    await remounted.get('form.rg-composer').trigger('submit')
+    await flushPromises()
+    expect(api.marathonChatRequest).toHaveBeenLastCalledWith('첫 번째 후기 알려줘', 'busan')
 
     // Remove active bookmark
     await remounted.findAll('.rg-bookmark-tab')[1].find('.rg-bookmark-close').trigger('click')

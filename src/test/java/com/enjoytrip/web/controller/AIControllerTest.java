@@ -1,6 +1,8 @@
 package com.enjoytrip.web.controller;
 
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -15,6 +17,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.server.ResponseStatusException;
@@ -115,6 +118,34 @@ class AIControllerTest {
                 .content("{\"message\":\"   \"}"))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.message").value("질문을 1~500자로 입력해 주세요."));
+    }
+
+    @Test
+    void conversationIdWorksOnlyInItsOriginalSession() throws Exception {
+        var session = new MockHttpSession();
+        var race = new MarathonRecommendationCandidate();
+        race.setMarathonId(248L);
+        race.setName("경주 벚꽃");
+        when(marathonChatService.answer("추천")).thenReturn(
+            new MarathonChatResponse("목록", null, List.of(race), null, null));
+        when(marathonChatService.answer(eq("첫 번째"), argThat(context ->
+            context.ordered().getFirst().getMarathonId() == 248L))).thenReturn(
+            new MarathonChatResponse("경주 벚꽃", null, null, null, null));
+        when(marathonChatService.answer("첫 번째")).thenReturn(
+            new MarathonChatResponse("대회명을 알려주세요", null, null, null, null));
+        var initial = mockMvc.perform(post("/ai/marathons/chat").session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"추천\"}"))
+            .andExpect(status().isOk()).andReturn().getResponse();
+        String id = new tools.jackson.databind.ObjectMapper().readTree(initial.getContentAsByteArray())
+            .get("conversationId").asString();
+        String followUp = "{\"message\":\"첫 번째\",\"conversationId\":\"" + id + "\"}";
+        mockMvc.perform(post("/ai/marathons/chat").session(session)
+                .contentType(MediaType.APPLICATION_JSON).content(followUp))
+            .andExpect(jsonPath("$.answer").value("경주 벚꽃"))
+            .andExpect(jsonPath("$.conversationId").value(id));
+        mockMvc.perform(post("/ai/marathons/chat").session(new MockHttpSession())
+                .contentType(MediaType.APPLICATION_JSON).content(followUp))
+            .andExpect(jsonPath("$.answer").value("대회명을 알려주세요"));
     }
 
     @Test

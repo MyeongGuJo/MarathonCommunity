@@ -25,6 +25,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.enjoytrip.web.model.MarathonChatResponse;
+import com.enjoytrip.web.model.MarathonChatContext;
+import com.enjoytrip.web.model.MarathonDetail;
 import com.enjoytrip.web.model.MarathonReviewSummaryResponse;
 import com.enjoytrip.web.model.MarathonSummary;
 import com.enjoytrip.web.model.MarathonRecommendationCandidate;
@@ -162,6 +164,36 @@ class MarathonChatServiceTest {
             .containsExactly(new MarathonChatResponse.ReviewCard(race, reviews, null));
         stubChatCall(tools -> "대회명을 알려주세요.");
         assertThat(chatService.answer("후기 알려줘").reviewCards()).isEmpty();
+    }
+
+    @Test
+    void singleReviewPreservesOriginalOrderForFollowingComparison() {
+        var list = new MarathonChatResponse("추천", null, List.of(
+            candidate(248L, 1L, "벚꽃", "경북", "10K", 30000),
+            candidate(465L, 2L, "국제", "경북", "10K", 40000)), null, null);
+        var context = MarathonChatContext.next(null, "경주 마라톤", list);
+        var summary = new MarathonReviewSummaryResponse("후기", 3, List.of("풍경"), List.of());
+        when(reviewService.summarizeReviews(248L)).thenReturn(summary);
+        when(reviewService.summarizeReviews(465L)).thenReturn(summary);
+        when(marathonService.findDetail(248L)).thenReturn(new MarathonDetail());
+        when(marathonService.findDetail(465L)).thenReturn(new MarathonDetail());
+        stubChatCall(tools -> {
+            tools.getMarathonReviewSummary(248L);
+            return "첫 대회 후기";
+        });
+        var first = chatService.answer("첫 번째 후기", context);
+        var next = MarathonChatContext.next(context, "첫 번째 후기", first);
+        assertThat(next.withQuestion("두 번째랑 비교")).contains("2번: 국제", "직전 후기·비교 대상 ID: [248]");
+        stubChatCall(tools -> {
+            tools.compareMarathons(List.of(248L, 465L));
+            return "비교 결과";
+        });
+        assertThat(chatService.answer("두 번째랑 비교", next).reviewCards())
+            .extracting(card -> card.marathon().getMarathonId()).containsExactly(248L, 465L);
+        var reset = MarathonChatContext.next(next, "제주", new MarathonChatResponse("없음",
+            new MarathonRecommendationCriteria("제주", null, null, null, null, null), List.of(), null, null));
+        assertThat(reset.ordered()).isEmpty();
+        assertThat(reset.focused()).isEmpty();
     }
 
     @Test

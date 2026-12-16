@@ -57,6 +57,15 @@ describe('marathonChatRequest', () => {
     })
   })
 
+  it('sends only the current question and its conversation ID for follow-ups', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true, text: async () => JSON.stringify({ answer: '후기', conversationId: 'page-a' }),
+    })
+    const result = await marathonChatRequest('첫 번째 후기', 'page-a')
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ message: '첫 번째 후기', conversationId: 'page-a' })
+    expect(result.conversationId).toBe('page-a')
+  })
+
   it('throws when response answer is blank', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,

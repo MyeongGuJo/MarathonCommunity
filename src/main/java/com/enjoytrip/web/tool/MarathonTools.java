@@ -27,7 +27,7 @@ public class MarathonTools {
     private static final Logger log = LoggerFactory.getLogger(MarathonTools.class);
     private final MarathonService service;
     private final MarathonReviewSummaryService reviewService;
-    // 요청마다 새로 생성되는 도구에 단일 검색 결과만 기록한다.
+    // 서버가 보관한 이전 결과와 이번 요청에서 확인한 대회만 허용한다.
     private final Map<Long, MarathonSummary> resolved = new ConcurrentHashMap<>();
     private final Map<Long, ReviewCard> reviewCards = new LinkedHashMap<>();
     private MarathonRecommendationCriteria lastCriteria;
@@ -39,8 +39,12 @@ public class MarathonTools {
         this.reviewService = reviewService;
     }
 
+    public void usePreviousResults(List<MarathonSummary> results) {
+        results.forEach(race -> resolved.put(race.getMarathonId(), race));
+    }
+
     @Tool(description = """
-        특정 대회의 후기나 평가를 묻는 경우 먼저 대회명으로 검색한다.
+        이전 대화에서 확인되지 않은 특정 대회의 후기나 평가를 묻는 경우 먼저 대회명으로 검색한다.
         단일 대회 후기에는 getMarathonReviewSummary, 복수 대회 비교에는 compareMarathons를 사용한다.
         여러 개면 날짜와 장소를 보여 주고 선택을 요청한다. 결과가 없으면 대회명을 다시 확인한다.
         """)
@@ -61,7 +65,7 @@ public class MarathonTools {
         reviewCount가 0이면 등록된 후기가 없다고 안내한다. reviews가 없으면 message를 따른다.
         """)
     public ReviewLookup getMarathonReviewSummary(
-        @ToolParam(description = "이번 질문에서 searchMarathonsByName 결과가 한 건일 때 받은 marathonId") long marathonId) {
+        @ToolParam(description = "이전 대화 참고 자료 또는 단일 대회명 검색 결과의 marathonId") long marathonId) {
         MarathonSummary race = resolved.get(marathonId);
         if (race == null) {
             return new ReviewLookup(marathonId, null, "대회명 검색으로 대회 한 곳을 먼저 확인해 주세요.");
@@ -85,10 +89,10 @@ public class MarathonTools {
 
     @Tool(description = """
         사용자가 지정한 서로 다른 대회 2~3개의 개최 정보, 종목별 참가비와 참가 후기를 비교한다.
-        먼저 searchMarathonsByName으로 각 대회를 하나씩 확정한 뒤 한 번만 호출한다.
+        이전 대화에서 확인된 대상은 그대로 사용하고 새로운 대회만 이름으로 검색해 확정한다.
         """)
     public Comparison compareMarathons(
-        @ToolParam(description = "각 이름 검색에서 단일 결과로 받은 marathonId 목록. 질문 순서대로 전달한다.")
+        @ToolParam(description = "이전 대화 또는 단일 이름 검색에서 확인한 marathonId 목록. 질문 순서대로 전달한다.")
         List<Long> marathonIds) {
         if (marathonIds == null || marathonIds.size() < 2 || marathonIds.size() > 3
             || marathonIds.stream().distinct().count() != marathonIds.size()
