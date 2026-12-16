@@ -23,6 +23,8 @@ import com.enjoytrip.web.model.MarathonChatResponse;
 import com.enjoytrip.web.model.MarathonRecommendationCandidate;
 import com.enjoytrip.web.model.MarathonRecommendationCriteria;
 import com.enjoytrip.web.service.MarathonChatService;
+import com.enjoytrip.web.service.MarathonReviewSummaryService;
+import com.enjoytrip.web.model.MarathonReviewSummaryResponse;
 import com.enjoytrip.web.service.TravelChatService;
 
 @ExtendWith(MockitoExtension.class)
@@ -34,11 +36,28 @@ class AIControllerTest {
     @Mock
     private MarathonChatService marathonChatService;
 
+    @Mock
+    private MarathonReviewSummaryService reviewSummary;
+
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new AIController(travelChatService, marathonChatService)).build();
+        mockMvc = MockMvcBuilders.standaloneSetup(
+            new AIController(travelChatService, marathonChatService, reviewSummary)).build();
+    }
+
+    @Test
+    void reviewSummaryKeepsExistingResponseFormat() throws Exception {
+        when(reviewSummary.summarizeReviews(248L)).thenReturn(
+            new MarathonReviewSummaryResponse("요약", 12, List.of("풍경"), List.of("주차")));
+
+        mockMvc.perform(post("/ai/marathons/248/reviews/summary"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.summary").value("요약"))
+            .andExpect(jsonPath("$.reviewCount").value(12))
+            .andExpect(jsonPath("$.positivePoints[0]").value("풍경"))
+            .andExpect(jsonPath("$.negativePoints[0]").value("주차"));
     }
 
     @Test

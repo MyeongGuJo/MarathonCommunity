@@ -13,6 +13,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.enjoytrip.web.model.MarathonChatResponse;
 import com.enjoytrip.web.model.MarathonReviewSummaryResponse;
 import com.enjoytrip.web.service.MarathonChatService;
+import com.enjoytrip.web.service.MarathonReviewSummaryService;
 import com.enjoytrip.web.service.TravelChatService;
 
 @RestController
@@ -22,10 +23,13 @@ public class AIController {
     public record ChatResponse(String answer) {}
     private final TravelChatService travelChat;
     private final MarathonChatService marathonChat;
+    private final MarathonReviewSummaryService reviewSummary;
 
-    public AIController(TravelChatService travelChat, MarathonChatService marathonChat) {
+    public AIController(TravelChatService travelChat, MarathonChatService marathonChat,
+        MarathonReviewSummaryService reviewSummary) {
         this.travelChat = travelChat;
         this.marathonChat = marathonChat;
+        this.reviewSummary = reviewSummary;
     }
 
     @PostMapping("/chat")
@@ -40,7 +44,7 @@ public class AIController {
 
     @PostMapping("/marathons/{id}/reviews/summary")
     public MarathonReviewSummaryResponse summarizeReviews(@PathVariable("id") long id) {
-        return marathonChat.summarizeReviews(id);
+        return reviewSummary.summarizeReviews(id);
     }
 
     @ExceptionHandler(ResponseStatusException.class)
