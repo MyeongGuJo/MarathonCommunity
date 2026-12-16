@@ -1,10 +1,13 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { marathonChatRequest } from '../services/api'
 
 const MAX_LENGTH = 500
+const MAX_BOOKMARKS = 8
 const PAGE_TITLE = '런슐랭 가이드 추천'
+const STORAGE_KEY = 'runchelin:ai-chat:v2'
+const LEGACY_STORAGE_KEY = 'runchelin:ai-chat:v1'
 
 const exampleQuestions = [
   '부산에서 하는 마라톤',
@@ -20,6 +23,8 @@ const guideCriteria = [
 ]
 
 const previousTitle = document.title
+const bookmarks = ref([])
+const activeBookmarkId = ref(null)
 const question = ref('')
 const messages = ref([])
 const pending = ref(false)
@@ -32,6 +37,59 @@ const inputRef = ref(null)
 const chatBodyRef = ref(null)
 
 let nextMessageId = 1
+let nextBookmarkSeq = 1
+
+const COURSE_TYPE_LABELS = {
+  FULL: '풀코스',
+  HALF: '하프',
+  '10K': '10km',
+  '5K': '5km',
+  ETC: '기타 종목',
+}
+
+function formatCourseType(courseType) {
+  if (!courseType) return ''
+  return COURSE_TYPE_LABELS[courseType] || courseType
+}
+
+function formatShortDate(value) {
+  if (!value || typeof value !== 'string') return ''
+  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (!match) return value
+  return `${match[1]}. ${match[2]}. ${match[3]}.`
+}
+
+function formatPrice(price) {
+  if (price === null || price === undefined) return '참가비 미등록'
+  if (price === 0) return '무료'
+  return `${Number(price).toLocaleString('ko-KR')}원`
+}
+
+function formatAppliedCriteria(criteria) {
+  if (!criteria) return ''
+  const parts = []
+  if (criteria.region) parts.push(criteria.region)
+  if (criteria.startDateFrom && criteria.startDateTo) {
+    parts.push(`${formatShortDate(criteria.startDateFrom)} ~ ${formatShortDate(criteria.startDateTo)}`)
+  } else if (criteria.startDateFrom) {
+    parts.push(`${formatShortDate(criteria.startDateFrom)} 이후`)
+  } else if (criteria.startDateTo) {
+    parts.push(`${formatShortDate(criteria.startDateTo)} 이전`)
+  }
+  if (criteria.courseType) {
+    parts.push(formatCourseType(criteria.courseType))
+  }
+  if (criteria.priceTo === 0 && (criteria.priceFrom == null || criteria.priceFrom === 0)) {
+    parts.push('참가비 무료')
+  } else if (criteria.priceFrom != null && criteria.priceTo != null) {
+    parts.push(`${Number(criteria.priceFrom).toLocaleString('ko-KR')}원 ~ ${Number(criteria.priceTo).toLocaleString('ko-KR')}원`)
+  } else if (criteria.priceFrom != null) {
+    parts.push(`${Number(criteria.priceFrom).toLocaleString('ko-KR')}원 이상`)
+  } else if (criteria.priceTo != null) {
+    parts.push(`최대 ${Number(criteria.priceTo).toLocaleString('ko-KR')}원`)
+  }
+  return parts.join(' · ')
+}
 
 const trimmedQuestion = computed(() => question.value.trim())
 const charCount = computed(() => question.value.length)
@@ -41,21 +99,231 @@ const isSendDisabled = computed(
 )
 const hasConversation = computed(() => messages.value.length > 0)
 
+const appliedCriteria = computed(() => lastExchange.value?.appliedCriteria || null)
+const recommendations = computed(() => lastExchange.value?.recommendations || [])
+const isCourseMode = computed(() => Boolean(appliedCriteria.value?.courseType))
+const hasPriceFilter = computed(
+  () => appliedCriteria.value?.priceFrom != null || appliedCriteria.value?.priceTo != null
+)
+
 const resultBadgeText = computed(() => {
   if (pending.value) return '검색 중'
   if (errorMessage.value && !lastExchange.value) return '재시도 필요'
-  if (lastExchange.value) return '답변 완료'
+  if (recommendations.value.length > 0) return `${recommendations.value.length}건`
+  if (lastExchange.value && appliedCriteria.value) return '0건'
+  if (lastExchange.value) return '조건 필요'
   return '첫 방문'
 })
 
 const resultSubtitle = computed(() => {
   if (pending.value) return '조건에 맞는 마라톤 후보를 조회하고 있어요'
-  if (lastExchange.value) return '가장 최근 질문에 대한 가이드 답변'
+  if (appliedCriteria.value) {
+    return formatAppliedCriteria(appliedCriteria.value) || '조건 기준 추천 결과'
+  }
+  if (lastExchange.value) return '조건을 알려주시면 대회를 찾아드려요'
   return '지역 · 개최일 · 코스 · 참가비 기준 안내'
 })
 
-onMounted(() => {
+function cardTag(item, index) {
+  const prefix = index === 0 ? '가이드 추천' : ''
+  if (isCourseMode.value) {
+    const label = item.courseName || formatCourseType(item.courseType) || '코스'
+    return prefix ? `${prefix} · ${label}` : label
+  }
+  return prefix || '추천 대회'
+}
+
+function cardMeta(item) {
+  const parts = []
+  const dateText = formatShortDate(item.startDate)
+  if (dateText) parts.push(dateText)
+  if (item.region) parts.push(item.region)
+  return parts.join(' · ')
+}
+
+function shouldShowCardPrice(item) {
+  if (item.price === null || item.price === undefined) return false
+  return isCourseMode.value || hasPriceFilter.value
+}
+
+function makeBookmarkTitle(exchange, fallbackQuestion) {
+  const criteriaSummary = formatAppliedCriteria(exchange?.appliedCriteria)
+  const raw = criteriaSummary || exchange?.question || fallbackQuestion || '추천 기록'
+  const normalized = raw.replace(/\s+/g, ' ').trim()
+  return normalized.length > 18 ? `${normalized.slice(0, 18)}…` : normalized
+}
+
+function sanitizeMessages(rawMessages) {
+  if (!Array.isArray(rawMessages)) return []
+  return rawMessages
+    .filter(
+      (msg) =>
+        msg &&
+        (msg.role === 'user' || msg.role === 'assistant') &&
+        typeof msg.text === 'string'
+    )
+    .map((msg, index) => ({
+      id: typeof msg.id === 'number' ? msg.id : index + 1,
+      role: msg.role,
+      text: msg.text,
+    }))
+}
+
+function sanitizeExchange(rawExchange) {
+  if (!rawExchange || typeof rawExchange !== 'object') return null
+  return {
+    question: typeof rawExchange.question === 'string' ? rawExchange.question : '',
+    answer: typeof rawExchange.answer === 'string' ? rawExchange.answer : '',
+    appliedCriteria: rawExchange.appliedCriteria || null,
+    recommendations: Array.isArray(rawExchange.recommendations)
+      ? rawExchange.recommendations
+      : [],
+  }
+}
+
+function syncActiveBookmarkSnapshot() {
+  if (!activeBookmarkId.value) return
+  const target = bookmarks.value.find((item) => item.id === activeBookmarkId.value)
+  if (!target) return
+  target.messages = messages.value.map((msg) => ({ ...msg }))
+  target.lastExchange = lastExchange.value
+    ? {
+        ...lastExchange.value,
+        recommendations: [...lastExchange.value.recommendations],
+      }
+    : null
+  target.title = makeBookmarkTitle(target.lastExchange, target.messages[0]?.text)
+}
+
+function ensureActiveBookmark(firstQuestion) {
+  if (activeBookmarkId.value) {
+    syncActiveBookmarkSnapshot()
+    return
+  }
+  const id = `bm-${Date.now()}-${nextBookmarkSeq++}`
+  const created = {
+    id,
+    title: makeBookmarkTitle(lastExchange.value, firstQuestion),
+    messages: messages.value.map((msg) => ({ ...msg })),
+    lastExchange: lastExchange.value
+      ? {
+          ...lastExchange.value,
+          recommendations: [...lastExchange.value.recommendations],
+        }
+      : null,
+  }
+  bookmarks.value = [created, ...bookmarks.value].slice(0, MAX_BOOKMARKS)
+  activeBookmarkId.value = id
+}
+
+function loadBookmarkIntoView(bookmark) {
+  messages.value = bookmark.messages.map((msg) => ({ ...msg }))
+  lastExchange.value = bookmark.lastExchange
+    ? {
+        ...bookmark.lastExchange,
+        recommendations: [...bookmark.lastExchange.recommendations],
+      }
+    : null
+  const maxId = messages.value.reduce((max, msg) => Math.max(max, msg.id), 0)
+  nextMessageId = Math.max(nextMessageId, maxId + 1)
+}
+
+function restoreConversation() {
+  try {
+    const rawV2 = window.sessionStorage.getItem(STORAGE_KEY)
+    if (rawV2) {
+      const saved = JSON.parse(rawV2)
+      if (!saved || typeof saved !== 'object') return
+
+      if (Array.isArray(saved.bookmarks)) {
+        bookmarks.value = saved.bookmarks
+          .filter((item) => item && typeof item.id === 'string')
+          .slice(0, MAX_BOOKMARKS)
+          .map((item) => {
+            const restoredMessages = sanitizeMessages(item.messages)
+            const restoredExchange = sanitizeExchange(item.lastExchange)
+            return {
+              id: item.id,
+              title:
+                typeof item.title === 'string' && item.title.trim()
+                  ? item.title.trim()
+                  : makeBookmarkTitle(restoredExchange, restoredMessages[0]?.text),
+              messages: restoredMessages,
+              lastExchange: restoredExchange,
+            }
+          })
+      }
+
+      if (typeof saved.activeBookmarkId === 'string') {
+        const active = bookmarks.value.find((item) => item.id === saved.activeBookmarkId)
+        if (active) {
+          activeBookmarkId.value = active.id
+          loadBookmarkIntoView(active)
+        }
+      }
+
+      if (typeof saved.question === 'string') {
+        question.value = saved.question.slice(0, MAX_LENGTH)
+      }
+      return
+    }
+
+    // Migrate legacy v1 session data if present
+    const rawV1 = window.sessionStorage.getItem(LEGACY_STORAGE_KEY)
+    if (!rawV1) return
+    const legacy = JSON.parse(rawV1)
+    if (!legacy || typeof legacy !== 'object') return
+
+    const legacyMessages = sanitizeMessages(legacy.messages)
+    const legacyExchange = sanitizeExchange(legacy.lastExchange)
+    if (legacyMessages.length > 0 || legacyExchange) {
+      const migrated = {
+        id: `bm-${Date.now()}-${nextBookmarkSeq++}`,
+        title: makeBookmarkTitle(legacyExchange, legacyMessages[0]?.text),
+        messages: legacyMessages,
+        lastExchange: legacyExchange,
+      }
+      bookmarks.value = [migrated]
+      activeBookmarkId.value = migrated.id
+      loadBookmarkIntoView(migrated)
+    }
+    if (typeof legacy.question === 'string') {
+      question.value = legacy.question.slice(0, MAX_LENGTH)
+    }
+    window.sessionStorage.removeItem(LEGACY_STORAGE_KEY)
+  } catch {
+    // Ignore storage read errors
+  }
+}
+
+function persistConversation() {
+  try {
+    if (bookmarks.value.length === 0 && !question.value) {
+      window.sessionStorage.removeItem(STORAGE_KEY)
+      return
+    }
+    window.sessionStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        bookmarks: bookmarks.value,
+        activeBookmarkId: activeBookmarkId.value,
+        question: question.value,
+      })
+    )
+  } catch {
+    // Ignore storage write errors
+  }
+}
+
+restoreConversation()
+
+watch([bookmarks, activeBookmarkId, question], persistConversation, { deep: true })
+
+onMounted(async () => {
   document.title = PAGE_TITLE
+  if (messages.value.length > 0) {
+    await scrollChatToBottom()
+  }
 })
 
 onBeforeUnmount(() => {
@@ -114,16 +382,18 @@ async function sendQuestion(rawText) {
 
   try {
     const data = await marathonChatRequest(trimmed)
-    const answer = data.answer.trim()
     messages.value.push({
       id: nextMessageId++,
       role: 'assistant',
-      text: answer,
+      text: data.answer,
     })
     lastExchange.value = {
       question: trimmed,
-      answer,
+      answer: data.answer,
+      appliedCriteria: data.appliedCriteria,
+      recommendations: data.recommendations,
     }
+    ensureActiveBookmark(trimmed)
     await scrollChatToBottom()
   } catch (error) {
     messages.value = messages.value.filter((msg) => msg.id !== userMessageId)
@@ -152,8 +422,33 @@ function retryLastQuestion() {
   sendQuestion(target)
 }
 
+async function selectBookmark(id) {
+  if (pending.value || activeBookmarkId.value === id) return
+  const target = bookmarks.value.find((item) => item.id === id)
+  if (!target) return
+  activeBookmarkId.value = target.id
+  errorMessage.value = ''
+  lastFailedQuestion.value = ''
+  question.value = ''
+  loadBookmarkIntoView(target)
+  await scrollChatToBottom()
+}
+
+function removeBookmark(id) {
+  if (pending.value) return
+  bookmarks.value = bookmarks.value.filter((item) => item.id !== id)
+  if (activeBookmarkId.value === id) {
+    activeBookmarkId.value = null
+    messages.value = []
+    lastExchange.value = null
+    errorMessage.value = ''
+    lastFailedQuestion.value = ''
+  }
+}
+
 function resetConversation() {
   if (pending.value) return
+  activeBookmarkId.value = null
   messages.value = []
   lastExchange.value = null
   errorMessage.value = ''
@@ -191,6 +486,59 @@ function resetConversation() {
           Guide<br />Selection
         </div>
       </section>
+
+      <nav
+        v-if="bookmarks.length > 0"
+        class="rg-bookmarks"
+        aria-label="추천 책갈피"
+      >
+        <span class="rg-bookmarks-label">책갈피</span>
+        <div class="rg-bookmark-list" role="tablist" aria-label="저장된 추천 페이지">
+          <div
+            v-for="bookmark in bookmarks"
+            :key="bookmark.id"
+            class="rg-bookmark-tab"
+            :class="{ 'is-active': bookmark.id === activeBookmarkId }"
+          >
+            <button
+              type="button"
+              role="tab"
+              class="rg-bookmark-btn"
+              :aria-selected="bookmark.id === activeBookmarkId"
+              :disabled="pending"
+              @click="selectBookmark(bookmark.id)"
+            >
+              <span class="rg-ribbon" aria-hidden="true"></span>
+              <span class="rg-bookmark-title">{{ bookmark.title }}</span>
+              <span
+                v-if="bookmark.lastExchange?.recommendations?.length"
+                class="rg-bookmark-count"
+              >
+                {{ bookmark.lastExchange.recommendations.length }}
+              </span>
+            </button>
+            <button
+              type="button"
+              class="rg-bookmark-close"
+              :disabled="pending"
+              :aria-label="`${bookmark.title} 책갈피 닫기`"
+              @click="removeBookmark(bookmark.id)"
+            >
+              ×
+            </button>
+          </div>
+
+          <button
+            type="button"
+            class="rg-bookmark-new"
+            :class="{ 'is-active': activeBookmarkId === null }"
+            :disabled="pending"
+            @click="resetConversation"
+          >
+            + 새 페이지
+          </button>
+        </div>
+      </nav>
 
       <div class="rg-grid">
         <section class="rg-panel rg-chat" aria-labelledby="chat-title">
@@ -293,10 +641,10 @@ function resetConversation() {
         <aside class="rg-panel rg-results" aria-labelledby="results-title">
           <header class="rg-results-head">
             <div>
-              <h2 id="results-title">추천 안내</h2>
+              <h2 id="results-title">추천 대회</h2>
               <small>{{ resultSubtitle }}</small>
             </div>
-            <span class="rg-status-pill" :class="{ 'is-active': !!lastExchange }">
+            <span class="rg-status-pill" :class="{ 'is-active': recommendations.length > 0 }">
               {{ resultBadgeText }}
             </span>
           </header>
@@ -311,21 +659,69 @@ function resetConversation() {
             </article>
           </div>
 
-          <div v-else-if="lastExchange" class="rg-result-state">
-            <article class="rg-guide-card rg-featured">
-              <span class="rg-tag">최근 가이드 답변</span>
-              <h3>{{ lastExchange.question }}</h3>
-              <p class="rg-answer-copy">{{ lastExchange.answer }}</p>
-            </article>
+          <div v-else-if="recommendations.length > 0" class="rg-result-state">
+            <div class="rg-card-list">
+              <article
+                v-for="(item, index) in recommendations"
+                :key="`${item.marathonId}-${item.courseId ?? index}`"
+                class="rg-guide-card"
+                :class="{ 'rg-featured': index === 0 }"
+              >
+                <div class="rg-card-top">
+                  <span class="rg-tag">{{ cardTag(item, index) }}</span>
+                  <span v-if="shouldShowCardPrice(item)" class="rg-price">
+                    {{ formatPrice(item.price) }}
+                  </span>
+                </div>
+                <h3>
+                  <RouterLink
+                    class="rg-card-title-link"
+                    :to="`/marathons/${item.marathonId}`"
+                  >
+                    {{ item.name }}
+                  </RouterLink>
+                </h3>
+                <p v-if="cardMeta(item)" class="rg-meta">{{ cardMeta(item) }}</p>
+                <div class="rg-card-actions">
+                  <RouterLink
+                    class="rg-detail-link"
+                    :to="`/marathons/${item.marathonId}`"
+                  >
+                    {{ isCourseMode ? '대회 상세 보기 →' : '전체 종목·상세 보기 →' }}
+                  </RouterLink>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <div v-else-if="lastExchange && appliedCriteria" class="rg-result-state">
+            <div class="rg-empty">
+              <strong>조건에 맞는 대회를 찾지 못했어요</strong>
+              <p>지역, 개최일, 코스, 참가비 조건을 조금 넓혀 다시 물어보세요.</p>
+            </div>
 
             <div class="rg-guide-note">
-              <p>
-                현재 추천 API는 텍스트 답변으로 안내하고 있어요. 조건을 바꿔 다시 질문하거나
-                커뮤니티에서 러너들의 대회 후기를 함께 살펴볼 수 있어요.
-              </p>
+              <p>다른 러너들이 남긴 대회 후기를 둘러볼 수도 있어요.</p>
               <RouterLink class="rg-community-link" to="/community">
                 커뮤니티에서 러너 후기 보기 →
               </RouterLink>
+            </div>
+          </div>
+
+          <div v-else-if="lastExchange" class="rg-result-state">
+            <div class="rg-empty">
+              원하는 조건 하나를 알려주시면<br />
+              맞춤 대회를 여기에 정리해 드려요.
+            </div>
+
+            <div class="rg-criteria-box">
+              <p class="rg-criteria-title">이런 조건으로 물어볼 수 있어요</p>
+              <dl class="rg-criteria-list">
+                <div v-for="item in guideCriteria" :key="item.label">
+                  <dt>{{ item.label }}</dt>
+                  <dd>{{ item.text }}</dd>
+                </div>
+              </dl>
             </div>
           </div>
 
@@ -339,7 +735,7 @@ function resetConversation() {
           <div v-else class="rg-result-state">
             <div class="rg-empty">
               대회를 검색하면<br />
-              여기에 최근 가이드 답변이 정리돼요.
+              여기에 추천 후보가 표시돼요.
             </div>
 
             <div class="rg-criteria-box">
@@ -520,6 +916,148 @@ function resetConversation() {
   font: italic 17px/1.05 Georgia, serif;
   text-align: center;
   user-select: none;
+}
+
+.rg-bookmarks {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 0 2px;
+}
+
+.rg-bookmarks-label {
+  flex: none;
+  padding-bottom: 9px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--rg-muted);
+}
+
+.rg-bookmark-list {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.rg-bookmark-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  background: #efede8;
+  border: 1px solid #d5d2cc;
+  border-bottom: 0;
+  border-radius: 3px 3px 0 0;
+  color: var(--rg-muted);
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.rg-bookmark-tab:hover {
+  background: #f7f1f0;
+  color: var(--rg-ink);
+}
+
+.rg-bookmark-tab.is-active {
+  background: #fefdfb;
+  color: var(--rg-ink);
+  border-color: #c9c7c4;
+  border-top: 2px solid var(--rg-red);
+  margin-bottom: -1px;
+  padding-bottom: 1px;
+  z-index: 1;
+}
+
+.rg-bookmark-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 8px 8px 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.rg-ribbon {
+  width: 8px;
+  height: 12px;
+  flex: none;
+  background: #c9a7aa;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
+  transition: background 0.15s ease;
+}
+
+.rg-bookmark-tab.is-active .rg-ribbon {
+  background: var(--rg-red);
+}
+
+.rg-bookmark-title {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rg-bookmark-count {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--rg-red-deep);
+  background: #f7e9ea;
+  padding: 1px 5px;
+  border-radius: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rg-bookmark-close {
+  border: 0;
+  background: transparent;
+  color: #8a8682;
+  padding: 6px 8px 7px 2px;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.rg-bookmark-close:hover:enabled {
+  color: var(--rg-red);
+}
+
+.rg-bookmark-new {
+  padding: 7px 11px 8px;
+  background: transparent;
+  border: 1px dashed #c8c4be;
+  border-bottom: 0;
+  border-radius: 3px 3px 0 0;
+  color: var(--rg-muted);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.rg-bookmark-new:hover:enabled {
+  background: #f7f1f0;
+  border-color: #d0a8ac;
+  color: var(--rg-red-deep);
+}
+
+.rg-bookmark-new.is-active {
+  background: #fefdfb;
+  border-style: solid;
+  border-color: #c9c7c4;
+  border-top: 2px solid var(--rg-red);
+  color: var(--rg-red-deep);
+  margin-bottom: -1px;
+  padding-bottom: 9px;
+  z-index: 1;
+}
+
+.rg-bookmarks + .rg-grid {
+  margin-top: 0;
 }
 
 .rg-grid {
@@ -937,14 +1475,31 @@ function resetConversation() {
   word-break: keep-all;
 }
 
+.rg-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  max-height: 490px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 2px;
+}
+
 .rg-guide-card {
-  padding: 15px 16px;
+  padding: 13px 15px;
   border-bottom: 1px solid var(--rg-line);
 }
 
 .rg-featured {
   border-left: 2px solid var(--rg-red);
   background: #f2eeeb;
+}
+
+.rg-card-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .rg-tag {
@@ -954,8 +1509,16 @@ function resetConversation() {
   color: var(--rg-red-deep);
 }
 
+.rg-price {
+  flex: none;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--rg-ink);
+  font-variant-numeric: tabular-nums;
+}
+
 .rg-guide-card h3 {
-  margin: 6px 0 8px;
+  margin: 5px 0 4px;
   font-size: 15px;
   font-weight: 800;
   letter-spacing: -0.03em;
@@ -963,8 +1526,37 @@ function resetConversation() {
   word-break: keep-all;
 }
 
-.rg-guide-text,
-.rg-answer-copy {
+.rg-card-title-link:hover {
+  color: var(--rg-red-deep);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.rg-meta {
+  margin: 0;
+  font-size: 12px;
+  color: var(--rg-muted);
+}
+
+.rg-card-actions {
+  margin-top: 9px;
+}
+
+.rg-detail-link {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--rg-red-deep);
+  border-bottom: 1px solid #dca4aa;
+  padding-bottom: 1px;
+}
+
+.rg-detail-link:hover {
+  color: var(--rg-red);
+  border-color: var(--rg-red);
+}
+
+.rg-guide-text {
   margin: 0;
   font-size: 13.5px;
   line-height: 1.65;
@@ -1059,6 +1651,28 @@ function resetConversation() {
   .rg-seal {
     width: 58px;
     font-size: 12px;
+  }
+
+  .rg-bookmarks {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    margin-top: 12px;
+  }
+
+  .rg-bookmarks-label {
+    padding-bottom: 0;
+  }
+
+  .rg-bookmark-list {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+
+  .rg-bookmark-tab,
+  .rg-bookmark-new {
+    flex: none;
   }
 
   .rg-grid {

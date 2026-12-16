@@ -111,5 +111,9 @@ export async function marathonChatRequest(message) {
   if (!data || typeof data.answer !== 'string' || !data.answer.trim()) {
     throw new Error('답변을 받지 못했어요. 잠시 후 다시 시도해 주세요.')
   }
-  return data
+  return {
+    answer: data.answer.trim(),
+    appliedCriteria: data.appliedCriteria || null,
+    recommendations: Array.isArray(data.recommendations) ? data.recommendations : [],
+  }
 }
