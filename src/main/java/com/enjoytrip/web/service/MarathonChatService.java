@@ -21,12 +21,15 @@ public class MarathonChatService {
 
     private final ChatClient chat;
     private final MarathonService marathonService;
+    private final MarathonReviewSummaryService reviewService;
     private static final int MAX_RECOMMENDATIONS = 10;
 
     public MarathonChatService(
         MarathonService marathonService,
+        MarathonReviewSummaryService reviewService,
         ChatClient.Builder builder, @Value("classpath:prompts/marathon-recommendation.txt") Resource prompt){
         this.marathonService = marathonService;
+        this.reviewService = reviewService;
         this.chat = builder.defaultSystem(prompt).build();
     }
 
@@ -36,7 +39,7 @@ public class MarathonChatService {
                 "질문을 1~500자로 입력해 주세요.");
         }
 
-        MarathonTools tools = new MarathonTools(marathonService);
+        MarathonTools tools = new MarathonTools(marathonService, reviewService);
         String answer = chat.prompt().user(question).tools(tools).call().content();
 
         MarathonRecommendationCriteria criteria = tools.getLastCriteria();

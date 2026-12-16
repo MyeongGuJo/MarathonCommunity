@@ -36,6 +36,9 @@ class MarathonChatServiceTest {
     private MarathonService marathonService;
 
     @Mock
+    private MarathonReviewSummaryService reviewService;
+
+    @Mock
     private ChatClient.Builder chatClientBuilder;
 
     @Mock
@@ -49,6 +52,7 @@ class MarathonChatServiceTest {
         when(chatClientBuilder.build()).thenReturn(chatClient);
         chatService = new MarathonChatService(
             marathonService,
+            reviewService,
             chatClientBuilder,
             new ByteArrayResource("system prompt".getBytes())
         );

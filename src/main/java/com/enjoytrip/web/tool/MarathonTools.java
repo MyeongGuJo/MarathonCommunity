@@ -2,24 +2,66 @@ package com.enjoytrip.web.tool;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.enjoytrip.web.model.MarathonRecommendationCandidate;
 import com.enjoytrip.web.model.MarathonRecommendationCriteria;
+import com.enjoytrip.web.model.MarathonReviewSummaryResponse;
+import com.enjoytrip.web.model.MarathonSummary;
+import com.enjoytrip.web.service.MarathonReviewSummaryService;
 import com.enjoytrip.web.service.MarathonService;
 
 public class MarathonTools {
     private static final Logger log = LoggerFactory.getLogger(MarathonTools.class);
     private final MarathonService service;
+    private final MarathonReviewSummaryService reviewService;
+    // 요청마다 새로 생성되는 도구에 단일 검색 결과만 기록한다.
+    private final Set<Long> resolvedIds = ConcurrentHashMap.newKeySet();
     private MarathonRecommendationCriteria lastCriteria;
     private List<MarathonRecommendationCandidate> lastCandidates = List.of();
     
-    public MarathonTools(MarathonService service) {
+    public MarathonTools(MarathonService service, MarathonReviewSummaryService reviewService) {
         this.service = service;
+        this.reviewService = reviewService;
+    }
+
+    @Tool(description = """
+        특정 대회의 후기나 평가를 묻는 경우 먼저 대회명으로 검색한다.
+        결과가 하나면 해당 marathonId로 getMarathonReviewSummary를 호출한다.
+        여러 개면 날짜와 장소를 보여 주고 선택을 요청한다. 결과가 없으면 대회명을 다시 확인한다.
+        """)
+    public List<MarathonSummary> searchMarathonsByName(
+        @ToolParam(description = "질문에서 추출한 대회명만 입력한다. 예: 경주 벚꽃 마라톤") String name) {
+        List<MarathonSummary> matches = service.searchMarathonsByName(name);
+        if (matches.size() == 1) {
+            resolvedIds.add(matches.getFirst().getMarathonId());
+        }
+        return matches;
+    }
+
+    public record ReviewLookup(long marathonId, MarathonReviewSummaryResponse reviews, String message) {}
+
+    @Tool(description = """
+        대회별 러너 리뷰 요약, 리뷰 수, 좋았던 점과 아쉬웠던 점을 조회한다.
+        reviewCount가 0이면 등록된 후기가 없다고 안내한다. reviews가 없으면 message를 따른다.
+        """)
+    public ReviewLookup getMarathonReviewSummary(
+        @ToolParam(description = "이번 질문에서 searchMarathonsByName 결과가 한 건일 때 받은 marathonId") long marathonId) {
+        if (!resolvedIds.contains(marathonId)) {
+            return new ReviewLookup(marathonId, null, "대회명 검색으로 대회 한 곳을 먼저 확인해 주세요.");
+        }
+        try {
+            return new ReviewLookup(marathonId, reviewService.summarizeReviews(marathonId), null);
+        } catch (ResponseStatusException error) {
+            return new ReviewLookup(marathonId, null, "현재 리뷰 요약을 불러올 수 없습니다. 잠시 후 다시 시도해 주세요.");
+        }
     }
 
     @Tool(description = "사용자가 마라톤 대회 추천이나 검색을 요청하면 개최 지역, 날짜, 종목, 참가비 조건으로 후보를 조회한다. 검색 조건은 하나 이상 필요하다.")

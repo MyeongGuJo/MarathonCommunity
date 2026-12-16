@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +20,9 @@ import org.springframework.ai.tool.method.MethodToolCallbackProvider;
 
 import com.enjoytrip.web.model.MarathonRecommendationCandidate;
 import com.enjoytrip.web.model.MarathonRecommendationCriteria;
+import com.enjoytrip.web.model.MarathonReviewSummaryResponse;
+import com.enjoytrip.web.model.MarathonSummary;
+import com.enjoytrip.web.service.MarathonReviewSummaryService;
 import com.enjoytrip.web.service.MarathonService;
 
 @ExtendWith(MockitoExtension.class)
@@ -27,11 +31,14 @@ class MarathonToolsTest {
     @Mock
     private MarathonService service;
 
+    @Mock
+    private MarathonReviewSummaryService reviewService;
+
     private MarathonTools tools;
 
     @BeforeEach
     void setUp() {
-        tools = new MarathonTools(service);
+        tools = new MarathonTools(service, reviewService);
     }
 
     @Test
@@ -96,14 +103,7 @@ class MarathonToolsTest {
             "부산", from, null, "HALF", null, 50000);
         when(service.findRecommendationCandidates(expected)).thenReturn(List.of(sampleCandidate()));
 
-        ToolCallback[] callbacks = MethodToolCallbackProvider.builder()
-            .toolObjects(tools)
-            .build()
-            .getToolCallbacks();
-
-        assertThat(callbacks).hasSize(1);
-        ToolCallback callback = callbacks[0];
-        assertThat(callback.getToolDefinition().name()).isEqualTo("searchMarathonCandidates");
+        ToolCallback callback = callback("searchMarathonCandidates");
 
         String jsonResponse = callback.call(
             "{\"region\":\"부산\",\"startDateFrom\":\"2026-05-01\",\"courseType\":\"half\",\"priceTo\":50000}");
@@ -111,6 +111,43 @@ class MarathonToolsTest {
         assertThat(jsonResponse).contains("2026 부산 바다 마라톤");
         assertThat(jsonResponse).contains("HALF");
         verify(service).findRecommendationCandidates(expected);
+    }
+
+    private ToolCallback callback(String name) {
+        return Arrays.stream(MethodToolCallbackProvider.builder().toolObjects(tools).build().getToolCallbacks())
+            .filter(tool -> name.equals(tool.getToolDefinition().name()))
+            .findFirst().orElseThrow();
+    }
+
+    @Test
+    void springAiCanResolveNameAndFetchReviewsWithoutChangingRecommendations() {
+        MarathonSummary race = new MarathonSummary();
+        race.setMarathonId(248L);
+        race.setName("제33회 경주 벚꽃 마라톤대회");
+        when(service.searchMarathonsByName("경주 벚꽃")).thenReturn(List.of(race));
+        when(reviewService.summarizeReviews(248L)).thenReturn(
+            new MarathonReviewSummaryResponse("벚꽃길이 인기예요", 12, List.of("풍경"), List.of("주차")));
+
+        assertThat(callback("searchMarathonsByName").call("{\"name\":\"경주 벚꽃\"}"))
+            .contains("248", race.getName());
+        assertThat(callback("getMarathonReviewSummary").call("{\"marathonId\":248}"))
+            .contains("벚꽃길이 인기예요", "12", "풍경", "주차");
+        assertThat(tools.getLastCriteria()).isNull();
+        assertThat(tools.getLastCandidates()).isEmpty();
+        assertThat(new MarathonTools(service, reviewService).getMarathonReviewSummary(248L).reviews()).isNull();
+        verify(reviewService).summarizeReviews(248L);
+    }
+
+    @Test
+    void ambiguousOrMissingRacesDoNotTriggerAnalysis() {
+        MarathonSummary race = new MarathonSummary();
+        race.setMarathonId(248L);
+        when(service.searchMarathonsByName("경주")).thenReturn(List.of(race, new MarathonSummary()));
+        tools.searchMarathonsByName("경주");
+        assertThat(tools.getMarathonReviewSummary(248L).reviews()).isNull();
+        assertThat(tools.searchMarathonsByName("미등록")).isEmpty();
+        assertThat(tools.getMarathonReviewSummary(999L).reviews()).isNull();
+        verifyNoInteractions(reviewService);
     }
 
     private MarathonRecommendationCandidate sampleCandidate() {
