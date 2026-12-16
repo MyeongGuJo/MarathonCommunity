@@ -9,6 +9,8 @@ import static org.mockito.Mockito.when;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
+import com.enjoytrip.web.model.ReviewTopic;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -93,6 +95,25 @@ class MarathonToolsTest {
 
         assertThat(tools.getLastCriteria()).isNull();
         assertThat(tools.getLastCandidates()).isEmpty();
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void reviewToolAppliesFiltersAndDeduplicatesCourses() {
+        var criteria = new MarathonRecommendationCriteria("경주", null, null, "10K", null, 50000);
+        when(service.findRecommendationCandidates(criteria)).thenReturn(List.of(sampleCandidate(), sampleCandidate()));
+        callback("recommendByReviews").call("""
+            {"topics":["SCENERY","OPERATIONS"],"region":"경주","courseType":"10K","priceTo":50000}
+            """);
+        verify(reviewService).recommendFromCache(List.of(1L), Set.of(ReviewTopic.SCENERY, ReviewTopic.OPERATIONS), 3);
+        assertThat(tools.getLastCriteria()).isEqualTo(criteria);
+        assertThat(tools.getReviewRecommendations()).isEmpty();
+    }
+
+    @Test
+    void reviewToolWorksWithoutLocationOrCourse() {
+        callback("recommendByReviews").call("{\"topics\":[\"WATER\"]}");
+        verify(reviewService).recommendFromCache(null, Set.of(ReviewTopic.WATER), 3);
         verifyNoInteractions(service);
     }
 

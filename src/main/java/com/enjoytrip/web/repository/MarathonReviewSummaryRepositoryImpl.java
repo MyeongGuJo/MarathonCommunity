@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.stereotype.Repository;
 
 import com.enjoytrip.web.dao.MarathonReviewSummaryDao;
+import com.enjoytrip.web.model.ReviewRecommendation;
 
 @Repository
 public class MarathonReviewSummaryRepositoryImpl implements MarathonReviewSummaryRepository {
@@ -13,6 +14,16 @@ public class MarathonReviewSummaryRepositoryImpl implements MarathonReviewSummar
 
     public MarathonReviewSummaryRepositoryImpl(MarathonReviewSummaryDao dao) {
         this.dao = dao;
+    }
+
+    @Override
+    public List<ReviewRecommendation.Cached> findCached(List<Long> ids) {
+        return dao.findCached(ids);
+    }
+
+    @Override
+    public List<ReviewRecommendation.Content> findReviewTexts(List<Long> ids) {
+        return dao.findReviewTexts(ids);
     }
 
     @Override

@@ -3,7 +3,10 @@ package com.enjoytrip.web.service;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.springframework.ai.chat.client.ChatClient;
@@ -13,6 +16,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.enjoytrip.web.repository.MarathonReviewSummaryRepository;
 import com.enjoytrip.web.model.MarathonReviewSummaryResponse;
+import com.enjoytrip.web.model.ReviewRecommendation;
+import com.enjoytrip.web.model.ReviewTopic;
 
 import tools.jackson.databind.ObjectMapper;
 
@@ -77,6 +82,38 @@ public class MarathonReviewSummaryService {
             result.positivePoints(), result.negativePoints());
         summaries.save(marathonId, hash, json.writeValueAsString(response));
         return response;
+    }
+
+    // ids가 null이면 지역·코스 등 필수 조건이 없는 검색, 빈 목록이면 조건에 맞는 대회가 없음.
+    public List<ReviewRecommendation> recommendFromCache(List<Long> ids, Set<ReviewTopic> topics, int limit) {
+        if (ids != null && ids.isEmpty()) return List.of();
+        var cached = summaries.findCached(ids);
+        if (cached.isEmpty()) return List.of();
+        var texts = summaries.findReviewTexts(cached.stream().map(ReviewRecommendation.Cached::marathonId).toList())
+            .stream().filter(row -> row.content() != null && !row.content().isBlank())
+            .collect(Collectors.groupingBy(ReviewRecommendation.Content::marathonId,
+                Collectors.mapping(ReviewRecommendation.Content::content, Collectors.toList())));
+
+        List<ReviewRecommendation> matches = new java.util.ArrayList<>();
+        for (var race : cached) {
+            var contents = texts.get(race.marathonId());
+            if (contents == null || !race.reviewHash().equals(reviewHash(contents))) continue;
+            var summary = json.readValue(race.responseJson(), MarathonReviewSummaryResponse.class);
+            var reasons = summary.positivePoints().stream()
+                .filter(point -> topics.isEmpty() || topics.stream().anyMatch(topic -> topic.matches(point)))
+                .toList();
+            if (reasons.isEmpty()) continue;
+            var missing = topics.stream().filter(topic -> reasons.stream().noneMatch(topic::matches))
+                .map(ReviewTopic::label).toList();
+            matches.add(new ReviewRecommendation(race.marathonId(), race.name(), race.region(), race.startDate(),
+                contents.size(), reasons, summary.negativePoints(), missing));
+        }
+        return matches.stream()
+            .sorted(Comparator.comparingInt((ReviewRecommendation r) -> r.unconfirmed().size())
+                .thenComparingInt(r -> (int) r.cautions().stream()
+                    .filter(point -> topics.stream().anyMatch(topic -> topic.matches(point))).count())
+                .thenComparing(Comparator.comparingInt(ReviewRecommendation::reviewCount).reversed()))
+            .limit(limit).toList();
     }
 
     private ReviewAnalysisResult analyzeReviews(String reviews) {

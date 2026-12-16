@@ -62,6 +62,37 @@ describe('AIChatView', () => {
     expect(wrapper.find('.rg-composer button[type="submit"]').attributes('disabled')).toBeUndefined()
   })
 
+  it('shows supporting opinions, caveats and unconfirmed preferences on recommendation cards', async () => {
+    api.marathonChatRequest.mockResolvedValue({
+      answer: '풍경을 추천해요.', recommendations: [], appliedCriteria: { region: '경주' },
+      reviewRecommendations: [{ marathonId: 248, name: '벚꽃 마라톤', reviewCount: 12,
+        reasons: ['풍경이 아름다워요'], cautions: ['주차 혼잡'], unconfirmed: ['급수'] }],
+    })
+    const wrapper = mountView()
+    await wrapper.get('textarea').setValue('경주에서 풍경과 급수가 좋은 대회')
+    await wrapper.get('form.rg-composer').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('#results-title').text()).toBe('후기 기반 추천')
+    const card = wrapper.get('.rg-review')
+    expect(card.text()).toContain('풍경이 아름다워요')
+    expect(card.text()).toContain('주차 혼잡')
+    expect(card.text()).toContain('급수')
+    expect(card.get('a').attributes('href')).toBe('/marathons/248')
+    wrapper.unmount()
+  })
+
+  it('distinguishes missing review evidence from no matching races', async () => {
+    api.marathonChatRequest.mockResolvedValue({
+      answer: '근거가 부족해요.', recommendations: [], reviewRecommendations: [],
+    })
+    const wrapper = mountView()
+    await wrapper.get('textarea').setValue('주차하기 편한 대회 추천')
+    await wrapper.get('form.rg-composer').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('.rg-empty').text()).toContain('근거를 찾지 못했어요')
+    wrapper.unmount()
+  })
+
   it('shows the review card and restores it without a second request', async () => {
     api.marathonChatRequest.mockResolvedValue({
       answer: '후기를 확인했어요.',

@@ -14,6 +14,7 @@ const exampleQuestions = [
   '참가비 무료 대회',
   '5만 원 이하 하프',
   '경주 벚꽃 마라톤 후기 어때?',
+  '풍경이 예쁜 경주 10km 대회 추천해줘',
 ]
 
 const guideCriteria = [
@@ -104,6 +105,13 @@ const appliedCriteria = computed(() => lastExchange.value?.appliedCriteria || nu
 const recommendations = computed(() => lastExchange.value?.recommendations || [])
 const reviewCards = computed(() => lastExchange.value?.reviewCards || [])
 const showingReviews = computed(() => !pending.value && reviewCards.value.length > 0)
+const reviewPicks = computed(() => lastExchange.value?.reviewRecommendations)
+const showingPicks = computed(() => !pending.value && Array.isArray(reviewPicks.value))
+const resultTitle = computed(() => {
+  if (pending.value) return '조회 중'
+  if (showingPicks.value) return '후기 기반 추천'
+  return showingReviews.value ? 'AI 리뷰 요약' : '추천 대회'
+})
 const isCourseMode = computed(() => Boolean(appliedCriteria.value?.courseType))
 const hasPriceFilter = computed(
   () => appliedCriteria.value?.priceFrom != null || appliedCriteria.value?.priceTo != null
@@ -112,6 +120,7 @@ const hasPriceFilter = computed(
 const resultBadgeText = computed(() => {
   if (pending.value) return '검색 중'
   if (errorMessage.value && !lastExchange.value) return '재시도 필요'
+  if (showingPicks.value) return `${reviewPicks.value.length}개 대회`
   if (showingReviews.value) {
     if (reviewCards.value.length > 1) return `${reviewCards.value.length}개 대회`
     const count = reviewCards.value[0].reviews?.reviewCount
@@ -125,6 +134,7 @@ const resultBadgeText = computed(() => {
 
 const resultSubtitle = computed(() => {
   if (pending.value) return '질문에 필요한 정보를 확인하고 있어요'
+  if (showingPicks.value) return formatAppliedCriteria(appliedCriteria.value) || '참가 후기가 분석된 대회 기준'
   if (showingReviews.value) return '러너들이 남긴 참가 후기'
   if (appliedCriteria.value) {
     return formatAppliedCriteria(appliedCriteria.value) || '조건 기준 추천 결과'
@@ -184,6 +194,9 @@ function sanitizeExchange(rawExchange) {
     question: typeof rawExchange.question === 'string' ? rawExchange.question : '',
     answer: typeof rawExchange.answer === 'string' ? rawExchange.answer : '',
     appliedCriteria: rawExchange.appliedCriteria || null,
+    reviewRecommendations: Array.isArray(rawExchange.reviewRecommendations)
+      ? rawExchange.reviewRecommendations.filter(pick => pick?.marathonId && Array.isArray(pick.reasons))
+      : null,
     reviewCards: Array.isArray(rawExchange.reviewCards)
       ? rawExchange.reviewCards.filter(card => card?.marathon?.marathonId && card.marathon.name)
       : [],
@@ -405,6 +418,7 @@ async function sendQuestion(rawText) {
       appliedCriteria: data.appliedCriteria,
       recommendations: data.recommendations,
       reviewCards: data.reviewCards || [],
+      reviewRecommendations: data.reviewRecommendations ?? null,
     }
     ensureActiveBookmark(trimmed)
     await scrollChatToBottom()
@@ -654,10 +668,10 @@ function resetConversation() {
         <aside class="rg-panel rg-results" aria-labelledby="results-title">
           <header class="rg-results-head">
             <div>
-              <h2 id="results-title">{{ showingReviews ? 'AI 리뷰 요약' : pending ? '조회 중' : '추천 대회' }}</h2>
+              <h2 id="results-title">{{ resultTitle }}</h2>
               <small>{{ resultSubtitle }}</small>
             </div>
-            <span class="rg-status-pill" :class="{ 'is-active': showingReviews || recommendations.length > 0 }">
+            <span class="rg-status-pill" :class="{ 'is-active': showingReviews || reviewPicks?.length || recommendations.length > 0 }">
               {{ resultBadgeText }}
             </span>
           </header>
@@ -669,6 +683,35 @@ function resetConversation() {
               <p class="rg-guide-text">
                 대회 정보를 확인하고 있어요. 후기 분석에는 시간이 조금 더 걸릴 수 있어요.
               </p>
+            </article>
+          </div>
+
+          <div v-else-if="showingPicks" class="rg-result-state">
+            <div v-if="!reviewPicks.length" class="rg-empty">
+              <strong>분석된 후기에서 조건에 맞는 근거를 찾지 못했어요.</strong>
+              <p>지역이나 코스 범위를 넓히거나 다른 관심사를 물어보세요.</p>
+            </div>
+            <article v-for="pick in reviewPicks" :key="pick.marathonId" class="rg-guide-card rg-featured rg-review">
+              <div class="rg-card-top">
+                <span class="rg-tag">{{ pick.unconfirmed?.length ? '일부 조건 확인' : '후기 기반 추천' }}</span>
+                <span class="rg-meta">대회 후기 {{ pick.reviewCount }}건</span>
+              </div>
+              <h3>{{ pick.name }}</h3>
+              <p class="rg-meta">{{ [formatShortDate(pick.startDate), pick.region].filter(Boolean).join(' · ') }}</p>
+              <p v-if="pick.reviewCount <= 2" class="rg-meta">소수의 참가 후기를 참고했어요.</p>
+              <strong>추천 이유</strong>
+              <ul><li v-for="reason in pick.reasons" :key="reason">{{ reason }}</li></ul>
+              <template v-if="pick.cautions?.length">
+                <strong>참가 전 참고할 점</strong>
+                <ul><li v-for="point in pick.cautions" :key="point">{{ point }}</li></ul>
+              </template>
+              <p v-if="pick.unconfirmed?.length" class="rg-meta">
+                긍정적인 평가를 확인하지 못한 항목 · {{ pick.unconfirmed.join(', ') }}
+              </p>
+              <div class="rg-card-actions">
+                <RouterLink class="rg-detail-link" :to="`/marathons/${pick.marathonId}`">대회 상세 보기 →</RouterLink>
+                <RouterLink class="rg-detail-link" :to="`/marathons/${pick.marathonId}/reviews`">전체 리뷰 보기 →</RouterLink>
+              </div>
             </article>
           </div>
 

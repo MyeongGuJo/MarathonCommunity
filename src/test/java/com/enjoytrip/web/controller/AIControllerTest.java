@@ -75,7 +75,7 @@ class AIControllerTest {
         candidate.setPrice(50000);
 
         when(marathonChatService.answer("부산 5만 원 이하 하프"))
-            .thenReturn(new MarathonChatResponse("추천 결과입니다.", criteria, List.of(candidate), List.of()));
+            .thenReturn(new MarathonChatResponse("추천 결과입니다.", criteria, List.of(candidate), List.of(), null));
 
         mockMvc.perform(post("/ai/marathons/chat")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -93,7 +93,7 @@ class AIControllerTest {
     @Test
     void marathonChatSerializesEmptyArrayWhenRecommendationsIsNull() throws Exception {
         when(marathonChatService.answer("마라톤 추천해줘"))
-            .thenReturn(new MarathonChatResponse("조건 하나를 알려주세요.", null, null, null));
+            .thenReturn(new MarathonChatResponse("조건 하나를 알려주세요.", null, null, null, null));
 
         mockMvc.perform(post("/ai/marathons/chat")
                 .contentType(MediaType.APPLICATION_JSON)

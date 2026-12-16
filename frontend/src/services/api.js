@@ -131,5 +131,6 @@ export async function marathonChatRequest(message) {
     appliedCriteria: data.appliedCriteria || null,
     recommendations: Array.isArray(data.recommendations) ? data.recommendations : [],
     reviewCards: Array.isArray(data.reviewCards) ? data.reviewCards : [],
+    reviewRecommendations: Array.isArray(data.reviewRecommendations) ? data.reviewRecommendations : null,
   }
 }

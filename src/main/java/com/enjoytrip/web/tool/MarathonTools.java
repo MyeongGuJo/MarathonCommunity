@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.LinkedHashMap;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.slf4j.Logger;
@@ -17,6 +18,8 @@ import com.enjoytrip.web.model.MarathonRecommendationCandidate;
 import com.enjoytrip.web.model.MarathonRecommendationCriteria;
 import com.enjoytrip.web.model.MarathonReviewSummaryResponse;
 import com.enjoytrip.web.model.MarathonSummary;
+import com.enjoytrip.web.model.ReviewRecommendation;
+import com.enjoytrip.web.model.ReviewTopic;
 import com.enjoytrip.web.service.MarathonReviewSummaryService;
 import com.enjoytrip.web.service.MarathonService;
 
@@ -29,6 +32,7 @@ public class MarathonTools {
     private final Map<Long, ReviewCard> reviewCards = new LinkedHashMap<>();
     private MarathonRecommendationCriteria lastCriteria;
     private List<MarathonRecommendationCandidate> lastCandidates = List.of();
+    private List<ReviewRecommendation> reviewRecommendations;
     
     public MarathonTools(MarathonService service, MarathonReviewSummaryService reviewService) {
         this.service = service;
@@ -80,7 +84,37 @@ public class MarathonTools {
         }
     }
 
-    @Tool(description = "사용자가 마라톤 대회 추천이나 검색을 요청하면 개최 지역, 날짜, 종목, 참가비 조건으로 후보를 조회한다. 검색 조건은 하나 이상 필요하다.")
+    @Tool(description = """
+        참가 후기, 풍경, 운영, 급수 등 경험을 기준으로 대회를 추천할 때 사용한다.
+        지역·날짜·종목·가격 조건도 함께 적용한다. 저장된 최신 후기 요약만 사용한다.
+        reasons는 조건과 연관된 긍정 의견, cautions는 아쉬운 점, unconfirmed는 확인되지 않은 요청 조건이다.
+        """)
+    public List<ReviewRecommendation> recommendByReviews(
+        @ToolParam(description = "풍경 SCENERY, 운영 OPERATIONS, 급수 WATER, 주차 PARKING, 입문 BEGINNER, 평지 FLAT, 교통 TRANSPORT, 짐 보관 STORAGE, 응원 CHEERING, 화장실 RESTROOM. 전반적인 후기 추천은 빈 배열") Set<ReviewTopic> topics,
+        @ToolParam(description = "시도 또는 시군구", required = false) String region,
+        @ToolParam(description = "개최 시작일", required = false) LocalDate startDateFrom,
+        @ToolParam(description = "개최 종료일", required = false) LocalDate startDateTo,
+        @ToolParam(description = "FULL, HALF, 10K, 5K, ETC", required = false) String courseType,
+        @ToolParam(description = "최소 참가비(원)", required = false) Integer priceFrom,
+        @ToolParam(description = "최대 참가비(원)", required = false) Integer priceTo,
+        @ToolParam(description = "추천 개수, 기본 3개", required = false) Integer limit) {
+        boolean filtered = (region != null && !region.isBlank()) || startDateFrom != null || startDateTo != null
+            || (courseType != null && !courseType.isBlank()) || priceFrom != null || priceTo != null;
+        lastCriteria = filtered ? new MarathonRecommendationCriteria(
+            region, startDateFrom, startDateTo, courseType, priceFrom, priceTo) : null;
+        List<Long> ids = filtered ? service.findRecommendationCandidates(lastCriteria).stream()
+            .map(MarathonRecommendationCandidate::getMarathonId).distinct().toList() : null;
+        lastCandidates = List.of();
+        reviewRecommendations = reviewService.recommendFromCache(ids, topics == null ? Set.of() : topics,
+            limit == null ? 3 : Math.clamp(limit, 1, 10));
+        return reviewRecommendations;
+    }
+
+    public List<ReviewRecommendation> getReviewRecommendations() {
+        return reviewRecommendations;
+    }
+
+    @Tool(description = "후기나 경험 조건 없이 개최 지역, 날짜, 종목, 참가비 조건으로 후보를 조회한다. 검색 조건은 하나 이상 필요하다.")
     public List<MarathonRecommendationCandidate> searchMarathonCandidates(
         @ToolParam(description = "개최 시도 또는 시군구. 예: 부산, 경주, 경기도 광주시. 시군구를 생략하지 않는다.", required = false)String region,
         @ToolParam(description = "개최일 검색 범위의 시작일. YYYY-MM-DD", required = false)LocalDate startDateFrom,
@@ -95,6 +129,7 @@ public class MarathonTools {
 
         List<MarathonRecommendationCandidate> results = service.findRecommendationCandidates(criteria);
         lastCriteria = criteria;
+        reviewRecommendations = null;
         lastCandidates = results;
         log.info("searchMarathonCandidates criteria={} count={}", criteria, results.size());
         return results;

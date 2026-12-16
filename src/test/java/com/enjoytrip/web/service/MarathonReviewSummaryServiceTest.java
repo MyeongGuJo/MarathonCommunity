@@ -8,6 +8,11 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Set;
+import java.util.HexFormat;
+import java.security.MessageDigest;
+import com.enjoytrip.web.model.ReviewRecommendation;
+import com.enjoytrip.web.model.ReviewTopic;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -45,6 +50,34 @@ class MarathonReviewSummaryServiceTest {
         when(chatClientBuilder.build()).thenReturn(chatClient);
         reviewService = new MarathonReviewSummaryService(
             marathonService, summaries, new ObjectMapper(), chatClientBuilder);
+    }
+
+    @Test
+    void ranksPositiveEvidenceAndSkipsNegativeOnlyAndStaleReviews() throws Exception {
+        var json = new ObjectMapper();
+        var hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+            .digest(json.writeValueAsBytes(List.of("참가 후기"))));
+        var partial = json.writeValueAsString(new MarathonReviewSummaryResponse("부분", 1,
+            List.of("급수가 충분해요"), List.of("주차가 어려워요")));
+        var full = json.writeValueAsString(new MarathonReviewSummaryResponse("전체", 1,
+            List.of("급수대가 많아요", "풍경이 좋아요"), List.of()));
+        var negative = json.writeValueAsString(new MarathonReviewSummaryResponse("아쉬움", 1,
+            List.of("응원이 좋아요"), List.of("급수 부족")));
+        when(summaries.findCached(null)).thenReturn(List.of(
+            new ReviewRecommendation.Cached(1, "부분", "경북", null, hash, partial),
+            new ReviewRecommendation.Cached(2, "전체", "경북", null, hash, full),
+            new ReviewRecommendation.Cached(3, "부정", "경북", null, hash, negative),
+            new ReviewRecommendation.Cached(4, "수정됨", "경북", null, hash, full)));
+        when(summaries.findReviewTexts(List.of(1L, 2L, 3L, 4L))).thenReturn(List.of(
+            new ReviewRecommendation.Content(1, "참가 후기"),
+            new ReviewRecommendation.Content(2, "참가 후기"),
+            new ReviewRecommendation.Content(3, "참가 후기"),
+            new ReviewRecommendation.Content(4, "수정 후기")));
+        var result = reviewService.recommendFromCache(null, Set.of(ReviewTopic.WATER, ReviewTopic.SCENERY), 3);
+        assertThat(result).extracting(ReviewRecommendation::marathonId).containsExactly(2L, 1L);
+        assertThat(result.getLast().unconfirmed()).containsExactly("풍경");
+        assertThat(result.getLast().cautions()).containsExactly("주차가 어려워요");
+        verifyNoInteractions(chatClient);
     }
 
     @Test

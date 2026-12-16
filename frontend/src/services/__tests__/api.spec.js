@@ -30,6 +30,7 @@ describe('marathonChatRequest', () => {
     })
     expect(result).toEqual({
       reviewCards: [],
+      reviewRecommendations: null,
       answer: '부산 하프 대회를 찾았어요.',
       appliedCriteria: { region: '부산', courseType: 'HALF', priceTo: 50000 },
       recommendations: [
@@ -49,6 +50,7 @@ describe('marathonChatRequest', () => {
 
     expect(result).toEqual({
       reviewCards: [],
+      reviewRecommendations: null,
       answer: '조건 하나를 알려주세요.',
       appliedCriteria: null,
       recommendations: [],
