@@ -42,6 +42,23 @@ class MarathonControllerTest {
     }
 
     @Test
+    void nameSearchReturnsAllMatchingCandidates() throws Exception {
+        MarathonSummary first = new MarathonSummary();
+        first.setMarathonId(465L);
+        first.setName("2026 경주 국제 마라톤");
+        MarathonSummary second = new MarathonSummary();
+        second.setMarathonId(248L);
+        second.setName("제33회 경주 벚꽃 마라톤대회");
+        when(marathonService.searchMarathonsByName("경주")).thenReturn(List.of(first, second));
+
+        mockMvc.perform(get("/api/marathons/search").param("name", "경주"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(2))
+            .andExpect(jsonPath("$[0].marathonId").value(465))
+            .andExpect(jsonPath("$[1].name").value(second.getName()));
+    }
+
+    @Test
     void optionsEndpointRemainsAvailable() throws Exception {
         MarathonSummary summary = new MarathonSummary();
         summary.setMarathonId(1L);

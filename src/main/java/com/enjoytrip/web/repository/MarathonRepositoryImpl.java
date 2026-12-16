@@ -26,6 +26,11 @@ public class MarathonRepositoryImpl implements MarathonRepository {
     }
 
     @Override
+    public List<MarathonSummary> searchByName(String name) {
+        return dao.searchByName(name);
+    }
+
+    @Override
     public MarathonDetail findDetailById(long marathonId) {
         MarathonDetail detail = dao.findDetailById(marathonId);
         if (detail == null) {

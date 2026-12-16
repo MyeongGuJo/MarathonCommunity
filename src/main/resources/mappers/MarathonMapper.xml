@@ -45,7 +45,7 @@
         <result property="price" column="price"/>
     </resultMap>
 
-    <select id="findOptions" resultMap="marathonSummaryMap">
+    <sql id="marathonSummaryQuery">
         SELECT
             m.id AS marathon_id,
             m.name,
@@ -57,10 +57,22 @@
             ) AS location,
             m.official_site AS detail_url
         FROM marathons m
+    </sql>
+
+    <select id="findOptions" resultMap="marathonSummaryMap">
+        <include refid="marathonSummaryQuery"/>
         ORDER BY
             (m.start_date IS NULL) ASC,
             m.start_date DESC,
             m.id DESC
+    </select>
+
+    <select id="searchByName" resultMap="marathonSummaryMap">
+        <include refid="marathonSummaryQuery"/>
+        WHERE LOCATE(LOWER(#{name}), LOWER(REGEXP_REPLACE(m.name, '[[:space:]]+', ''))) > 0
+        ORDER BY (LOWER(REGEXP_REPLACE(m.name, '[[:space:]]+', '')) = LOWER(#{name})) DESC,
+                 m.start_date DESC, m.id DESC
+        LIMIT 10
     </select>
 
     <select id="findDetailById" resultMap="marathonDetailMap">

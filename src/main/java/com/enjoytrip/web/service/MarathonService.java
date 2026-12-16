@@ -1,8 +1,11 @@
 package com.enjoytrip.web.service;
 
 import java.util.List;
+
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.enjoytrip.web.model.MarathonDetail;
 import com.enjoytrip.web.model.MarathonRecommendationCandidate;
@@ -22,6 +25,15 @@ public class MarathonService {
     @Transactional(readOnly = true)
     public List<MarathonSummary> findOptions() {
         return repository.findOptions();
+    }
+
+    @Transactional(readOnly = true)
+    public List<MarathonSummary> searchMarathonsByName(String name) {
+        String keyword = name == null ? "" : name.replaceAll("(?U)\\s+", "");
+        if (keyword.isEmpty() || keyword.length() > 200) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "대회명을 1~200자로 입력해 주세요.");
+        }
+        return repository.searchByName(keyword);
     }
 
     @Transactional(readOnly = true)

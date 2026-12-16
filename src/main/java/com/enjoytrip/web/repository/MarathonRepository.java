@@ -11,6 +11,8 @@ public interface MarathonRepository {
 
     List<MarathonSummary> findOptions();
 
+    List<MarathonSummary> searchByName(String name);
+
     MarathonDetail findDetailById(long marathonId);
 
     boolean existsById(long marathonId);

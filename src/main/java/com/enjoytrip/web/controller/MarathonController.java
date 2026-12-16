@@ -34,6 +34,11 @@ public class MarathonController {
         return marathonService.findOptions();
     }
 
+    @GetMapping("/search")
+    public List<MarathonSummary> searchByName(@RequestParam("name") String name) {
+        return marathonService.searchMarathonsByName(name);
+    }
+
     @GetMapping("/{id}")
     public MarathonDetail detail(@PathVariable("id") long id) {
         MarathonDetail detail = marathonService.findDetail(id);
