@@ -3,6 +3,7 @@ import java.util.Map;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -10,6 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.enjoytrip.web.model.MarathonChatResponse;
+import com.enjoytrip.web.model.MarathonReviewSummaryResponse;
 import com.enjoytrip.web.service.MarathonChatService;
 import com.enjoytrip.web.service.TravelChatService;
 
@@ -35,6 +37,12 @@ public class AIController {
     public MarathonChatResponse marathonChat(@RequestBody ChatRequest request) {
         return marathonChat.answer(request.message());
     }
+
+    @PostMapping("/marathons/{id}/reviews/summary")
+    public MarathonReviewSummaryResponse summarizeReviews(@PathVariable("id") long id) {
+        return marathonChat.summarizeReviews(id);
+    }
+
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<Map<String, String>> handleChatError(ResponseStatusException error) {
         return ResponseEntity.status(error.getStatusCode()).body(Map.of("message", error.getReason()));
