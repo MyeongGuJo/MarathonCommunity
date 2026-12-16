@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!DOCTYPE mapper
+    PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.enjoytrip.web.dao.MarathonReviewSummaryDao">
+
+    <select id="findContents" resultType="string">
+        SELECT content FROM board_posts
+        WHERE marathon_id = #{id}
+        ORDER BY created_at DESC, post_id DESC
+    </select>
+
+    <select id="find" resultType="string">
+        SELECT response_json FROM marathon_review_summaries
+        WHERE marathon_id = #{id} AND review_hash = #{hash}
+    </select>
+
+    <insert id="save">
+        INSERT INTO marathon_review_summaries (marathon_id, review_hash, response_json)
+        VALUES (#{id}, #{hash}, #{json})
+        ON DUPLICATE KEY UPDATE review_hash = #{hash}, response_json = #{json},
+                                generated_at = CURRENT_TIMESTAMP(6)
+    </insert>
+
+</mapper>

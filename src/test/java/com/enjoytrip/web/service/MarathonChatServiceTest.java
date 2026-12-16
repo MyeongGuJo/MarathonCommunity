@@ -25,8 +25,8 @@ import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.enjoytrip.web.model.BoardPage;
-import com.enjoytrip.web.model.BoardPost;
+import com.enjoytrip.web.dao.MarathonReviewSummaryDao;
+import tools.jackson.databind.ObjectMapper;
 import com.enjoytrip.web.model.MarathonChatResponse;
 import com.enjoytrip.web.model.MarathonReviewSummaryResponse;
 import com.enjoytrip.web.model.MarathonRecommendationCandidate;
@@ -40,7 +40,7 @@ class MarathonChatServiceTest {
     private MarathonService marathonService;
 
     @Mock
-    private BoardService boardService;
+    private MarathonReviewSummaryDao summaries;
 
     @Mock
     private ChatClient.Builder chatClientBuilder;
@@ -56,7 +56,7 @@ class MarathonChatServiceTest {
         when(chatClientBuilder.build()).thenReturn(chatClient);
         chatService = new MarathonChatService(
             marathonService,
-            boardService,
+            summaries, new ObjectMapper(),
             chatClientBuilder,
             new ByteArrayResource("system prompt".getBytes())
         );
@@ -65,29 +65,33 @@ class MarathonChatServiceTest {
     @Test
     void skipsAiForEmptyReviews() {
         when(marathonService.exists(1)).thenReturn(true);
-        when(boardService.findMarathonReviews(1, 1)).thenReturn(new BoardPage(List.of(), 1, 10, 0, 0, "", ""));
+        when(summaries.findContents(1)).thenReturn(List.of());
         assertThat(chatService.summarizeReviews(1))
             .isEqualTo(new MarathonReviewSummaryResponse(null, 0, List.of(), List.of()));
         verifyNoInteractions(chatClient);
     }
 
     @Test
-    void summarizesNonBlankReviewsAcrossPages() {
+    void reusesSummaryUntilContentChangesAndNeverCachesFailures() {
         when(marathonService.exists(1)).thenReturn(true);
-        BoardPost first = new BoardPost();
-        first.setContent("경치가 좋다");
-        BoardPost last = new BoardPost();
-        last.setContent("급수가 부족하다");
-        when(boardService.findMarathonReviews(1, 1))
-            .thenReturn(new BoardPage(List.of(first, new BoardPost()), 1, 2, 3, 2, "", ""));
-        when(boardService.findMarathonReviews(1, 2))
-            .thenReturn(new BoardPage(List.of(last), 2, 2, 3, 2, "", ""));
+        when(summaries.findContents(1))
+            .thenReturn(List.of("경치가 좋다", "  ", "급수가 부족하다"))
+            .thenReturn(List.of("경치가 좋다", "급수가 부족하다"))
+            .thenReturn(List.of("경치가 좋다", "급수가 충분하다"));
+        var cache = new java.util.HashMap<String, String>();
+        when(summaries.find(org.mockito.ArgumentMatchers.eq(1L), anyString()))
+            .thenAnswer(invocation -> cache.get(invocation.getArgument(1)));
+        org.mockito.Mockito.doAnswer(invocation -> {
+            cache.put(invocation.getArgument(1), invocation.getArgument(2));
+            return null;
+        }).when(summaries).save(org.mockito.ArgumentMatchers.eq(1L), anyString(), anyString());
         var request = mock(ChatClient.ChatClientRequestSpec.class);
         var call = mock(ChatClient.CallResponseSpec.class);
         when(chatClient.prompt()).thenReturn(request);
         when(request.system(anyString())).thenReturn(request);
         when(request.user("경치가 좋다\n---\n급수가 부족하다")).thenReturn(request);
         when(request.call()).thenReturn(call);
+        when(request.user("경치가 좋다\n---\n급수가 충분하다")).thenReturn(request);
         when(call.entity(org.mockito.ArgumentMatchers.<Class<Object>>any()))
             .thenAnswer(invocation -> {
                 Class<Object> resultType = invocation.getArgument(0);
@@ -100,11 +104,14 @@ class MarathonChatServiceTest {
 
         assertThat(chatService.summarizeReviews(1))
             .isEqualTo(new MarathonReviewSummaryResponse("요약", 2, List.of("경치"), List.of("급수")));
+        assertThat(chatService.summarizeReviews(1).summary()).isEqualTo("요약");
+        org.mockito.Mockito.verify(chatClient).prompt();
         for (int i = 0; i < 2; i++) {
             assertThatThrownBy(() -> chatService.summarizeReviews(1))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                     error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY));
         }
+        assertThat(cache).hasSize(1);
     }
 
     @Test

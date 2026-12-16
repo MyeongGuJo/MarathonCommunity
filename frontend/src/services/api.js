@@ -98,6 +98,21 @@ export async function marathonReviewsRequest(marathonId, page = 1) {
   return responseData(response)
 }
 
+export async function marathonReviewSummaryRequest(id) {
+  const response = await fetch(`/ai/marathons/${id}/reviews/summary`, {
+    method: 'POST',
+    credentials: 'same-origin',
+  })
+  const data = await responseData(response)
+  if (data?.reviewCount === 0) return data
+  if (!Number.isInteger(data?.reviewCount) || data.reviewCount < 1 ||
+      typeof data.summary !== 'string' || !data.summary.trim() ||
+      !Array.isArray(data.positivePoints) || !Array.isArray(data.negativePoints)) {
+    throw new Error('리뷰 요약을 확인할 수 없습니다.')
+  }
+  return data
+}
+
 export async function marathonChatRequest(message) {
   const response = await fetch('/ai/marathons/chat', {
     method: 'POST',

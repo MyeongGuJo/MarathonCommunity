@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import MarathonCourseMap from '../components/MarathonCourseMap.vue'
+import MarathonReviewSummary from '../components/MarathonReviewSummary.vue'
 import { marathonDetailRequest, marathonReviewsRequest } from '../services/api'
 import {
   fetchPublishedCourseGeoJson,
@@ -25,7 +26,6 @@ const courseLoadError = ref('')
 let courseRequestSeq = 0
 
 const reviewsTotalCount = ref(0)
-const reviewSnippets = ref([])
 const reviewsLoading = ref(false)
 const reviewsError = ref('')
 let reviewRequestSeq = 0
@@ -330,32 +330,16 @@ const contactPhoneHref = computed(() => {
   return digits ? `tel:${digits}` : ''
 })
 
-function reviewExcerpt(post, maxLength = 88) {
-  const text = (post?.content || '').replace(/\s+/g, ' ').trim()
-  if (!text) return post?.title || ''
-  if (text.length <= maxLength) return text
-  return `${text.slice(0, maxLength).trimEnd()}…`
-}
-
-function formatReviewDate(value) {
-  if (!value) return ''
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return ''
-  return date.toLocaleDateString('ko-KR')
-}
-
 async function loadMarathonReviews(marathonId) {
   const seq = ++reviewRequestSeq
   reviewsLoading.value = true
   reviewsError.value = ''
   reviewsTotalCount.value = 0
-  reviewSnippets.value = []
 
   try {
     const pageData = await marathonReviewsRequest(marathonId, 1)
     if (seq !== reviewRequestSeq) return
     reviewsTotalCount.value = Number(pageData.totalCount) || 0
-    reviewSnippets.value = Array.isArray(pageData.posts) ? pageData.posts.slice(0, 2) : []
   } catch (error) {
     if (seq !== reviewRequestSeq) return
     reviewsError.value = error.message || '러너 리뷰를 불러오지 못했습니다.'
@@ -374,7 +358,6 @@ async function loadMarathon() {
   marathon.value = null
   selectedCourseId.value = null
   reviewsTotalCount.value = 0
-  reviewSnippets.value = []
   reviewsError.value = ''
 
   if (!/^\d+$/.test(rawId) || Number(rawId) <= 0) {
@@ -632,6 +615,12 @@ onBeforeUnmount(() => {
             </RouterLink>
           </div>
 
+          <MarathonReviewSummary
+            v-if="!reviewsLoading && !reviewsError && reviewsTotalCount > 0"
+            :key="marathon.marathonId"
+            :marathon-id="marathon.marathonId"
+          />
+
           <div v-if="reviewsLoading" class="rs-review-placeholder">
             <p>이 대회에 연결된 러너 후기를 불러오고 있습니다.</p>
           </div>
@@ -643,7 +632,7 @@ onBeforeUnmount(() => {
             </button>
           </div>
 
-          <div v-else-if="reviewSnippets.length === 0" class="rs-review-placeholder">
+          <div v-else-if="reviewsTotalCount === 0" class="rs-review-placeholder">
             <p>아직 이 대회에 연결된 러너 후기가 없습니다.</p>
             <RouterLink
               class="rs-review-write-link"
@@ -653,20 +642,6 @@ onBeforeUnmount(() => {
             </RouterLink>
           </div>
 
-          <div v-else class="rs-review-notes" :class="{ 'is-single': reviewSnippets.length === 1 }">
-            <RouterLink
-              v-for="review in reviewSnippets"
-              :key="review.postId"
-              class="rs-review-card"
-              :to="`/community/posts/${review.postId}`"
-            >
-              <blockquote>“{{ reviewExcerpt(review) }}”</blockquote>
-              <cite>
-                <strong>{{ review.title }}</strong>
-                <span>{{ review.authorName }} · {{ formatReviewDate(review.createdAt) }}</span>
-              </cite>
-            </RouterLink>
-          </div>
         </section>
 
         <div class="rs-page-bottom">
@@ -1296,55 +1271,6 @@ onBeforeUnmount(() => {
   text-underline-offset: 3px;
 }
 
-.rs-review-notes {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  margin-top: 10px;
-}
-
-.rs-review-notes.is-single {
-  grid-template-columns: 1fr;
-}
-
-.rs-review-card {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  background: #f2eeeb;
-  border-left: 2px solid var(--rs-red);
-  padding: 10px 12px;
-  color: #292629;
-  transition: background 0.14s ease;
-}
-
-.rs-review-card:hover {
-  background: #eae4df;
-}
-
-.rs-review-card blockquote {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.55;
-  word-break: keep-all;
-}
-
-.rs-review-card cite {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-style: normal;
-  color: #615459;
-  font-size: 11px;
-  margin-top: 8px;
-}
-
-.rs-review-card cite strong {
-  color: var(--rs-ink);
-  font-size: 12px;
-  font-weight: 800;
-}
-
 .rs-state-book {
   width: min(760px, calc(100% - 48px));
   margin: 36px auto 0;
@@ -1506,11 +1432,6 @@ onBeforeUnmount(() => {
 
   .rs-course-bib strong {
     font-size: 24px;
-  }
-
-  .rs-review-notes {
-    grid-template-columns: 1fr;
-    gap: 8px;
   }
 
   .rs-state-card {

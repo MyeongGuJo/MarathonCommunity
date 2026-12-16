@@ -1,6 +1,9 @@
 package com.enjoytrip.web.service;
 
-import java.util.ArrayList;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.stream.Stream;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -12,8 +15,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.enjoytrip.web.model.BoardPage;
-import com.enjoytrip.web.model.BoardPost;
+import com.enjoytrip.web.dao.MarathonReviewSummaryDao;
+import tools.jackson.databind.ObjectMapper;
 import com.enjoytrip.web.model.MarathonChatResponse;
 import com.enjoytrip.web.model.MarathonReviewSummaryResponse;
 import com.enjoytrip.web.model.MarathonRecommendationCandidate;
@@ -25,16 +28,20 @@ public class MarathonChatService {
 
     private final ChatClient chat;
     private final MarathonService marathonService;
-    private final BoardService boardService;
+    private final MarathonReviewSummaryDao summaries;
+    private final ObjectMapper json;
+    // 같은 대회의 동시 요청을 직렬화하되 대회 수에 따라 잠금 객체가 늘어나지 않게 한다.
+    private final Object[] summaryLocks = Stream.generate(Object::new).limit(256).toArray();
 
     private static final int MAX_RECOMMENDATIONS = 10;
 
     public MarathonChatService(
         MarathonService marathonService,
-        BoardService boardService,
+        MarathonReviewSummaryDao summaries, ObjectMapper json,
         ChatClient.Builder builder, @Value("classpath:prompts/marathon-recommendation.txt") Resource prompt){
         this.marathonService = marathonService;
-        this.boardService = boardService;
+        this.summaries = summaries;
+        this.json = json;
         this.chat = builder.defaultSystem(prompt).build();
     }
 
@@ -71,25 +78,14 @@ public class MarathonChatService {
         .toList();
     }
 
-    private List<String> collectReviewContents(long marathonId) {
-        int pageNum = 1;
-        BoardPage page = boardService.findMarathonReviews(marathonId, pageNum);
-        int totalPageCount = page.getTotalPages();
-        List<String> contents = new ArrayList<>();
-        do {
-            if(pageNum != 1) {
-                page = boardService.findMarathonReviews(marathonId, pageNum);
-            }
-            List<BoardPost> posts = page.getPosts();
-            for(BoardPost post : posts) {
-                String content = post.getContent();
-                if(content == null || content.isBlank()) continue;
-                contents.add(content);
-            }
-        } while(++pageNum <= totalPageCount);
-        return contents;
+    private String reviewHash(List<String> reviews) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(json.writeValueAsBytes(reviews));
+            return HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException error) {
+            throw new IllegalStateException(error);
+        }
     }
-
     private record ReviewAnalysisResult(String summary, List<String> positivePoints, List<String> negativePoints) {}
 
     public MarathonReviewSummaryResponse summarizeReviews(long marathonId) {
@@ -100,14 +96,30 @@ public class MarathonChatService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "대회를 찾을 수 없습니다.");
         }
 
-        List<String> reviews = collectReviewContents(marathonId);
+        synchronized (summaryLocks[(int) (marathonId % summaryLocks.length)]) {
+            return loadOrGenerateSummary(marathonId);
+        }
+    }
+
+    private MarathonReviewSummaryResponse loadOrGenerateSummary(long marathonId) {
+        List<String> reviews = summaries.findContents(marathonId).stream()
+            .filter(content -> content != null && !content.isBlank())
+            .toList();
         if (reviews.isEmpty()) {
             return new MarathonReviewSummaryResponse(null, 0, List.of(), List.of());
         }
 
+        String hash = reviewHash(reviews);
+        String cached = summaries.find(marathonId, hash);
+        if (cached != null) {
+            return json.readValue(cached, MarathonReviewSummaryResponse.class);
+        }
+
         ReviewAnalysisResult result = analyzeReviews(String.join("\n---\n", reviews));
-        return new MarathonReviewSummaryResponse(result.summary(), reviews.size(),
+        var response = new MarathonReviewSummaryResponse(result.summary(), reviews.size(),
             result.positivePoints(), result.negativePoints());
+        summaries.save(marathonId, hash, json.writeValueAsString(response));
+        return response;
     }
 
     private ReviewAnalysisResult analyzeReviews(String reviews) {

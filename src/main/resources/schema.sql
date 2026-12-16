@@ -87,6 +87,14 @@ CREATE TABLE IF NOT EXISTS marathons (
     extra_info JSON
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS marathon_review_summaries (
+    marathon_id BIGINT PRIMARY KEY,
+    review_hash CHAR(64) CHARACTER SET ascii NOT NULL,
+    response_json JSON NOT NULL,
+    generated_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    FOREIGN KEY (marathon_id) REFERENCES marathons(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS marathon_courses (
 id BIGINT AUTO_INCREMENT PRIMARY KEY,
 marathon_id BIGINT,
