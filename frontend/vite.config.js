@@ -46,4 +46,8 @@ export default defineConfig({
     outDir: '../src/main/resources/static',
     emptyOutDir: false,
   },
+  test: {
+    environment: 'happy-dom',
+    include: ['src/**/*.{test,spec}.{js,mjs,cjs,ts}'],
+  },
 })
