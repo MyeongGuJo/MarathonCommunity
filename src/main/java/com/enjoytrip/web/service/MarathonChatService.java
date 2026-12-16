@@ -45,8 +45,7 @@ public class MarathonChatService {
         MarathonRecommendationCriteria criteria = tools.getLastCriteria();
         List<MarathonRecommendationCandidate> recommendations = filterRecommendations(criteria, tools.getLastCandidates());
         
-        MarathonChatResponse response = new MarathonChatResponse(answer, criteria, recommendations);
-        return response;
+        return new MarathonChatResponse(answer, criteria, recommendations, tools.getReviewCards());
     }
 
     private List<MarathonRecommendationCandidate> filterRecommendations(MarathonRecommendationCriteria criteria,

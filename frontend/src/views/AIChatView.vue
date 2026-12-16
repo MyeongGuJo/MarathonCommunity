@@ -13,6 +13,7 @@ const exampleQuestions = [
   '부산에서 하는 마라톤',
   '참가비 무료 대회',
   '5만 원 이하 하프',
+  '경주 벚꽃 마라톤 후기 어때?',
 ]
 
 const guideCriteria = [
@@ -101,6 +102,8 @@ const hasConversation = computed(() => messages.value.length > 0)
 
 const appliedCriteria = computed(() => lastExchange.value?.appliedCriteria || null)
 const recommendations = computed(() => lastExchange.value?.recommendations || [])
+const reviewCards = computed(() => lastExchange.value?.reviewCards || [])
+const showingReviews = computed(() => !pending.value && reviewCards.value.length > 0)
 const isCourseMode = computed(() => Boolean(appliedCriteria.value?.courseType))
 const hasPriceFilter = computed(
   () => appliedCriteria.value?.priceFrom != null || appliedCriteria.value?.priceTo != null
@@ -109,6 +112,11 @@ const hasPriceFilter = computed(
 const resultBadgeText = computed(() => {
   if (pending.value) return '검색 중'
   if (errorMessage.value && !lastExchange.value) return '재시도 필요'
+  if (showingReviews.value) {
+    if (reviewCards.value.length > 1) return `${reviewCards.value.length}개 대회`
+    const count = reviewCards.value[0].reviews?.reviewCount
+    return count == null ? '조회 실패' : `후기 ${count}건`
+  }
   if (recommendations.value.length > 0) return `${recommendations.value.length}건`
   if (lastExchange.value && appliedCriteria.value) return '0건'
   if (lastExchange.value) return '조건 필요'
@@ -116,7 +124,8 @@ const resultBadgeText = computed(() => {
 })
 
 const resultSubtitle = computed(() => {
-  if (pending.value) return '조건에 맞는 마라톤 후보를 조회하고 있어요'
+  if (pending.value) return '질문에 필요한 정보를 확인하고 있어요'
+  if (showingReviews.value) return '러너들이 남긴 참가 후기'
   if (appliedCriteria.value) {
     return formatAppliedCriteria(appliedCriteria.value) || '조건 기준 추천 결과'
   }
@@ -175,6 +184,9 @@ function sanitizeExchange(rawExchange) {
     question: typeof rawExchange.question === 'string' ? rawExchange.question : '',
     answer: typeof rawExchange.answer === 'string' ? rawExchange.answer : '',
     appliedCriteria: rawExchange.appliedCriteria || null,
+    reviewCards: Array.isArray(rawExchange.reviewCards)
+      ? rawExchange.reviewCards.filter(card => card?.marathon?.marathonId && card.marathon.name)
+      : [],
     recommendations: Array.isArray(rawExchange.recommendations)
       ? rawExchange.recommendations
       : [],
@@ -392,6 +404,7 @@ async function sendQuestion(rawText) {
       answer: data.answer,
       appliedCriteria: data.appliedCriteria,
       recommendations: data.recommendations,
+      reviewCards: data.reviewCards || [],
     }
     ensureActiveBookmark(trimmed)
     await scrollChatToBottom()
@@ -567,7 +580,7 @@ function resetConversation() {
             aria-live="polite"
           >
             <p class="rg-reply">
-              어떤 대회를 찾고 계세요? 원하는 조건을 편하게 적어주세요.
+              원하는 대회 조건이나 궁금한 대회의 후기를 물어보세요.
             </p>
 
             <div class="rg-examples" aria-label="예시 질문">
@@ -624,12 +637,12 @@ function resetConversation() {
                 @keydown="handleKeydown"
               ></textarea>
               <button type="submit" :disabled="isSendDisabled">
-                {{ pending ? '추천 중…' : '보내기' }}
+                {{ pending ? '확인 중…' : '보내기' }}
               </button>
             </div>
             <div class="rg-composer-meta">
               <small class="rg-hint">
-                예시 질문을 눌러 입력해 볼 수 있어요. 각 질문은 개별적으로 추천됩니다.
+                질문마다 대회명이나 원하는 조건을 함께 적어 주세요.
               </small>
               <small class="rg-counter" :class="{ 'is-limit': charCount >= MAX_LENGTH }">
                 {{ charCount }} / {{ MAX_LENGTH }}
@@ -641,10 +654,10 @@ function resetConversation() {
         <aside class="rg-panel rg-results" aria-labelledby="results-title">
           <header class="rg-results-head">
             <div>
-              <h2 id="results-title">추천 대회</h2>
+              <h2 id="results-title">{{ showingReviews ? 'AI 리뷰 요약' : pending ? '조회 중' : '추천 대회' }}</h2>
               <small>{{ resultSubtitle }}</small>
             </div>
-            <span class="rg-status-pill" :class="{ 'is-active': recommendations.length > 0 }">
+            <span class="rg-status-pill" :class="{ 'is-active': showingReviews || recommendations.length > 0 }">
               {{ resultBadgeText }}
             </span>
           </header>
@@ -654,8 +667,36 @@ function resetConversation() {
               <span class="rg-tag">조회 중</span>
               <h3>“{{ activeQuestion }}”</h3>
               <p class="rg-guide-text">
-                등록된 마라톤 대회의 지역, 일정, 코스, 참가비 정보를 확인하고 있어요.
+                대회 정보를 확인하고 있어요. 후기 분석에는 시간이 조금 더 걸릴 수 있어요.
               </p>
+            </article>
+          </div>
+
+          <div v-else-if="showingReviews" class="rg-result-state">
+            <article v-for="{ marathon, reviews, message } in reviewCards"
+              :key="marathon.marathonId" class="rg-guide-card rg-featured rg-review">
+              <h3>
+                <RouterLink class="rg-card-title-link" :to="`/marathons/${marathon.marathonId}`">
+                  {{ marathon.name }}
+                </RouterLink>
+              </h3>
+              <p class="rg-meta">{{ [formatShortDate(marathon.eventDate), marathon.location].filter(Boolean).join(' · ') }}</p>
+              <p v-if="!reviews">{{ message || '리뷰 요약을 불러오지 못했어요.' }}</p>
+              <p v-else-if="!reviews.reviewCount">아직 분석할 러너 후기가 없어요.</p>
+              <template v-else>
+                <p>{{ reviews.summary }}</p>
+                <p v-if="reviews.reviewCount <= 2" class="rg-meta">후기 {{ reviews.reviewCount }}건을 바탕으로 한 소수의 의견이에요.</p>
+                <div v-for="(label, key) in { positivePoints: '좋았던 점', negativePoints: '아쉬웠던 점' }" :key="key">
+                  <template v-if="reviews[key]?.length">
+                    <strong>{{ label }}</strong>
+                    <ul><li v-for="point in reviews[key]" :key="point">{{ point }}</li></ul>
+                  </template>
+                </div>
+              </template>
+              <div class="rg-card-actions">
+                <RouterLink class="rg-detail-link" :to="`/marathons/${marathon.marathonId}`">대회 상세 보기 →</RouterLink>
+                <RouterLink class="rg-detail-link" :to="`/marathons/${marathon.marathonId}/reviews`">전체 리뷰 보기 →</RouterLink>
+              </div>
             </article>
           </div>
 
@@ -1540,6 +1581,25 @@ function resetConversation() {
 
 .rg-card-actions {
   margin-top: 9px;
+}
+
+.rg-review {
+  font-size: 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.rg-review ul {
+  margin: 4px 0 12px;
+  padding-left: 18px;
+}
+
+.rg-review .rg-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rg-line);
 }
 
 .rg-detail-link {

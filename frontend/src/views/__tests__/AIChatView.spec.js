@@ -62,6 +62,52 @@ describe('AIChatView', () => {
     expect(wrapper.find('.rg-composer button[type="submit"]').attributes('disabled')).toBeUndefined()
   })
 
+  it('shows the review card and restores it without a second request', async () => {
+    api.marathonChatRequest.mockResolvedValue({
+      answer: '후기를 확인했어요.',
+      recommendations: [],
+      reviewCards: [{
+        marathon: { marathonId: 248, name: '경주 벚꽃 마라톤', eventDate: '2026-04-02' },
+        reviews: { reviewCount: 12, summary: '경관이 좋아요.', positivePoints: ['벚꽃길'], negativePoints: ['주차 혼잡'] },
+      }],
+    })
+    const wrapper = mountView()
+    await wrapper.get('textarea').setValue('경주 벚꽃 마라톤 후기 어때?')
+    await wrapper.get('form.rg-composer').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('#results-title').text()).toBe('AI 리뷰 요약')
+    expect(wrapper.get('.rg-status-pill').text()).toContain('12건')
+    const card = wrapper.get('.rg-review')
+    expect(card.text()).toContain('경관이 좋아요.')
+    expect(card.text()).toContain('벚꽃길')
+    expect(card.text()).toContain('주차 혼잡')
+    expect(card.find('a[href="/marathons/248"]').exists()).toBe(true)
+    expect(card.find('a[href="/marathons/248/reviews"]').exists()).toBe(true)
+    wrapper.unmount()
+    const restored = mountView()
+    await flushPromises()
+    expect(restored.get('.rg-review').text()).toContain('경주 벚꽃 마라톤')
+    expect(api.marathonChatRequest).toHaveBeenCalledTimes(1)
+    restored.unmount()
+  })
+
+  it.each([
+    [{ reviewCount: 0 }, null, '아직 분석할 러너 후기가 없어요.'],
+    [null, '요약 조회 실패', '요약 조회 실패'],
+  ])('distinguishes empty reviews from errors (%j)', async (reviews, message, expected) => {
+    api.marathonChatRequest.mockResolvedValue({
+      answer: '조회 결과', recommendations: [],
+      reviewCards: [{ marathon: { marathonId: 250, name: '목포 마라톤' }, reviews, message }],
+    })
+    const wrapper = mountView()
+    await wrapper.get('textarea').setValue('목포 마라톤 후기')
+    await wrapper.get('form.rg-composer').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('.rg-review').text()).toContain(expected)
+    expect(wrapper.get('.rg-review').text()).not.toContain('좋았던 점')
+    wrapper.unmount()
+  })
+
   it('renders course-level cards and detail links when courseType criteria is present', async () => {
     api.marathonChatRequest.mockResolvedValue({
       answer: '부산 5만 원 이하 하프 대회를 찾았어요.',

@@ -29,6 +29,7 @@ describe('marathonChatRequest', () => {
       body: JSON.stringify({ message: '부산 5만 원 이하 하프' }),
     })
     expect(result).toEqual({
+      reviewCards: [],
       answer: '부산 하프 대회를 찾았어요.',
       appliedCriteria: { region: '부산', courseType: 'HALF', priceTo: 50000 },
       recommendations: [
@@ -47,6 +48,7 @@ describe('marathonChatRequest', () => {
     const result = await marathonChatRequest('마라톤 추천해줘')
 
     expect(result).toEqual({
+      reviewCards: [],
       answer: '조건 하나를 알려주세요.',
       appliedCriteria: null,
       recommendations: [],

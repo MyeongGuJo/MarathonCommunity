@@ -25,6 +25,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.enjoytrip.web.model.MarathonChatResponse;
+import com.enjoytrip.web.model.MarathonReviewSummaryResponse;
+import com.enjoytrip.web.model.MarathonSummary;
 import com.enjoytrip.web.model.MarathonRecommendationCandidate;
 import com.enjoytrip.web.model.MarathonRecommendationCriteria;
 import com.enjoytrip.web.tool.MarathonTools;
@@ -141,6 +143,25 @@ class MarathonChatServiceTest {
         assertThat(response.recommendations())
             .extracting(MarathonRecommendationCandidate::getCourseId)
             .containsExactly(11L, 21L, 31L);
+    }
+
+    @Test
+    void attachesVerifiedReviewDataOnlyToTheCurrentAnswer() {
+        var race = new MarathonSummary();
+        race.setMarathonId(248L);
+        race.setName("경주 벚꽃 마라톤");
+        var reviews = new MarathonReviewSummaryResponse("벚꽃길", 12, List.of("경관"), List.of("주차"));
+        when(marathonService.searchMarathonsByName("경주 벚꽃")).thenReturn(List.of(race));
+        when(reviewService.summarizeReviews(248L)).thenReturn(reviews);
+        stubChatCall(tools -> {
+            tools.searchMarathonsByName("경주 벚꽃");
+            tools.getMarathonReviewSummary(248L);
+            return "후기를 확인했어요.";
+        });
+        assertThat(chatService.answer("경주 벚꽃 후기").reviewCards())
+            .containsExactly(new MarathonChatResponse.ReviewCard(race, reviews, null));
+        stubChatCall(tools -> "대회명을 알려주세요.");
+        assertThat(chatService.answer("후기 알려줘").reviewCards()).isEmpty();
     }
 
     @Test

@@ -2,7 +2,8 @@ package com.enjoytrip.web.tool;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
+import java.util.LinkedHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.slf4j.Logger;
@@ -11,6 +12,7 @@ import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.enjoytrip.web.model.MarathonChatResponse.ReviewCard;
 import com.enjoytrip.web.model.MarathonRecommendationCandidate;
 import com.enjoytrip.web.model.MarathonRecommendationCriteria;
 import com.enjoytrip.web.model.MarathonReviewSummaryResponse;
@@ -23,7 +25,8 @@ public class MarathonTools {
     private final MarathonService service;
     private final MarathonReviewSummaryService reviewService;
     // 요청마다 새로 생성되는 도구에 단일 검색 결과만 기록한다.
-    private final Set<Long> resolvedIds = ConcurrentHashMap.newKeySet();
+    private final Map<Long, MarathonSummary> resolved = new ConcurrentHashMap<>();
+    private final Map<Long, ReviewCard> reviewCards = new LinkedHashMap<>();
     private MarathonRecommendationCriteria lastCriteria;
     private List<MarathonRecommendationCandidate> lastCandidates = List.of();
     
@@ -41,7 +44,8 @@ public class MarathonTools {
         @ToolParam(description = "질문에서 추출한 대회명만 입력한다. 예: 경주 벚꽃 마라톤") String name) {
         List<MarathonSummary> matches = service.searchMarathonsByName(name);
         if (matches.size() == 1) {
-            resolvedIds.add(matches.getFirst().getMarathonId());
+            MarathonSummary race = matches.getFirst();
+            resolved.put(race.getMarathonId(), race);
         }
         return matches;
     }
@@ -54,13 +58,25 @@ public class MarathonTools {
         """)
     public ReviewLookup getMarathonReviewSummary(
         @ToolParam(description = "이번 질문에서 searchMarathonsByName 결과가 한 건일 때 받은 marathonId") long marathonId) {
-        if (!resolvedIds.contains(marathonId)) {
+        MarathonSummary race = resolved.get(marathonId);
+        if (race == null) {
             return new ReviewLookup(marathonId, null, "대회명 검색으로 대회 한 곳을 먼저 확인해 주세요.");
         }
+        ReviewLookup result;
         try {
-            return new ReviewLookup(marathonId, reviewService.summarizeReviews(marathonId), null);
+            result = new ReviewLookup(marathonId, reviewService.summarizeReviews(marathonId), null);
         } catch (ResponseStatusException error) {
-            return new ReviewLookup(marathonId, null, "현재 리뷰 요약을 불러올 수 없습니다. 잠시 후 다시 시도해 주세요.");
+            result = new ReviewLookup(marathonId, null, "현재 리뷰 요약을 불러올 수 없습니다. 잠시 후 다시 시도해 주세요.");
+        }
+        synchronized (reviewCards) {
+            reviewCards.put(marathonId, new ReviewCard(race, result.reviews(), result.message()));
+        }
+        return result;
+    }
+
+    public List<ReviewCard> getReviewCards() {
+        synchronized (reviewCards) {
+            return List.copyOf(reviewCards.values());
         }
     }
 
