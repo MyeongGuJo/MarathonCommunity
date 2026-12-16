@@ -37,10 +37,10 @@ describe('AIChatView', () => {
   it('sets page title, renders initial guide UI, and disables submit for blank input', async () => {
     const wrapper = mountView()
 
-    expect(document.title).toBe('런슐랭 가이드 추천')
-    expect(wrapper.find('h1').text()).toBe('런슐랭 가이드 추천')
+    expect(document.title).toBe('런슐랭 AI 가이드')
+    expect(wrapper.find('h1').text()).toBe('런슐랭 AI 가이드')
     expect(wrapper.find('#chat-title').text()).toBe('가이드에게 물어보기')
-    expect(wrapper.find('.rg-status-pill').text()).toBe('첫 방문')
+    expect(wrapper.find('.rg-status-pill').text()).toBe('새 대화')
 
     const submitButton = wrapper.find('.rg-composer button[type="submit"]')
     expect(submitButton.attributes('disabled')).toBeDefined()
@@ -283,7 +283,8 @@ describe('AIChatView', () => {
     await wrapper.find('form.rg-composer').trigger('submit')
     await flushPromises()
 
-    expect(wrapper.find('.rg-status-pill').text()).toBe('조건 필요')
+    expect(wrapper.get('#results-title').text()).toBe('대화 이어가기')
+    expect(wrapper.find('.rg-status-pill').text()).toBe('대화 중')
     expect(wrapper.findAll('.rg-card-list .rg-guide-card')).toHaveLength(0)
     expect(wrapper.find('.rg-criteria-box').exists()).toBe(true)
   })
@@ -359,7 +360,7 @@ describe('AIChatView', () => {
 
     // Open new page and create second bookmark (Jeju)
     await wrapper.find('.rg-bookmark-new').trigger('click')
-    expect(wrapper.find('.rg-status-pill').text()).toBe('첫 방문')
+    expect(wrapper.find('.rg-status-pill').text()).toBe('새 대화')
 
     await wrapper.find('textarea').setValue('제주 마라톤')
     await wrapper.find('form.rg-composer').trigger('submit')
@@ -397,6 +398,6 @@ describe('AIChatView', () => {
     // Remove active bookmark
     await remounted.findAll('.rg-bookmark-tab')[1].find('.rg-bookmark-close').trigger('click')
     expect(remounted.findAll('.rg-bookmark-tab')).toHaveLength(1)
-    expect(remounted.find('.rg-status-pill').text()).toBe('첫 방문')
+    expect(remounted.find('.rg-status-pill').text()).toBe('새 대화')
   })
 })

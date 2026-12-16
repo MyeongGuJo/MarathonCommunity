@@ -5,7 +5,7 @@ import { marathonChatRequest } from '../services/api'
 
 const MAX_LENGTH = 500
 const MAX_BOOKMARKS = 8
-const PAGE_TITLE = '런슐랭 가이드 추천'
+const PAGE_TITLE = '런슐랭 AI 가이드'
 const STORAGE_KEY = 'runchelin:ai-chat:v2'
 const LEGACY_STORAGE_KEY = 'runchelin:ai-chat:v1'
 
@@ -19,10 +19,9 @@ const exampleQuestions = [
 ]
 
 const guideCriteria = [
-  { label: '지역', text: '부산, 서울, 제주 등 원하는 개최 지역' },
-  { label: '개최일', text: '특정 월이나 기간 등 원하는 일정' },
-  { label: '코스', text: '풀, 하프, 10km, 5km 등 참가 종목' },
-  { label: '참가비', text: '참가비 무료, 5만 원 이하 등 예산 범위' },
+  { label: '추천', text: '부산에서 열리는 5만 원 이하 하프 대회 찾아줘' },
+  { label: '후기', text: '경주 벚꽃 마라톤 주차는 어때?' },
+  { label: '비교', text: '경주 벚꽃 마라톤과 대한경제 마라톤 비교해줘' },
 ]
 
 const previousTitle = document.title
@@ -126,10 +125,13 @@ function comparisonPrice(card, label) {
 const reviewPicks = computed(() => lastExchange.value?.reviewRecommendations)
 const showingPicks = computed(() => !pending.value && Array.isArray(reviewPicks.value))
 const resultTitle = computed(() => {
-  if (pending.value) return '조회 중'
+  if (pending.value) return '답변 준비 중'
+  if (errorMessage.value && !lastExchange.value) return '답변 오류'
   if (comparing.value) return '대회 비교'
   if (showingPicks.value) return '후기 기반 추천'
-  return showingReviews.value ? 'AI 리뷰 요약' : '추천 대회'
+  if (showingReviews.value) return 'AI 리뷰 요약'
+  if (recommendations.value.length || appliedCriteria.value) return '추천 대회'
+  return lastExchange.value ? '대화 이어가기' : '가이드 이용법'
 })
 const isCourseMode = computed(() => Boolean(appliedCriteria.value?.courseType))
 const hasPriceFilter = computed(
@@ -137,7 +139,7 @@ const hasPriceFilter = computed(
 )
 
 const resultBadgeText = computed(() => {
-  if (pending.value) return '검색 중'
+  if (pending.value) return '처리 중'
   if (errorMessage.value && !lastExchange.value) return '재시도 필요'
   if (showingPicks.value) return `${reviewPicks.value.length}개 대회`
   if (showingReviews.value) {
@@ -147,20 +149,20 @@ const resultBadgeText = computed(() => {
   }
   if (recommendations.value.length > 0) return `${recommendations.value.length}건`
   if (lastExchange.value && appliedCriteria.value) return '0건'
-  if (lastExchange.value) return '조건 필요'
-  return '첫 방문'
+  return lastExchange.value ? '대화 중' : '새 대화'
 })
 
 const resultSubtitle = computed(() => {
-  if (pending.value) return '질문에 필요한 정보를 확인하고 있어요'
+  if (pending.value) return '잠시만 기다려 주세요.'
+  if (errorMessage.value && !lastExchange.value) return '질문을 다시 보낼 수 있어요.'
   if (comparing.value) return '개최 정보 · 종목별 참가비 · 러너 후기'
   if (showingPicks.value) return formatAppliedCriteria(appliedCriteria.value) || '참가 후기가 분석된 대회 기준'
   if (showingReviews.value) return '러너들이 남긴 참가 후기'
   if (appliedCriteria.value) {
-    return formatAppliedCriteria(appliedCriteria.value) || '조건 기준 추천 결과'
+    return formatAppliedCriteria(appliedCriteria.value) || '요청하신 조건에 맞는 대회'
   }
-  if (lastExchange.value) return '조건을 알려주시면 대회를 찾아드려요'
-  return '지역 · 개최일 · 코스 · 참가비 기준 안내'
+  if (lastExchange.value) return '같은 책갈피에서 이어서 질문할 수 있어요.'
+  return '대회 추천 · 후기 요약 · 대회 비교'
 })
 
 function cardTag(item, index) {
@@ -187,7 +189,7 @@ function shouldShowCardPrice(item) {
 
 function makeBookmarkTitle(exchange, fallbackQuestion) {
   const criteriaSummary = formatAppliedCriteria(exchange?.appliedCriteria)
-  const raw = criteriaSummary || exchange?.question || fallbackQuestion || '추천 기록'
+  const raw = criteriaSummary || exchange?.question || fallbackQuestion || '대화 기록'
   const normalized = raw.replace(/\s+/g, ' ').trim()
   return normalized.length > 18 ? `${normalized.slice(0, 18)}…` : normalized
 }
@@ -517,32 +519,32 @@ function resetConversation() {
         <nav class="rg-links" aria-label="주요 메뉴">
           <RouterLink to="/">홈</RouterLink>
           <RouterLink to="/community">커뮤니티</RouterLink>
-          <strong class="rg-current" aria-current="page">AI 대회 추천</strong>
+          <strong class="rg-current" aria-current="page">AI 가이드</strong>
         </nav>
       </div>
     </header>
 
-    <main class="rg-book" aria-label="런슐랭 가이드 추천">
+    <main class="rg-book" :aria-label="PAGE_TITLE">
       <section class="rg-hero" aria-labelledby="hero-title">
         <div class="rg-hero-copy">
           <p class="rg-eyebrow">Race Guide</p>
-          <h1 id="hero-title">런슐랭 가이드 추천</h1>
+          <h1 id="hero-title">{{ PAGE_TITLE }}</h1>
           <p class="rg-hero-desc">
-            지역, 개최일, 코스, 참가비 중 원하는 조건 하나부터 말해보세요.
+            나에게 맞는 대회를 찾고, 러너들의 후기를 바탕으로 여러 대회를 비교해 보세요.
           </p>
         </div>
         <div class="rg-seal" aria-hidden="true">
-          Guide<br />Selection
+          AI<br />Guide
         </div>
       </section>
 
       <nav
         v-if="bookmarks.length > 0"
         class="rg-bookmarks"
-        aria-label="추천 책갈피"
+        aria-label="대화 책갈피"
       >
         <span class="rg-bookmarks-label">책갈피</span>
-        <div class="rg-bookmark-list" role="tablist" aria-label="저장된 추천 페이지">
+        <div class="rg-bookmark-list" role="tablist" aria-label="저장된 대화">
           <div
             v-for="bookmark in bookmarks"
             :key="bookmark.id"
@@ -584,7 +586,7 @@ function resetConversation() {
             :disabled="pending"
             @click="resetConversation"
           >
-            + 새 페이지
+            + 새 대화
           </button>
         </div>
       </nav>
@@ -595,7 +597,7 @@ function resetConversation() {
             <span class="rg-mark" aria-hidden="true">R</span>
             <div class="rg-panel-title">
               <h2 id="chat-title">가이드에게 물어보기</h2>
-              <small>지역 · 개최일 · 코스 · 참가비</small>
+              <small>대회 추천 · 후기 요약 · 대회 비교</small>
             </div>
             <button
               v-if="hasConversation"
@@ -604,7 +606,7 @@ function resetConversation() {
               :disabled="pending"
               @click="resetConversation"
             >
-              새 질문
+              새 대화
             </button>
           </div>
 
@@ -616,7 +618,7 @@ function resetConversation() {
             aria-live="polite"
           >
             <p class="rg-reply">
-              원하는 대회 조건이나 궁금한 대회의 후기를 물어보세요.
+              어떤 대회가 궁금하세요? 원하는 조건을 알려주시거나 비교할 대회 이름을 적어 주세요.
             </p>
 
             <div class="rg-examples" aria-label="예시 질문">
@@ -643,7 +645,7 @@ function resetConversation() {
               <span class="rg-dots" aria-hidden="true">
                 <i></i><i></i><i></i>
               </span>
-              <span>조건에 맞는 대회를 찾고 있어요…</span>
+              <span>답변을 준비하고 있어요…</span>
             </div>
           </div>
 
@@ -660,7 +662,7 @@ function resetConversation() {
           </div>
 
           <form class="rg-composer" @submit.prevent="submitQuestion">
-            <label class="sr-only" for="guide-question">추천 질문</label>
+            <label class="sr-only" for="guide-question">AI 가이드에게 보낼 질문</label>
             <div class="rg-input-box" :class="{ 'is-disabled': pending }">
               <textarea
                 id="guide-question"
@@ -669,7 +671,7 @@ function resetConversation() {
                 rows="2"
                 :maxlength="MAX_LENGTH"
                 :disabled="pending"
-                placeholder="예: 부산에서 5만 원 이하 하프 대회"
+                :placeholder="lastExchange ? '이어서 궁금한 점을 물어보세요' : '예: 풍경이 좋은 경주 10km 대회 추천해줘'"
                 @keydown="handleKeydown"
               ></textarea>
               <button type="submit" :disabled="isSendDisabled">
@@ -678,7 +680,9 @@ function resetConversation() {
             </div>
             <div class="rg-composer-meta">
               <small class="rg-hint">
-                {{ lastExchange?.conversationId ? '같은 책갈피에서 이어서 물어보세요. 예: 첫 번째 대회 후기 알려줘' : '새 페이지를 열면 별도의 대화가 시작돼요.' }}
+                {{ lastExchange?.conversationId && (recommendations.length || reviewPicks?.length)
+                  ? '추천 순서로 물어보세요. 예: 첫 번째 대회 후기 알려줘'
+                  : '새 대화를 시작하면 이전 대화는 책갈피에 남아요.' }}
               </small>
               <small class="rg-counter" :class="{ 'is-limit': charCount >= MAX_LENGTH }">
                 {{ charCount }} / {{ MAX_LENGTH }}
@@ -700,10 +704,10 @@ function resetConversation() {
 
           <div v-if="pending" class="rg-result-state">
             <article class="rg-guide-card rg-featured">
-              <span class="rg-tag">조회 중</span>
+              <span class="rg-tag">보낸 질문</span>
               <h3>“{{ activeQuestion }}”</h3>
               <p class="rg-guide-text">
-                대회 정보를 확인하고 있어요. 후기 분석에는 시간이 조금 더 걸릴 수 있어요.
+                후기 분석이나 대회 비교에는 시간이 조금 더 걸릴 수 있어요.
               </p>
             </article>
           </div>
@@ -877,12 +881,11 @@ function resetConversation() {
 
           <div v-else-if="lastExchange" class="rg-result-state">
             <div class="rg-empty">
-              원하는 조건 하나를 알려주시면<br />
-              맞춤 대회를 여기에 정리해 드려요.
+              가이드의 답변을 확인하고 궁금한 점을 더 물어보세요.
             </div>
 
             <div class="rg-criteria-box">
-              <p class="rg-criteria-title">이런 조건으로 물어볼 수 있어요</p>
+              <p class="rg-criteria-title">이렇게 물어보세요</p>
               <dl class="rg-criteria-list">
                 <div v-for="item in guideCriteria" :key="item.label">
                   <dt>{{ item.label }}</dt>
@@ -894,19 +897,18 @@ function resetConversation() {
 
           <div v-else-if="errorMessage" class="rg-result-state">
             <div class="rg-empty rg-empty-error">
-              <strong>추천을 불러오지 못했어요</strong>
+              <strong>답변을 받지 못했어요</strong>
               <p>입력한 질문은 그대로 남아 있어요. 잠시 후 다시 시도해 주세요.</p>
             </div>
           </div>
 
           <div v-else class="rg-result-state">
             <div class="rg-empty">
-              대회를 검색하면<br />
-              여기에 추천 후보가 표시돼요.
+              질문에 따라 추천 대회, 후기 요약, 비교표가 여기에 표시돼요.
             </div>
 
             <div class="rg-criteria-box">
-              <p class="rg-criteria-title">이런 조건으로 물어볼 수 있어요</p>
+              <p class="rg-criteria-title">이렇게 물어보세요</p>
               <dl class="rg-criteria-list">
                 <div v-for="item in guideCriteria" :key="item.label">
                   <dt>{{ item.label }}</dt>
@@ -919,7 +921,7 @@ function resetConversation() {
       </div>
 
       <footer class="rg-book-bottom">
-        <span>런슐랭 가이드 추천</span>
+        <span>{{ PAGE_TITLE }}</span>
         <span>Race Guide</span>
       </footer>
     </main>
