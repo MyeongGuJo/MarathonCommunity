@@ -7,17 +7,17 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
-import org.springframework.stereotype.Component;
 
 import com.enjoytrip.web.model.MarathonRecommendationCandidate;
 import com.enjoytrip.web.model.MarathonRecommendationCriteria;
 import com.enjoytrip.web.service.MarathonService;
 
-@Component
 public class MarathonTools {
     private static final Logger log = LoggerFactory.getLogger(MarathonTools.class);
     private final MarathonService service;
-
+    private MarathonRecommendationCriteria lastCriteria;
+    private List<MarathonRecommendationCandidate> lastCandidates = List.of();
+    
     public MarathonTools(MarathonService service) {
         this.service = service;
     }
@@ -36,7 +36,19 @@ public class MarathonTools {
             region, startDateFrom, startDateTo, courseType, priceFrom, priceTo);
 
         List<MarathonRecommendationCandidate> results = service.findRecommendationCandidates(criteria);
+        lastCriteria = criteria;
+        lastCandidates = results;
         log.info("searchMarathonCandidates criteria={} count={}", criteria, results.size());
         return results;
     }
+
+    
+    public MarathonRecommendationCriteria getLastCriteria() {
+        return lastCriteria;
+    }
+
+    public List<MarathonRecommendationCandidate> getLastCandidates() {
+        return lastCandidates;
+    }
+
 }

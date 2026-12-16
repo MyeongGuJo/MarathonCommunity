@@ -47,7 +47,15 @@ class MarathonToolsTest {
             " 부산 ", from, to, " half ", 20000, 50000);
 
         assertThat(result).isSameAs(candidates);
+        assertThat(tools.getLastCriteria()).isEqualTo(expected);
+        assertThat(tools.getLastCandidates()).isSameAs(candidates);
         verify(service).findRecommendationCandidates(expected);
+    }
+
+    @Test
+    void initialStateHasNullCriteriaAndEmptyCandidates() {
+        assertThat(tools.getLastCriteria()).isNull();
+        assertThat(tools.getLastCandidates()).isEmpty();
     }
 
     @Test
@@ -61,6 +69,8 @@ class MarathonToolsTest {
             "서울", null, null, null, null, null);
 
         assertThat(result).isSameAs(candidates);
+        assertThat(tools.getLastCriteria()).isEqualTo(expected);
+        assertThat(tools.getLastCandidates()).isSameAs(candidates);
         verify(service).findRecommendationCandidates(expected);
     }
 
@@ -74,6 +84,8 @@ class MarathonToolsTest {
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("올바르지 않은 마라톤 종목");
 
+        assertThat(tools.getLastCriteria()).isNull();
+        assertThat(tools.getLastCandidates()).isEmpty();
         verifyNoInteractions(service);
     }
 
