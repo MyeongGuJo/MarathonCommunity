@@ -66,7 +66,7 @@ public class MarathonTools {
 
     @Tool(description = "사용자가 마라톤 대회 추천이나 검색을 요청하면 개최 지역, 날짜, 종목, 참가비 조건으로 후보를 조회한다. 검색 조건은 하나 이상 필요하다.")
     public List<MarathonRecommendationCandidate> searchMarathonCandidates(
-        @ToolParam(description = "개최 지역. 예를 들면 '부산'", required = false)String region,
+        @ToolParam(description = "개최 시도 또는 시군구. 예: 부산, 경주, 경기도 광주시. 시군구를 생략하지 않는다.", required = false)String region,
         @ToolParam(description = "개최일 검색 범위의 시작일. YYYY-MM-DD", required = false)LocalDate startDateFrom,
         @ToolParam(description = "개최일 검색 범위의 종료일. YYYY-MM-DD", required = false)LocalDate startDateTo,
         @ToolParam(description = "마라톤 코스 타입. FULL, HALF, 10K, 5K, ETC 중 하나.", required = false)String courseType,

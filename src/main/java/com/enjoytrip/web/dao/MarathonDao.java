@@ -10,13 +10,14 @@ import com.enjoytrip.web.model.MarathonDetail;
 import com.enjoytrip.web.model.MarathonRecommendationCandidate;
 import com.enjoytrip.web.model.MarathonRecommendationCriteria;
 import com.enjoytrip.web.model.MarathonSummary;
+import com.enjoytrip.web.model.MarathonSearchArea;
 
 @Mapper
 public interface MarathonDao {
 
     List<MarathonSummary> findOptions();
 
-    List<MarathonSummary> searchByName(@Param("name") String name);
+    List<MarathonSummary> searchByName(@Param("name") String name, @Param("words") String[] words);
 
     MarathonDetail findDetailById(@Param("marathonId") long marathonId);
 
@@ -24,5 +25,6 @@ public interface MarathonDao {
 
     int existsById(@Param("marathonId") long marathonId);
 
-    List<MarathonRecommendationCandidate> findRecommendationCandidates(MarathonRecommendationCriteria marathonRecommendationCriteria);
+    List<MarathonRecommendationCandidate> findRecommendationCandidates(
+        @Param("criteria") MarathonRecommendationCriteria criteria, @Param("area") MarathonSearchArea area);
 }

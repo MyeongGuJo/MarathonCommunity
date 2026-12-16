@@ -17,9 +17,9 @@ class MarathonNameSearchTest {
     private final MarathonService service = new MarathonService(repository);
 
     @Test
-    void removesWhitespaceAndPreservesEmptyResults() {
+    void preservesKeywordBoundariesAndEmptyResults() {
         assertThat(service.searchMarathonsByName(" 경주　벚꽃\t마라톤 ")).isEmpty();
-        verify(repository).searchByName("경주벚꽃마라톤");
+        verify(repository).searchByName("경주 벚꽃 마라톤");
     }
 
     @Test

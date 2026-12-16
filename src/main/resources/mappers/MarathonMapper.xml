@@ -69,8 +69,12 @@
 
     <select id="searchByName" resultMap="marathonSummaryMap">
         <include refid="marathonSummaryQuery"/>
-        WHERE LOCATE(LOWER(#{name}), LOWER(REGEXP_REPLACE(m.name, '[[:space:]]+', ''))) > 0
+        WHERE
+        <foreach collection="words" item="word" separator=" AND ">
+            LOCATE(LOWER(#{word}), LOWER(REGEXP_REPLACE(m.name, '[[:space:]]+', ''))) > 0
+        </foreach>
         ORDER BY (LOWER(REGEXP_REPLACE(m.name, '[[:space:]]+', '')) = LOWER(#{name})) DESC,
+                 (LOCATE(LOWER(#{name}), LOWER(REGEXP_REPLACE(m.name, '[[:space:]]+', ''))) > 0) DESC,
                  m.start_date DESC, m.id DESC
         LIMIT 10
     </select>
@@ -118,29 +122,55 @@
         WHERE id = #{marathonId}
     </select>
 
+    <sql id="localityRank">
+        CASE
+            WHEN m.region IN (#{area.locality}, CONCAT(#{area.locality}, '시'),
+                CONCAT(#{area.locality}, '군'), CONCAT(#{area.locality}, '구')) THEN 1
+            WHEN LOCATE(CONCAT(' ', #{area.locality}, ' '), CONCAT(' ', m.address, ' ')) > 0
+              OR LOCATE(CONCAT(' ', #{area.locality}, '시 '), CONCAT(' ', m.address, ' ')) > 0
+              OR LOCATE(CONCAT(' ', #{area.locality}, '군 '), CONCAT(' ', m.address, ' ')) > 0
+              OR LOCATE(CONCAT(' ', #{area.locality}, '구 '), CONCAT(' ', m.address, ' ')) > 0 THEN 2
+            WHEN NULLIF(TRIM(m.address), '') IS NOT NULL THEN 0
+            WHEN LOCATE(#{area.locality}, m.venue) > 0 THEN 3
+            WHEN LOCATE(#{area.locality}, m.name) > 0 THEN 4
+            ELSE 0
+        END
+    </sql>
+
     <select id="findRecommendationCandidates" resultType="com.enjoytrip.web.model.MarathonRecommendationCandidate">
         SELECT m.id AS marathon_id, m.name, m.region, m.start_date, mc.id AS course_id, mc.raw_name AS course_name, mc.course_type, mc.price
+        <if test="area.locality != null">
+            , <include refid="localityRank"/> AS locality_rank
+        </if>
         FROM marathons AS m JOIN marathon_courses AS mc ON mc.marathon_id = m.id
         <where>
-            <if test="region != null">
-                AND m.region = #{region}
+            <if test="!area.regions.isEmpty()">
+                AND m.region IN
+                <foreach collection="area.regions" item="region" open="(" separator="," close=")">
+                    #{region}
+                </foreach>
             </if>
-            <if test="startDateFrom != null">
-                AND m.start_date &gt;= #{startDateFrom}
+            <if test="criteria.startDateFrom != null">
+                AND m.start_date &gt;= #{criteria.startDateFrom}
             </if>
-            <if test="startDateTo != null">
-                AND m.start_date &lt;= #{startDateTo}
+            <if test="criteria.startDateTo != null">
+                AND m.start_date &lt;= #{criteria.startDateTo}
             </if>
-            <if test="courseType != null">
-                AND mc.course_type = #{courseType}
+            <if test="criteria.courseType != null">
+                AND mc.course_type = #{criteria.courseType}
             </if>
-            <if test="priceFrom != null">
-                AND mc.price &gt;= #{priceFrom}
+            <if test="criteria.priceFrom != null">
+                AND mc.price &gt;= #{criteria.priceFrom}
             </if>
-            <if test="priceTo != null">
-                AND mc.price &lt;= #{priceTo}
+            <if test="criteria.priceTo != null">
+                AND mc.price &lt;= #{criteria.priceTo}
             </if>
         </where>
-        ORDER BY m.start_date
+        <if test="area.locality != null">
+            HAVING locality_rank > 0
+        </if>
+        ORDER BY
+        <if test="area.locality != null">locality_rank,</if>
+        m.start_date, m.id, mc.id
     </select>
 </mapper>

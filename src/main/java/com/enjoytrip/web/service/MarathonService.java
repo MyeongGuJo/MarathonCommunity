@@ -29,7 +29,7 @@ public class MarathonService {
 
     @Transactional(readOnly = true)
     public List<MarathonSummary> searchMarathonsByName(String name) {
-        String keyword = name == null ? "" : name.replaceAll("(?U)\\s+", "");
+        String keyword = name == null ? "" : name.replaceAll("(?U)\\s+", " ").trim();
         if (keyword.isEmpty() || keyword.length() > 200) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "대회명을 1~200자로 입력해 주세요.");
         }
