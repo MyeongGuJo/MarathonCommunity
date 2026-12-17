@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { marathonChatRequest } from '../services/api'
+import { renderMarkdown } from '../services/markdown'
 
 const MAX_LENGTH = 500
 const MAX_BOOKMARKS = 8
@@ -620,7 +621,8 @@ function resetConversation() {
             :key="msg.id"
             :class="msg.role === 'user' ? 'user rg-question' : 'note rg-reply'"
           >
-            <p>{{ msg.text }}</p>
+            <p v-if="msg.role === 'user'">{{ msg.text }}</p>
+            <div v-else class="rg-markdown" v-html="renderMarkdown(msg.text)"></div>
           </div>
 
           <div v-if="pending" class="note rg-reply rg-loading" aria-busy="true">
@@ -1045,14 +1047,76 @@ function resetConversation() {
   padding: 8px 2px;
 }
 
-.rg-reply p,
 .rg-question p {
   margin: 0;
   white-space: pre-wrap;
+  color: #fff;
 }
 
-.rg-question p {
-  color: #fff;
+.rg-markdown {
+  line-height: 1.65;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+.rg-markdown :deep(> :first-child) {
+  margin-top: 0;
+}
+
+.rg-markdown :deep(> :last-child) {
+  margin-bottom: 0;
+}
+
+.rg-markdown :deep(p) {
+  margin: 0 0 8px;
+  white-space: normal;
+}
+
+.rg-markdown :deep(strong) {
+  font-weight: 800;
+  color: var(--red-deep);
+  background: rgba(146, 46, 36, 0.08);
+  padding: 0 3px;
+  border-radius: 3px;
+}
+
+.rg-markdown :deep(ul),
+.rg-markdown :deep(ol) {
+  margin: 6px 0 8px;
+  padding-left: 18px;
+}
+
+.rg-markdown :deep(li) {
+  margin: 3px 0;
+}
+
+.rg-markdown :deep(h1),
+.rg-markdown :deep(h2),
+.rg-markdown :deep(h3),
+.rg-markdown :deep(h4) {
+  margin: 10px 0 4px;
+  font-size: 1em;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.rg-markdown :deep(code) {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(24, 21, 18, 0.08);
+  font-size: 0.92em;
+}
+
+.rg-markdown :deep(blockquote) {
+  margin: 6px 0;
+  padding-left: 10px;
+  border-left: 3px solid var(--red);
+  opacity: 0.9;
+}
+
+.rg-markdown :deep(a) {
+  color: var(--red);
+  text-decoration: underline;
 }
 
 .rg-loading {
