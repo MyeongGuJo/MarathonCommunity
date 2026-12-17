@@ -25,7 +25,7 @@ const router = createRouter({
     { path: '/community/posts/:postId/edit', name: 'community-edit', component: PostFormView, meta: { page: 'edit', requiresAuth: true } },
     { path: '/marathons/:id', name: 'marathon-detail', component: MarathonDetailView, meta: { page: 'race' } },
     { path: '/marathons/:id/reviews', name: 'marathon-reviews', component: MarathonReviewsView, meta: { page: 'reviews' } },
-    { path: '/ai-chat', name: 'ai-chat', component: AIChatView, meta: { page: 'ai', standaloneLayout: true } },
+    { path: '/ai-chat', name: 'ai-chat', component: AIChatView, meta: { page: 'ai' } },
   ],
 })
 

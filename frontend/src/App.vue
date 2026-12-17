@@ -41,8 +41,7 @@ async function logout() {
 </script>
 
 <template>
-  <RouterView v-if="route.meta.standaloneLayout" />
-  <div v-else class="atlas-shell">
+  <div class="atlas-shell">
     <header>
       <RouterLink to="/" class="logo">RUNCHELIN</RouterLink>
       <nav aria-label="주요 메뉴">
