@@ -23,8 +23,8 @@ const router = createRouter({
     { path: '/community/write', name: 'community-write', component: PostFormView, meta: { page: 'write', requiresAuth: true } },
     { path: '/community/posts/:postId', name: 'community-post', component: PostDetailView, meta: { page: 'post' } },
     { path: '/community/posts/:postId/edit', name: 'community-edit', component: PostFormView, meta: { page: 'edit', requiresAuth: true } },
-    { path: '/marathons/:id', name: 'marathon-detail', component: MarathonDetailView, meta: { page: 'race', standaloneLayout: true } },
-    { path: '/marathons/:id/reviews', name: 'marathon-reviews', component: MarathonReviewsView, meta: { page: 'reviews', standaloneLayout: true } },
+    { path: '/marathons/:id', name: 'marathon-detail', component: MarathonDetailView, meta: { page: 'race' } },
+    { path: '/marathons/:id/reviews', name: 'marathon-reviews', component: MarathonReviewsView, meta: { page: 'reviews' } },
     { path: '/ai-chat', name: 'ai-chat', component: AIChatView, meta: { page: 'ai', standaloneLayout: true } },
   ],
 })
