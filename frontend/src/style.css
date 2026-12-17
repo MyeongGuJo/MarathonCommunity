@@ -206,7 +206,7 @@ select:focus-visible {
   min-height: 0;
   box-shadow: none;
   padding: 0;
-  margin: 0 auto 50px;
+  margin: 0 auto auto;
 }
 
 /* Typography & Editorial Primitives */

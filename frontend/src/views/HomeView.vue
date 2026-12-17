@@ -1,91 +1,221 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { authState } from '../services/api'
+import CoastIllustration from '../components/CoastIllustration.vue'
+import { marathonOptionsRequest } from '../services/api'
 
-const greeting = computed(() => authState.member ? `${authState.member.name}님, 오늘도 좋은 러닝 되세요.` : '당신의 다음 러닝, 마라토너와 함께.')
-const featuredRegions = [
-  { name: '서울', en: 'SEOUL' },
-  { name: '부산', en: 'BUSAN' },
-  { name: '경기', en: 'GYEONGGI' },
-  { name: '강원', en: 'GANGWON' },
-  { name: '제주', en: 'JEJU' },
-  { name: '전국', en: 'ALL REGIONS' },
+const INITIAL_VISIBLE_COUNT = 5
+const REGION_PREFIXES = [
+  ['서울', '서울'],
+  ['부산', '부산'],
+  ['대구', '대구'],
+  ['인천', '인천'],
+  ['광주', '광주'],
+  ['대전', '대전'],
+  ['울산', '울산'],
+  ['세종', '세종'],
+  ['경기', '경기'],
+  ['강원', '강원'],
+  ['충청북', '충북'],
+  ['충북', '충북'],
+  ['충청남', '충남'],
+  ['충남', '충남'],
+  ['전라북', '전북'],
+  ['전북', '전북'],
+  ['전라남', '전남'],
+  ['전남', '전남'],
+  ['경상북', '경북'],
+  ['경북', '경북'],
+  ['경상남', '경남'],
+  ['경남', '경남'],
+  ['제주', '제주'],
 ]
+
+const races = ref([])
+const loading = ref(true)
+const errorMessage = ref('')
+const selectedRegion = ref('전체')
+const showAll = ref(false)
+
+function extractRegion(location) {
+  const text = (location || '').trim()
+  if (!text) return ''
+  for (const [prefix, label] of REGION_PREFIXES) {
+    if (text.startsWith(prefix)) return label
+  }
+  return text.split(/\s+/)[0]
+}
+
+function formatMonthDay(eventDate) {
+  if (!eventDate || typeof eventDate !== 'string') return '--.--'
+  const match = eventDate.match(/^\d{4}-(\d{2})-(\d{2})/)
+  if (!match) return eventDate
+  return `${match[1]}.${match[2]}`
+}
+
+function extractYear(eventDate) {
+  if (!eventDate || typeof eventDate !== 'string') return ''
+  const match = eventDate.match(/^(\d{4})/)
+  return match ? match[1] : ''
+}
+
+const featuredRace = computed(() => {
+  if (!races.value.length) return null
+  const today = new Date().toISOString().slice(0, 10)
+  const upcoming = races.value.find((race) => race.eventDate && race.eventDate >= today)
+  return upcoming || races.value[0]
+})
+
+const coverSeasonLabel = computed(() => {
+  const year = extractYear(featuredRace.value?.eventDate) || String(new Date().getFullYear())
+  return `KOREA · ${year}`
+})
+
+const regionChips = computed(() => {
+  const counts = new Map()
+  for (const race of races.value) {
+    const region = extractRegion(race.location)
+    if (!region) continue
+    counts.set(region, (counts.get(region) || 0) + 1)
+  }
+  const sorted = [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ko'))
+    .map(([region]) => region)
+  return ['전체', ...sorted.slice(0, 8)]
+})
+
+const filteredRaces = computed(() => {
+  if (selectedRegion.value === '전체') return races.value
+  return races.value.filter((race) => extractRegion(race.location) === selectedRegion.value)
+})
+
+const visibleRaces = computed(() =>
+  showAll.value ? filteredRaces.value : filteredRaces.value.slice(0, INITIAL_VISIBLE_COUNT),
+)
+
+const hasMoreRaces = computed(() => filteredRaces.value.length > INITIAL_VISIBLE_COUNT)
+
+function selectRegion(region) {
+  selectedRegion.value = region
+  showAll.value = false
+}
+
+async function loadRaces() {
+  loading.value = true
+  errorMessage.value = ''
+  try {
+    const data = await marathonOptionsRequest()
+    races.value = Array.isArray(data) ? data : []
+  } catch (error) {
+    errorMessage.value = error.message || '대회 목록을 불러오지 못했습니다.'
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(loadRaces)
 </script>
 
 <template>
-  <section class="hero-section">
-    <div class="hero-inner content-width">
-      <div class="hero-copy">
-        <p class="eyebrow eyebrow-light">RUN TOGETHER, REMEMBER FOREVER</p>
-        <h1>달리는 순간을<br /><em>우리의 이야기</em>로.</h1>
-        <p class="hero-description">대회 경험과 러닝 노하우를 나누고, 같은 지역의 러너들과 연결되는 마라톤 커뮤니티입니다.</p>
-        <div class="hero-actions">
-          <RouterLink class="button button-accent button-large" to="/community">커뮤니티 둘러보기 <span>↗</span></RouterLink>
-          <RouterLink class="button button-hero-secondary button-large" to="/ai-chat">AI 대회 추천 받기 <span>↗</span></RouterLink>
-          <RouterLink class="hero-text-link" :to="authState.member ? '/community/write' : '/account'">{{ greeting }}</RouterLink>
-        </div>
-      </div>
-      <div class="hero-graphic" aria-hidden="true">
-        <div class="track-ring ring-one"></div>
-        <div class="track-ring ring-two"></div>
-        <div class="track-ring ring-three"></div>
-        <div class="runner-number">42.195<span>KM</span></div>
-        <div class="graphic-caption">EVERY RUN<br />HAS A STORY</div>
-        <div class="graphic-sticker">RUN<br />YOUR<br />WAY</div>
-      </div>
-    </div>
-    <div class="hero-bottomline content-width"><span>SHARE YOUR PACE</span><span>FIND YOUR PEOPLE</span><span>MAKE YOUR RECORD</span></div>
-  </section>
-
-  <section class="home-section content-width" id="about">
-    <div class="section-heading">
-      <div>
-        <p class="eyebrow">WHAT IS MARATHONER</p>
-        <h2>러너에게 필요한 이야기를<br />한곳에서 나눕니다.</h2>
-      </div>
-      <p class="section-lead">기록을 공유하는 것부터 다음 대회를 준비하는 일까지.<br />마라톤을 즐기는 사람들이 함께 만드는 공간입니다.</p>
-    </div>
-    <div class="feature-grid">
-      <RouterLink class="feature-card" to="/community">
-        <span class="feature-index">01 / COMMUNITY</span>
-        <span class="feature-icon">↗</span>
-        <h3>지역별 러너 커뮤니티</h3>
-        <p>지역별 게시글에서 대회 후기와 훈련 팁, 러닝 정보를 확인하고 나눠보세요.</p>
-        <span class="feature-link">커뮤니티 바로가기 →</span>
-      </RouterLink>
-      <div class="feature-card feature-card-muted">
-        <span class="feature-index">02 / MARATHON</span>
-        <span class="feature-icon">◎</span>
-        <h3>마라톤 대회와 게시글</h3>
-        <p>대회 정보가 연결되면 관련 커뮤니티 게시글에서 대회 요약 정보를 함께 확인할 수 있습니다.</p>
-        <span class="feature-link">대회 데이터 연동 준비 중</span>
-      </div>
-      <div class="feature-card feature-card-muted">
-        <span class="feature-index">03 / RUNNER STORIES</span>
-        <span class="feature-icon">✳</span>
-        <h3>러너들의 경험 공유</h3>
-        <p>대회 참가 후기와 훈련 과정, 지역 러닝 정보를 자유롭게 나눠보세요.</p>
-        <span class="feature-link">지금 참여하기</span>
-      </div>
-    </div>
-  </section>
-
-  <section class="region-section">
-    <div class="content-width">
-      <div class="section-heading compact-heading">
+  <div class="atlas">
+    <section class="binding">
+      <div class="frame">
+        <small>{{ coverSeasonLabel }}</small>
         <div>
-          <p class="eyebrow">RUN IN YOUR AREA</p>
-          <h2>어느 지역에서 달리고 있나요?</h2>
+          <h1>RUNCHELIN</h1>
+          <strong>달리는 여행자를 위한 안내서</strong>
         </div>
-        <RouterLink class="plain-link" to="/community">전체 게시글 보기 ↗</RouterLink>
-      </div>
-      <div class="region-grid">
-        <RouterLink v-for="region in featuredRegions" :key="region.name" :to="{ path: '/community', query: region.name === '전국' ? {} : { region: region.name } }">
-          {{ region.name }} <span>{{ region.en }}</span>
+        <RouterLink
+          :to="featuredRace ? `/marathons/${featuredRace.marathonId}` : '/ai-chat'"
+          class="illustration"
+          :aria-label="featuredRace ? `${featuredRace.name} 보기` : 'AI 대회 추천 보기'"
+        >
+          <CoastIllustration />
+        </RouterLink>
+        <RouterLink v-if="featuredRace" :to="`/marathons/${featuredRace.marathonId}`">
+          {{ featuredRace.name }} &nbsp; ↗
+        </RouterLink>
+        <RouterLink v-else to="/ai-chat">
+          AI 가이드에게 대회 추천받기 &nbsp; ↗
         </RouterLink>
       </div>
-    </div>
-  </section>
+    </section>
+
+    <section class="index-page">
+      <div class="bar">
+        <b>지역별 대회 색인</b>
+        <span>{{ filteredRaces.length.toLocaleString('ko-KR') }}개 대회</span>
+      </div>
+
+      <div v-if="regionChips.length > 1" class="chips" role="group" aria-label="지역 필터">
+        <button
+          v-for="region in regionChips"
+          :key="region"
+          type="button"
+          :class="{ selected: selectedRegion === region }"
+          @click="selectRegion(region)"
+        >
+          {{ region }}
+        </button>
+      </div>
+
+      <h2>어디로 달려볼까요?</h2>
+
+      <div v-if="loading" class="state-box">대회 색인을 펼치고 있습니다.</div>
+      <div v-else-if="errorMessage" class="state-box">
+        <p>{{ errorMessage }}</p>
+        <button type="button" class="btn" @click="loadRaces">다시 시도</button>
+      </div>
+      <div v-else-if="filteredRaces.length === 0" class="state-box">
+        등록된 대회가 없습니다.
+      </div>
+      <div v-else id="destinations">
+        <RouterLink
+          v-for="race in visibleRaces"
+          :key="race.marathonId"
+          class="line"
+          :to="`/marathons/${race.marathonId}`"
+        >
+          <span class="date">{{ formatMonthDay(race.eventDate) }}</span>
+          <div>
+            <strong>{{ race.name }}</strong>
+            <small>{{ extractRegion(race.location) || race.location || '지역 미정' }}</small>
+          </div>
+          ↗
+        </RouterLink>
+
+        <button
+          v-if="hasMoreRaces"
+          type="button"
+          class="more-link"
+          @click="showAll = !showAll"
+        >
+          {{ showAll ? '접기' : `전체 ${filteredRaces.length}개 대회 보기` }}
+        </button>
+      </div>
+
+      <RouterLink to="/ai-chat" class="btn primary">AI 가이드에게 추천받기 ↗</RouterLink>
+      <div class="row">
+        <RouterLink to="/community">러너 여행기 →</RouterLink>
+        <RouterLink to="/community/write">여행기 쓰기 →</RouterLink>
+      </div>
+    </section>
+  </div>
 </template>
+
+<style scoped>
+.more-link {
+  display: block;
+  width: 100%;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  text-align: center;
+}
+
+.more-link:hover {
+  color: var(--red);
+}
+</style>
