@@ -1,3 +1,4 @@
+SET NAMES utf8mb4;
 -- 트랜잭션 시작 (데이터 정합성 보장)
 START TRANSACTION;
 
