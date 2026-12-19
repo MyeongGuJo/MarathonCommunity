@@ -7,7 +7,7 @@ import AccountView from './views/AccountView.vue'
 import MarathonDetailView from './views/MarathonDetailView.vue'
 import MarathonReviewsView from './views/MarathonReviewsView.vue'
 import AIChatView from './views/AIChatView.vue'
-import {refreshSession, authState} from './services/api'
+import { refreshSession, authState } from './services/api'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -15,16 +15,17 @@ const router = createRouter({
     return { top: 0 }
   },
   routes: [
-    { path: '/', component: HomeView },
+    { path: '/', name: 'home', component: HomeView, meta: { page: 'home' } },
     { path: '/home', redirect: '/' },
-    { path: '/account', component: AccountView },
-    { path: '/community', component: CommunityListView },
-    { path: '/community/write', component: PostFormView, meta: { requiresAuth: true } },
-    { path: '/community/posts/:postId', component: PostDetailView },
-    { path: '/community/posts/:postId/edit', component: PostFormView, meta: { requiresAuth: true } },
-    { path: '/marathons/:id', name: 'marathon-detail', component: MarathonDetailView, meta: { standaloneLayout: true } },
-    { path: '/marathons/:id/reviews', name: 'marathon-reviews', component: MarathonReviewsView, meta: { standaloneLayout: true } },
-    { path: '/ai-chat', name: 'ai-chat', component: AIChatView, meta: { standaloneLayout: true } },
+    { path: '/account', name: 'account', component: AccountView, meta: { page: 'account' } },
+    { path: '/signup', name: 'signup', component: AccountView, meta: { page: 'signup' } },
+    { path: '/community', name: 'community', component: CommunityListView, meta: { page: 'community' } },
+    { path: '/community/write', name: 'community-write', component: PostFormView, meta: { page: 'write', requiresAuth: true } },
+    { path: '/community/posts/:postId', name: 'community-post', component: PostDetailView, meta: { page: 'post' } },
+    { path: '/community/posts/:postId/edit', name: 'community-edit', component: PostFormView, meta: { page: 'edit', requiresAuth: true } },
+    { path: '/marathons/:id', name: 'marathon-detail', component: MarathonDetailView, meta: { page: 'race' } },
+    { path: '/marathons/:id/reviews', name: 'marathon-reviews', component: MarathonReviewsView, meta: { page: 'reviews' } },
+    { path: '/ai-chat', name: 'ai-chat', component: AIChatView, meta: { page: 'ai' } },
   ],
 })
 

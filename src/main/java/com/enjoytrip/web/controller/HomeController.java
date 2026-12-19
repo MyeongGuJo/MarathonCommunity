@@ -17,6 +17,6 @@ public class HomeController {
     public String vueApplication(HttpServletResponse response) {
         response.setHeader("Referrer-Policy", "same-origin");
         response.setHeader("X-Content-Type-Options", "nosniff");
-        return "forward:/vue-app/index.html";
+        return "forward:/index.html";
     }
 }

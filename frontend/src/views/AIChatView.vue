@@ -2,10 +2,11 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { marathonChatRequest } from '../services/api'
+import { renderMarkdown } from '../services/markdown'
 
 const MAX_LENGTH = 500
 const MAX_BOOKMARKS = 8
-const PAGE_TITLE = '런슐랭 AI 가이드'
+const PAGE_TITLE = '런슐랭 가이드'
 const STORAGE_KEY = 'runchelin:ai-chat:v2'
 const LEGACY_STORAGE_KEY = 'runchelin:ai-chat:v1'
 
@@ -510,849 +511,618 @@ function resetConversation() {
 </script>
 
 <template>
-  <div class="rg-shell">
-    <header class="rg-header">
-      <div class="rg-nav">
-        <RouterLink class="rg-brand" to="/">
-          런슐랭 <i>Race Guide</i>
-        </RouterLink>
-        <nav class="rg-links" aria-label="주요 메뉴">
-          <RouterLink to="/">홈</RouterLink>
-          <RouterLink to="/community">커뮤니티</RouterLink>
-          <strong class="rg-current" aria-current="page">AI 가이드</strong>
-        </nav>
+  <div class="rg-atlas">
+    <div class="guide-head">
+      <div>
+        <div class="kicker">Race Guide</div>
+        <h1 id="hero-title">{{ PAGE_TITLE }}</h1>
+        <p>나에게 맞는 대회를 찾고, 러너들의 후기를 바탕으로 여러 대회를 비교해 보세요.</p>
       </div>
-    </header>
+      <div class="seal" aria-hidden="true">AI<br />Guide</div>
+    </div>
 
-    <main class="rg-book" :aria-label="PAGE_TITLE">
-      <section class="rg-hero" aria-labelledby="hero-title">
-        <div class="rg-hero-copy">
-          <p class="rg-eyebrow">Race Guide</p>
-          <h1 id="hero-title">{{ PAGE_TITLE }}</h1>
-          <p class="rg-hero-desc">
-            나에게 맞는 대회를 찾고, 러너들의 후기를 바탕으로 여러 대회를 비교해 보세요.
-          </p>
-        </div>
-        <div class="rg-seal" aria-hidden="true">
-          AI<br />Guide
-        </div>
-      </section>
-
-      <nav
-        v-if="bookmarks.length > 0"
-        class="rg-bookmarks"
-        aria-label="대화 책갈피"
-      >
-        <span class="rg-bookmarks-label">책갈피</span>
-        <div class="rg-bookmark-list" role="tablist" aria-label="저장된 대화">
-          <div
-            v-for="bookmark in bookmarks"
-            :key="bookmark.id"
-            class="rg-bookmark-tab"
-            :class="{ 'is-active': bookmark.id === activeBookmarkId }"
-          >
-            <button
-              type="button"
-              role="tab"
-              class="rg-bookmark-btn"
-              :aria-selected="bookmark.id === activeBookmarkId"
-              :disabled="pending"
-              @click="selectBookmark(bookmark.id)"
-            >
-              <span class="rg-ribbon" aria-hidden="true"></span>
-              <span class="rg-bookmark-title">{{ bookmark.title }}</span>
-              <span
-                v-if="bookmark.lastExchange?.recommendations?.length"
-                class="rg-bookmark-count"
-              >
-                {{ bookmark.lastExchange.recommendations.length }}
-              </span>
-            </button>
-            <button
-              type="button"
-              class="rg-bookmark-close"
-              :disabled="pending"
-              :aria-label="`${bookmark.title} 책갈피 닫기`"
-              @click="removeBookmark(bookmark.id)"
-            >
-              ×
-            </button>
-          </div>
-
+    <nav
+      v-if="bookmarks.length > 0"
+      class="rg-bookmarks"
+      aria-label="대화 책갈피"
+    >
+      <span class="rg-bookmarks-label">책갈피</span>
+      <div class="rg-bookmark-list" role="tablist" aria-label="저장된 대화">
+        <div
+          v-for="bookmark in bookmarks"
+          :key="bookmark.id"
+          class="rg-bookmark-tab"
+          :class="{ 'is-active': bookmark.id === activeBookmarkId }"
+        >
           <button
             type="button"
-            class="rg-bookmark-new"
-            :class="{ 'is-active': activeBookmarkId === null }"
+            role="tab"
+            class="rg-bookmark-btn"
+            :aria-selected="bookmark.id === activeBookmarkId"
+            :disabled="pending"
+            @click="selectBookmark(bookmark.id)"
+          >
+            <span class="rg-ribbon" aria-hidden="true"></span>
+            <span class="rg-bookmark-title">{{ bookmark.title }}</span>
+            <span
+              v-if="bookmark.lastExchange?.recommendations?.length"
+              class="rg-bookmark-count"
+            >
+              {{ bookmark.lastExchange.recommendations.length }}
+            </span>
+          </button>
+          <button
+            type="button"
+            class="rg-bookmark-close"
+            :disabled="pending"
+            :aria-label="`${bookmark.title} 책갈피 닫기`"
+            @click="removeBookmark(bookmark.id)"
+          >
+            ×
+          </button>
+        </div>
+
+        <button
+          type="button"
+          class="rg-bookmark-new"
+          :class="{ 'is-active': activeBookmarkId === null }"
+          :disabled="pending"
+          @click="resetConversation"
+        >
+          + 새 대화
+        </button>
+      </div>
+    </nav>
+
+    <div class="spread rg-spread">
+      <section class="rg-chat" aria-labelledby="chat-title">
+        <div class="guide-title rg-chat-head">
+          <i aria-hidden="true">R</i>
+          <div class="rg-panel-title">
+            <h2 id="chat-title">가이드에게 물어보기</h2>
+            <small>대회 추천 · 후기 요약 · 대회 비교</small>
+          </div>
+          <button
+            v-if="hasConversation"
+            type="button"
+            class="rg-reset-btn"
             :disabled="pending"
             @click="resetConversation"
           >
-            + 새 대화
+            새 대화
           </button>
         </div>
-      </nav>
 
-      <div class="rg-grid">
-        <section class="rg-panel rg-chat" aria-labelledby="chat-title">
-          <div class="rg-panel-head">
-            <span class="rg-mark" aria-hidden="true">R</span>
-            <div class="rg-panel-title">
-              <h2 id="chat-title">가이드에게 물어보기</h2>
-              <small>대회 추천 · 후기 요약 · 대회 비교</small>
-            </div>
+        <div
+          ref="chatBodyRef"
+          class="rg-chat-body"
+          role="log"
+          aria-label="가이드 대화 내용"
+          aria-live="polite"
+        >
+          <p class="note rg-reply">
+            어떤 대회가 궁금하세요? 원하는 조건을 알려주시거나 비교할 대회 이름을 적어 주세요.
+          </p>
+
+          <div class="chips rg-examples" aria-label="예시 질문">
             <button
-              v-if="hasConversation"
+              v-for="example in exampleQuestions"
+              :key="example"
               type="button"
-              class="rg-reset-btn"
               :disabled="pending"
-              @click="resetConversation"
+              @click="selectExample(example)"
             >
-              새 대화
+              {{ example }}
             </button>
           </div>
 
           <div
-            ref="chatBodyRef"
-            class="rg-chat-body"
-            role="log"
-            aria-label="가이드 대화 내용"
-            aria-live="polite"
+            v-for="msg in messages"
+            :key="msg.id"
+            :class="msg.role === 'user' ? 'user rg-question' : 'note rg-reply'"
           >
-            <p class="rg-reply">
-              어떤 대회가 궁금하세요? 원하는 조건을 알려주시거나 비교할 대회 이름을 적어 주세요.
-            </p>
-
-            <div class="rg-examples" aria-label="예시 질문">
-              <button
-                v-for="example in exampleQuestions"
-                :key="example"
-                type="button"
-                :disabled="pending"
-                @click="selectExample(example)"
-              >
-                {{ example }}
-              </button>
-            </div>
-
-            <div
-              v-for="msg in messages"
-              :key="msg.id"
-              :class="msg.role === 'user' ? 'rg-question' : 'rg-reply'"
-            >
-              <p>{{ msg.text }}</p>
-            </div>
-
-            <div v-if="pending" class="rg-reply rg-loading" aria-busy="true">
-              <span class="rg-dots" aria-hidden="true">
-                <i></i><i></i><i></i>
-              </span>
-              <span>답변을 준비하고 있어요…</span>
-            </div>
+            <p v-if="msg.role === 'user'">{{ msg.text }}</p>
+            <div v-else class="rg-markdown" v-html="renderMarkdown(msg.text)"></div>
           </div>
 
-          <div v-if="errorMessage" class="rg-error" role="alert">
-            <p>{{ errorMessage }}</p>
-            <button
-              type="button"
-              class="rg-retry-btn"
+          <div v-if="pending" class="note rg-reply rg-loading" aria-busy="true">
+            <span class="rg-dots" aria-hidden="true">
+              <i></i><i></i><i></i>
+            </span>
+            <span>답변을 준비하고 있어요…</span>
+          </div>
+        </div>
+
+        <div v-if="errorMessage" class="rg-error" role="alert">
+          <p>{{ errorMessage }}</p>
+          <button
+            type="button"
+            class="rg-retry-btn"
+            :disabled="pending"
+            @click="retryLastQuestion"
+          >
+            다시 시도
+          </button>
+        </div>
+
+        <form class="rg-composer" @submit.prevent="submitQuestion">
+          <label class="sr-only" for="guide-question">AI 가이드에게 보낼 질문</label>
+          <div class="rg-input-box" :class="{ 'is-disabled': pending }">
+            <textarea
+              id="guide-question"
+              ref="inputRef"
+              v-model="question"
+              rows="2"
+              :maxlength="MAX_LENGTH"
               :disabled="pending"
-              @click="retryLastQuestion"
-            >
-              다시 시도
+              :placeholder="lastExchange ? '이어서 궁금한 점을 물어보세요' : '예: 풍경이 좋은 경주 10km 대회 추천해줘'"
+              @keydown="handleKeydown"
+            ></textarea>
+            <button type="submit" class="btn primary" :disabled="isSendDisabled">
+              {{ pending ? '확인 중…' : '보내기' }}
             </button>
           </div>
+          <div class="rg-composer-meta">
+            <small class="rg-hint">
+              {{ lastExchange?.conversationId && (recommendations.length || reviewPicks?.length)
+                ? '추천 순서로 물어보세요. 예: 첫 번째 대회 후기 알려줘'
+                : '새 대화를 시작하면 이전 대화는 책갈피에 남아요.' }}
+            </small>
+            <small class="rg-counter" :class="{ 'is-limit': charCount >= MAX_LENGTH }">
+              {{ charCount }} / {{ MAX_LENGTH }}
+            </small>
+          </div>
+        </form>
+      </section>
 
-          <form class="rg-composer" @submit.prevent="submitQuestion">
-            <label class="sr-only" for="guide-question">AI 가이드에게 보낼 질문</label>
-            <div class="rg-input-box" :class="{ 'is-disabled': pending }">
-              <textarea
-                id="guide-question"
-                ref="inputRef"
-                v-model="question"
-                rows="2"
-                :maxlength="MAX_LENGTH"
-                :disabled="pending"
-                :placeholder="lastExchange ? '이어서 궁금한 점을 물어보세요' : '예: 풍경이 좋은 경주 10km 대회 추천해줘'"
-                @keydown="handleKeydown"
-              ></textarea>
-              <button type="submit" :disabled="isSendDisabled">
-                {{ pending ? '확인 중…' : '보내기' }}
-              </button>
-            </div>
-            <div class="rg-composer-meta">
-              <small class="rg-hint">
-                {{ lastExchange?.conversationId && (recommendations.length || reviewPicks?.length)
-                  ? '추천 순서로 물어보세요. 예: 첫 번째 대회 후기 알려줘'
-                  : '새 대화를 시작하면 이전 대화는 책갈피에 남아요.' }}
-              </small>
-              <small class="rg-counter" :class="{ 'is-limit': charCount >= MAX_LENGTH }">
-                {{ charCount }} / {{ MAX_LENGTH }}
-              </small>
-            </div>
-          </form>
-        </section>
+      <section class="rg-results" aria-labelledby="results-title">
+        <div class="guide-title rg-results-head">
+          <div>
+            <h2 id="results-title">{{ resultTitle }}</h2>
+            <small>{{ resultSubtitle }}</small>
+          </div>
+          <span
+            class="rg-status-pill"
+            :class="{ 'is-active': showingReviews || reviewPicks?.length || recommendations.length > 0 }"
+          >
+            {{ resultBadgeText }}
+          </span>
+        </div>
 
-        <aside class="rg-panel rg-results" aria-labelledby="results-title">
-          <header class="rg-results-head">
-            <div>
-              <h2 id="results-title">{{ resultTitle }}</h2>
-              <small>{{ resultSubtitle }}</small>
-            </div>
-            <span class="rg-status-pill" :class="{ 'is-active': showingReviews || reviewPicks?.length || recommendations.length > 0 }">
-              {{ resultBadgeText }}
-            </span>
-          </header>
+        <div v-if="pending" class="rg-result-state">
+          <article class="rg-guide-card rg-featured">
+            <span class="rg-tag">보낸 질문</span>
+            <h3>“{{ activeQuestion }}”</h3>
+            <p class="rg-guide-text">
+              후기 분석이나 대회 비교에는 시간이 조금 더 걸릴 수 있어요.
+            </p>
+          </article>
+        </div>
 
-          <div v-if="pending" class="rg-result-state">
-            <article class="rg-guide-card rg-featured">
-              <span class="rg-tag">보낸 질문</span>
-              <h3>“{{ activeQuestion }}”</h3>
-              <p class="rg-guide-text">
-                후기 분석이나 대회 비교에는 시간이 조금 더 걸릴 수 있어요.
+        <div v-else-if="comparing" class="rg-result-state">
+          <div class="rg-compare" role="region" aria-label="마라톤 대회 비교표" tabindex="0">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">대회</th>
+                  <th v-for="{ marathon } in reviewCards" :key="marathon.marathonId" scope="col">
+                    <RouterLink class="rg-card-title-link" :to="`/marathons/${marathon.marathonId}`">
+                      {{ marathon.name }} ↗
+                    </RouterLink>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">개최일</th>
+                  <td v-for="{ marathon } in reviewCards" :key="marathon.marathonId">
+                    {{ formatShortDate(marathon.eventDate) || '미정' }}
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">장소</th>
+                  <td v-for="{ marathon } in reviewCards" :key="marathon.marathonId">
+                    {{ marathon.location || '정보 없음' }}
+                  </td>
+                </tr>
+                <tr v-for="course in comparisonCourses" :key="course">
+                  <th scope="row">{{ course }}</th>
+                  <td v-for="card in reviewCards" :key="card.marathon.marathonId">
+                    {{ comparisonPrice(card, course) }}
+                  </td>
+                </tr>
+                <tr class="rg-compare-count">
+                  <th scope="row">러너 후기</th>
+                  <td v-for="{ marathon, reviews, message } in reviewCards" :key="marathon.marathonId">
+                    <template v-if="!reviews">{{ message || '조회 실패' }}</template>
+                    <template v-else-if="!reviews.reviewCount">후기 없음</template>
+                    <template v-else>{{ reviews.reviewCount }}건{{ reviews.reviewCount <= 2 ? ' · 소수 의견' : '' }}</template>
+                  </td>
+                </tr>
+                <tr v-for="topic in comparisonTopics" :key="topic">
+                  <th scope="row">{{ topic }}</th>
+                  <td v-for="card in reviewCards" :key="card.marathon.marathonId">
+                    <span :data-rating="card.topics?.[topic]">{{ card.topics?.[topic] || '정보 부족' }}</span>
+                  </td>
+                </tr>
+                <tr v-for="(label, key) in opinionLabels" :key="key">
+                  <th scope="row">{{ label }}</th>
+                  <td v-for="{ marathon, reviews } in reviewCards" :key="marathon.marathonId">
+                    <ul v-if="reviews?.[key]?.length">
+                      <li v-for="point in reviews[key]" :key="point">{{ point }}</li>
+                    </ul>
+                    <template v-else>정보 부족</template>
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">자세히</th>
+                  <td v-for="{ marathon } in reviewCards" :key="marathon.marathonId">
+                    <RouterLink class="rg-detail-link" :to="`/marathons/${marathon.marathonId}/reviews`">
+                      전체 리뷰 →
+                    </RouterLink>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="rg-meta">
+            주제별 평가는 대회 전체 후기 요약에서 관련 키워드를 찾아 분류했어요. 정보 부족은 평가 근거가 없다는 뜻이에요.
+          </p>
+        </div>
+
+        <div v-else-if="showingPicks" class="rg-result-state">
+          <div v-if="!reviewPicks.length" class="rg-empty">
+            <strong>분석된 후기에서 조건에 맞는 근거를 찾지 못했어요.</strong>
+            <p>지역이나 코스 범위를 넓히거나 다른 관심사를 물어보세요.</p>
+          </div>
+          <article
+            v-for="(pick, index) in reviewPicks"
+            :key="pick.marathonId"
+            class="rg-guide-card rg-featured rg-review"
+          >
+            <div class="rg-card-top">
+              <span class="rg-tag">{{ pick.unconfirmed?.length ? '일부 조건 확인' : '후기 기반 추천' }}</span>
+              <span class="rg-meta">대회 후기 {{ pick.reviewCount }}건</span>
+            </div>
+            <h3>{{ index + 1 }}. {{ pick.name }}</h3>
+            <p class="rg-meta">{{ [formatShortDate(pick.startDate), pick.region].filter(Boolean).join(' · ') }}</p>
+            <p v-if="pick.reviewCount <= 2" class="rg-meta">소수의 참가 후기를 참고했어요.</p>
+            <strong>추천 이유</strong>
+            <ul><li v-for="reason in pick.reasons" :key="reason">{{ reason }}</li></ul>
+            <template v-if="pick.cautions?.length">
+              <strong>참가 전 참고할 점</strong>
+              <ul><li v-for="point in pick.cautions" :key="point">{{ point }}</li></ul>
+            </template>
+            <p v-if="pick.unconfirmed?.length" class="rg-meta">
+              긍정적인 평가를 확인하지 못한 항목 · {{ pick.unconfirmed.join(', ') }}
+            </p>
+            <div class="rg-card-actions">
+              <RouterLink class="rg-detail-link" :to="`/marathons/${pick.marathonId}`">대회 상세 보기 →</RouterLink>
+              <RouterLink class="rg-detail-link" :to="`/marathons/${pick.marathonId}/reviews`">전체 리뷰 보기 →</RouterLink>
+            </div>
+          </article>
+        </div>
+
+        <div v-else-if="showingReviews" class="rg-result-state">
+          <article
+            v-for="{ marathon, reviews, message } in reviewCards"
+            :key="marathon.marathonId"
+            class="rg-guide-card rg-featured rg-review"
+          >
+            <h3>
+              <RouterLink class="rg-card-title-link" :to="`/marathons/${marathon.marathonId}`">
+                {{ marathon.name }}
+              </RouterLink>
+            </h3>
+            <p class="rg-meta">{{ [formatShortDate(marathon.eventDate), marathon.location].filter(Boolean).join(' · ') }}</p>
+            <p v-if="!reviews">{{ message || '리뷰 요약을 불러오지 못했어요.' }}</p>
+            <p v-else-if="!reviews.reviewCount">아직 분석할 러너 후기가 없어요.</p>
+            <template v-else>
+              <p>{{ reviews.summary }}</p>
+              <p v-if="reviews.reviewCount <= 2" class="rg-meta">
+                후기 {{ reviews.reviewCount }}건을 바탕으로 한 소수의 의견이에요.
               </p>
-            </article>
-          </div>
-
-          <div v-else-if="comparing" class="rg-result-state">
-            <div class="rg-compare" role="region" aria-label="마라톤 대회 비교표" tabindex="0">
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">대회</th>
-                    <th v-for="{ marathon } in reviewCards" :key="marathon.marathonId" scope="col">
-                      <RouterLink class="rg-card-title-link" :to="`/marathons/${marathon.marathonId}`">
-                        {{ marathon.name }} ↗
-                      </RouterLink>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <th scope="row">개최일</th>
-                    <td v-for="{ marathon } in reviewCards" :key="marathon.marathonId">{{ formatShortDate(marathon.eventDate) || '미정' }}</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">장소</th>
-                    <td v-for="{ marathon } in reviewCards" :key="marathon.marathonId">{{ marathon.location || '정보 없음' }}</td>
-                  </tr>
-                  <tr v-for="course in comparisonCourses" :key="course">
-                    <th scope="row">{{ course }}</th>
-                    <td v-for="card in reviewCards" :key="card.marathon.marathonId">{{ comparisonPrice(card, course) }}</td>
-                  </tr>
-                  <tr class="rg-compare-count">
-                    <th scope="row">러너 후기</th>
-                    <td v-for="{ marathon, reviews, message } in reviewCards" :key="marathon.marathonId">
-                      <template v-if="!reviews">{{ message || '조회 실패' }}</template>
-                      <template v-else-if="!reviews.reviewCount">후기 없음</template>
-                      <template v-else>{{ reviews.reviewCount }}건{{ reviews.reviewCount <= 2 ? ' · 소수 의견' : '' }}</template>
-                    </td>
-                  </tr>
-                  <tr v-for="topic in comparisonTopics" :key="topic">
-                    <th scope="row">{{ topic }}</th>
-                    <td v-for="card in reviewCards" :key="card.marathon.marathonId">
-                      <span :data-rating="card.topics?.[topic]">{{ card.topics?.[topic] || '정보 부족' }}</span>
-                    </td>
-                  </tr>
-                  <tr v-for="(label, key) in opinionLabels" :key="key">
-                    <th scope="row">{{ label }}</th>
-                    <td v-for="{ marathon, reviews } in reviewCards" :key="marathon.marathonId">
-                      <ul v-if="reviews?.[key]?.length">
-                        <li v-for="point in reviews[key]" :key="point">{{ point }}</li>
-                      </ul>
-                      <template v-else>정보 부족</template>
-                    </td>
-                  </tr>
-                  <tr>
-                    <th scope="row">자세히</th>
-                    <td v-for="{ marathon } in reviewCards" :key="marathon.marathonId">
-                      <RouterLink class="rg-detail-link" :to="`/marathons/${marathon.marathonId}/reviews`">전체 리뷰 →</RouterLink>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+              <div v-for="(label, key) in opinionLabels" :key="key">
+                <template v-if="reviews[key]?.length">
+                  <strong>{{ label }}</strong>
+                  <ul><li v-for="point in reviews[key]" :key="point">{{ point }}</li></ul>
+                </template>
+              </div>
+            </template>
+            <div class="rg-card-actions">
+              <RouterLink class="rg-detail-link" :to="`/marathons/${marathon.marathonId}`">대회 상세 보기 →</RouterLink>
+              <RouterLink class="rg-detail-link" :to="`/marathons/${marathon.marathonId}/reviews`">전체 리뷰 보기 →</RouterLink>
             </div>
-            <p class="rg-meta">주제별 평가는 대회 전체 후기 요약에서 관련 키워드를 찾아 분류했어요. 정보 부족은 평가 근거가 없다는 뜻이에요.</p>
-          </div>
+          </article>
+        </div>
 
-          <div v-else-if="showingPicks" class="rg-result-state">
-            <div v-if="!reviewPicks.length" class="rg-empty">
-              <strong>분석된 후기에서 조건에 맞는 근거를 찾지 못했어요.</strong>
-              <p>지역이나 코스 범위를 넓히거나 다른 관심사를 물어보세요.</p>
-            </div>
-            <article v-for="(pick, index) in reviewPicks" :key="pick.marathonId" class="rg-guide-card rg-featured rg-review">
+        <div v-else-if="recommendations.length > 0" class="rg-result-state">
+          <div class="rg-card-list">
+            <article
+              v-for="(item, index) in recommendations"
+              :key="`${item.marathonId}-${item.courseId ?? index}`"
+              class="rg-guide-card"
+              :class="{ 'rg-featured': index === 0 }"
+            >
               <div class="rg-card-top">
-                <span class="rg-tag">{{ pick.unconfirmed?.length ? '일부 조건 확인' : '후기 기반 추천' }}</span>
-                <span class="rg-meta">대회 후기 {{ pick.reviewCount }}건</span>
+                <span class="rg-tag">{{ cardTag(item, index) }}</span>
+                <span v-if="shouldShowCardPrice(item)" class="rg-price">
+                  {{ formatPrice(item.price) }}
+                </span>
               </div>
-              <h3>{{ index + 1 }}. {{ pick.name }}</h3>
-              <p class="rg-meta">{{ [formatShortDate(pick.startDate), pick.region].filter(Boolean).join(' · ') }}</p>
-              <p v-if="pick.reviewCount <= 2" class="rg-meta">소수의 참가 후기를 참고했어요.</p>
-              <strong>추천 이유</strong>
-              <ul><li v-for="reason in pick.reasons" :key="reason">{{ reason }}</li></ul>
-              <template v-if="pick.cautions?.length">
-                <strong>참가 전 참고할 점</strong>
-                <ul><li v-for="point in pick.cautions" :key="point">{{ point }}</li></ul>
-              </template>
-              <p v-if="pick.unconfirmed?.length" class="rg-meta">
-                긍정적인 평가를 확인하지 못한 항목 · {{ pick.unconfirmed.join(', ') }}
-              </p>
-              <div class="rg-card-actions">
-                <RouterLink class="rg-detail-link" :to="`/marathons/${pick.marathonId}`">대회 상세 보기 →</RouterLink>
-                <RouterLink class="rg-detail-link" :to="`/marathons/${pick.marathonId}/reviews`">전체 리뷰 보기 →</RouterLink>
-              </div>
-            </article>
-          </div>
-
-          <div v-else-if="showingReviews" class="rg-result-state">
-            <article v-for="{ marathon, reviews, message } in reviewCards"
-              :key="marathon.marathonId" class="rg-guide-card rg-featured rg-review">
               <h3>
-                <RouterLink class="rg-card-title-link" :to="`/marathons/${marathon.marathonId}`">
-                  {{ marathon.name }}
+                <RouterLink
+                  class="rg-card-title-link"
+                  :to="`/marathons/${item.marathonId}`"
+                >
+                  {{ index + 1 }}. {{ item.name }}
                 </RouterLink>
               </h3>
-              <p class="rg-meta">{{ [formatShortDate(marathon.eventDate), marathon.location].filter(Boolean).join(' · ') }}</p>
-              <p v-if="!reviews">{{ message || '리뷰 요약을 불러오지 못했어요.' }}</p>
-              <p v-else-if="!reviews.reviewCount">아직 분석할 러너 후기가 없어요.</p>
-              <template v-else>
-                <p>{{ reviews.summary }}</p>
-                <p v-if="reviews.reviewCount <= 2" class="rg-meta">후기 {{ reviews.reviewCount }}건을 바탕으로 한 소수의 의견이에요.</p>
-                <div v-for="(label, key) in opinionLabels" :key="key">
-                  <template v-if="reviews[key]?.length">
-                    <strong>{{ label }}</strong>
-                    <ul><li v-for="point in reviews[key]" :key="point">{{ point }}</li></ul>
-                  </template>
-                </div>
-              </template>
+              <p v-if="cardMeta(item)" class="rg-meta">{{ cardMeta(item) }}</p>
               <div class="rg-card-actions">
-                <RouterLink class="rg-detail-link" :to="`/marathons/${marathon.marathonId}`">대회 상세 보기 →</RouterLink>
-                <RouterLink class="rg-detail-link" :to="`/marathons/${marathon.marathonId}/reviews`">전체 리뷰 보기 →</RouterLink>
+                <RouterLink
+                  class="rg-detail-link"
+                  :to="`/marathons/${item.marathonId}`"
+                >
+                  {{ isCourseMode ? '대회 상세 보기 →' : '전체 종목·상세 보기 →' }}
+                </RouterLink>
               </div>
             </article>
           </div>
+        </div>
 
-          <div v-else-if="recommendations.length > 0" class="rg-result-state">
-            <div class="rg-card-list">
-              <article
-                v-for="(item, index) in recommendations"
-                :key="`${item.marathonId}-${item.courseId ?? index}`"
-                class="rg-guide-card"
-                :class="{ 'rg-featured': index === 0 }"
-              >
-                <div class="rg-card-top">
-                  <span class="rg-tag">{{ cardTag(item, index) }}</span>
-                  <span v-if="shouldShowCardPrice(item)" class="rg-price">
-                    {{ formatPrice(item.price) }}
-                  </span>
-                </div>
-                <h3>
-                  <RouterLink
-                    class="rg-card-title-link"
-                    :to="`/marathons/${item.marathonId}`"
-                  >
-                    {{ index + 1 }}. {{ item.name }}
-                  </RouterLink>
-                </h3>
-                <p v-if="cardMeta(item)" class="rg-meta">{{ cardMeta(item) }}</p>
-                <div class="rg-card-actions">
-                  <RouterLink
-                    class="rg-detail-link"
-                    :to="`/marathons/${item.marathonId}`"
-                  >
-                    {{ isCourseMode ? '대회 상세 보기 →' : '전체 종목·상세 보기 →' }}
-                  </RouterLink>
-                </div>
-              </article>
-            </div>
+        <div v-else-if="lastExchange && appliedCriteria" class="rg-result-state">
+          <div class="rg-empty">
+            <strong>조건에 맞는 대회를 찾지 못했어요</strong>
+            <p>지역, 개최일, 코스, 참가비 조건을 조금 넓혀 다시 물어보세요.</p>
           </div>
 
-          <div v-else-if="lastExchange && appliedCriteria" class="rg-result-state">
-            <div class="rg-empty">
-              <strong>조건에 맞는 대회를 찾지 못했어요</strong>
-              <p>지역, 개최일, 코스, 참가비 조건을 조금 넓혀 다시 물어보세요.</p>
-            </div>
+          <div class="note rg-guide-note">
+            <p>다른 러너들이 남긴 대회 후기를 둘러볼 수도 있어요.</p>
+            <RouterLink class="rg-community-link" to="/community">
+              여행기에서 러너 후기 보기 →
+            </RouterLink>
+          </div>
+        </div>
 
-            <div class="rg-guide-note">
-              <p>다른 러너들이 남긴 대회 후기를 둘러볼 수도 있어요.</p>
-              <RouterLink class="rg-community-link" to="/community">
-                커뮤니티에서 러너 후기 보기 →
-              </RouterLink>
-            </div>
+        <div v-else-if="lastExchange" class="rg-result-state">
+          <div class="rg-empty">
+            가이드의 답변을 확인하고 궁금한 점을 더 물어보세요.
           </div>
 
-          <div v-else-if="lastExchange" class="rg-result-state">
-            <div class="rg-empty">
-              가이드의 답변을 확인하고 궁금한 점을 더 물어보세요.
-            </div>
+          <div class="rg-criteria-box">
+            <p class="rg-criteria-title">이렇게 물어보세요</p>
+            <dl class="rg-criteria-list">
+              <div v-for="item in guideCriteria" :key="item.label">
+                <dt>{{ item.label }}</dt>
+                <dd>{{ item.text }}</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
 
-            <div class="rg-criteria-box">
-              <p class="rg-criteria-title">이렇게 물어보세요</p>
-              <dl class="rg-criteria-list">
-                <div v-for="item in guideCriteria" :key="item.label">
-                  <dt>{{ item.label }}</dt>
-                  <dd>{{ item.text }}</dd>
-                </div>
-              </dl>
-            </div>
+        <div v-else-if="errorMessage" class="rg-result-state">
+          <div class="rg-empty rg-empty-error">
+            <strong>답변을 받지 못했어요</strong>
+            <p>입력한 질문은 그대로 남아 있어요. 잠시 후 다시 시도해 주세요.</p>
+          </div>
+        </div>
+
+        <div v-else class="rg-result-state">
+          <div class="guide-empty rg-empty">
+            <span class="kicker">Guide Selection</span>
+            <p>질문에 따라 추천 대회, 후기 요약, 비교표가 여기에 표시돼요.</p>
           </div>
 
-          <div v-else-if="errorMessage" class="rg-result-state">
-            <div class="rg-empty rg-empty-error">
-              <strong>답변을 받지 못했어요</strong>
-              <p>입력한 질문은 그대로 남아 있어요. 잠시 후 다시 시도해 주세요.</p>
-            </div>
+          <div class="rg-criteria-box">
+            <p class="rg-criteria-title">이렇게 물어보세요</p>
+            <dl class="rg-criteria-list">
+              <div v-for="item in guideCriteria" :key="item.label">
+                <dt>{{ item.label }}</dt>
+                <dd>{{ item.text }}</dd>
+              </div>
+            </dl>
           </div>
-
-          <div v-else class="rg-result-state">
-            <div class="rg-empty">
-              질문에 따라 추천 대회, 후기 요약, 비교표가 여기에 표시돼요.
-            </div>
-
-            <div class="rg-criteria-box">
-              <p class="rg-criteria-title">이렇게 물어보세요</p>
-              <dl class="rg-criteria-list">
-                <div v-for="item in guideCriteria" :key="item.label">
-                  <dt>{{ item.label }}</dt>
-                  <dd>{{ item.text }}</dd>
-                </div>
-              </dl>
-            </div>
-          </div>
-        </aside>
-      </div>
-
-      <footer class="rg-book-bottom">
-        <span>{{ PAGE_TITLE }}</span>
-        <span>Race Guide</span>
-      </footer>
-    </main>
+        </div>
+      </section>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.rg-shell {
-  --rg-ink: #19191a;
-  --rg-paper: #faf9f7;
-  --rg-line: #d9d8d6;
-  --rg-muted: #555453;
-  --rg-red: #d50818;
-  --rg-red-deep: #b81120;
-  --rg-dark: #19191a;
-
-  min-height: 100vh;
-  padding-bottom: 52px;
-  color: var(--rg-ink);
-  font: 15px/1.55 'Noto Sans KR', 'DM Sans', 'Segoe UI', 'Malgun Gothic', sans-serif;
-  background: radial-gradient(ellipse at 50% -10%, #363639, #242426 62%, #1d1d1f);
-}
-
-.rg-shell *,
-.rg-shell *::before,
-.rg-shell *::after {
-  box-sizing: border-box;
-}
-
-.rg-shell button:focus-visible,
-.rg-shell textarea:focus-visible,
-.rg-shell a:focus-visible {
-  outline: 2px solid var(--rg-red-deep);
-  outline-offset: 2px;
-}
-
-.rg-header {
-  background: transparent;
-  color: #faf9f7;
-}
-
-.rg-nav {
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 18px 24px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-}
-
-.rg-brand {
-  font-size: 24px;
-  font-weight: 900;
-  letter-spacing: -0.08em;
-  color: #faf9f7;
-  display: inline-flex;
-  align-items: baseline;
-  gap: 9px;
-  white-space: nowrap;
-}
-
-.rg-brand i {
-  color: #ff5963;
-  font: italic 14px Georgia, serif;
-  letter-spacing: 0;
-}
-
-.rg-links {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  font-size: 13px;
-}
-
-.rg-links a {
-  color: #ecebe9;
-  border-bottom: 1px solid #747478;
-  padding-bottom: 2px;
-  transition: color 0.15s ease, border-color 0.15s ease;
-}
-
-.rg-links a:hover {
-  color: #ff6972;
-  border-color: #ff6972;
-}
-
-.rg-current {
-  color: #faf9f7;
-  font-size: 13px;
-  font-weight: 800;
-  border-bottom: 2px solid var(--rg-red);
-  padding-bottom: 2px;
-  white-space: nowrap;
-}
-
-.rg-book {
-  position: relative;
-  isolation: isolate;
-  max-width: 1072px;
-  width: calc(100% - 42px);
-  margin: 4px auto 0;
-  padding: 25px 28px 22px;
-  background: var(--rg-paper);
-  border-radius: 3px;
-  box-shadow:
-    0 0 0 7px #131315,
-    0 0 0 8px #515155,
-    0 17px 0 -5px #aaa8a3,
-    0 27px 43px #080809bd;
-}
-
-.rg-hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 17px;
-  padding: 24px 14px;
-  border-top: 2px solid var(--rg-red);
-  border-bottom: 1px solid var(--rg-line);
-}
-
-.rg-hero-copy p,
-.rg-hero-copy h1 {
-  margin: 0;
-}
-
-.rg-eyebrow {
-  color: var(--rg-red-deep);
-  font: italic 22px Georgia, serif;
-}
-
-.rg-hero-copy h1 {
-  font-size: clamp(30px, 5vw, 52px);
-  font-weight: 900;
-  letter-spacing: -0.08em;
-  line-height: 1.15;
-  margin: 8px 0 10px;
-  color: var(--rg-ink);
-  word-break: keep-all;
-}
-
-.rg-hero-desc {
-  color: var(--rg-muted);
-  font-size: 14px;
-  word-break: keep-all;
-}
-
-.rg-seal {
-  display: grid;
-  place-content: center;
-  width: 82px;
-  aspect-ratio: 1;
-  margin: 5px;
-  border: 2px solid var(--rg-red-deep);
-  outline: 1px dotted var(--rg-red-deep);
-  outline-offset: 4px;
-  border-radius: 50%;
-  color: var(--rg-red-deep);
-  transform: rotate(-11deg);
-  font: italic 17px/1.05 Georgia, serif;
-  text-align: center;
-  user-select: none;
-}
-
 .rg-bookmarks {
   display: flex;
-  align-items: flex-end;
-  gap: 12px;
-  margin-top: 14px;
-  padding: 0 2px;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
 }
 
 .rg-bookmarks-label {
-  flex: none;
-  padding-bottom: 9px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
+  color: var(--red);
   letter-spacing: 0.04em;
-  color: var(--rg-muted);
 }
 
 .rg-bookmark-list {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: 6px;
   flex-wrap: wrap;
   flex: 1;
-  min-width: 0;
 }
 
 .rg-bookmark-tab {
-  position: relative;
   display: inline-flex;
   align-items: center;
-  background: #efede8;
-  border: 1px solid #d5d2cc;
-  border-bottom: 0;
-  border-radius: 3px 3px 0 0;
-  color: var(--rg-muted);
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-}
-
-.rg-bookmark-tab:hover {
-  background: #f7f1f0;
-  color: var(--rg-ink);
+  border: 1px solid #ab9876;
+  background: var(--paper-bright);
+  font-size: 12px;
 }
 
 .rg-bookmark-tab.is-active {
-  background: #fefdfb;
-  color: var(--rg-ink);
-  border-color: #c9c7c4;
-  border-top: 2px solid var(--rg-red);
-  margin-bottom: -1px;
-  padding-bottom: 1px;
-  z-index: 1;
+  background: var(--pine);
+  border-color: var(--pine);
+  color: #fff;
 }
 
 .rg-bookmark-btn {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 7px 8px 8px 10px;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font-size: 12px;
+  gap: 6px;
+  padding: 5px 8px;
   font-weight: 700;
-  white-space: nowrap;
+}
+
+.rg-bookmark-tab.is-active .rg-bookmark-btn:hover,
+.rg-bookmark-tab.is-active .rg-bookmark-close:hover {
+  color: #f4d39a;
 }
 
 .rg-ribbon {
-  width: 8px;
-  height: 12px;
-  flex: none;
-  background: #c9a7aa;
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
-  transition: background 0.15s ease;
+  width: 6px;
+  height: 10px;
+  background: var(--red);
+  display: inline-block;
 }
 
 .rg-bookmark-tab.is-active .rg-ribbon {
-  background: var(--rg-red);
-}
-
-.rg-bookmark-title {
-  max-width: 150px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  background: #e5ba77;
 }
 
 .rg-bookmark-count {
-  font-size: 10px;
-  font-weight: 800;
-  color: var(--rg-red-deep);
-  background: #f7e9ea;
-  padding: 1px 5px;
-  border-radius: 2px;
-  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  opacity: 0.85;
 }
 
 .rg-bookmark-close {
-  border: 0;
-  background: transparent;
-  color: #8a8682;
-  padding: 6px 8px 7px 2px;
+  padding: 5px 7px 5px 2px;
   font-size: 14px;
   line-height: 1;
-}
-
-.rg-bookmark-close:hover:enabled {
-  color: var(--rg-red);
+  opacity: 0.7;
 }
 
 .rg-bookmark-new {
-  padding: 7px 11px 8px;
-  background: transparent;
-  border: 1px dashed #c8c4be;
-  border-bottom: 0;
-  border-radius: 3px 3px 0 0;
-  color: var(--rg-muted);
+  padding: 5px 10px;
+  border: 1px dashed #ab9876;
   font-size: 12px;
   font-weight: 700;
-  white-space: nowrap;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  color: var(--muted);
 }
 
-.rg-bookmark-new:hover:enabled {
-  background: #f7f1f0;
-  border-color: #d0a8ac;
-  color: var(--rg-red-deep);
-}
-
-.rg-bookmark-new.is-active {
-  background: #fefdfb;
-  border-style: solid;
-  border-color: #c9c7c4;
-  border-top: 2px solid var(--rg-red);
-  color: var(--rg-red-deep);
-  margin-bottom: -1px;
-  padding-bottom: 9px;
-  z-index: 1;
-}
-
-.rg-bookmarks + .rg-grid {
-  margin-top: 0;
-}
-
-.rg-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
-  margin-top: 16px;
-  border-block: 1px solid var(--rg-line);
-}
-
-.rg-panel {
-  min-width: 0;
+.rg-bookmark-new.is-active,
+.rg-bookmark-new:hover {
+  border-color: var(--red);
+  color: var(--red);
 }
 
 .rg-chat {
   display: flex;
   flex-direction: column;
-  min-height: 460px;
-  background: linear-gradient(90deg, #fefdfb 0 95%, #efeeeb);
-  border-right: 1px solid #c9c7c4;
 }
 
-.rg-panel-head {
-  padding: 18px 22px;
-  border-bottom: 1px solid #e6e4e0;
-  display: flex;
-  align-items: center;
-  gap: 11px;
-}
-
-.rg-mark {
-  display: grid;
-  place-items: center;
-  width: 35px;
-  height: 35px;
-  flex: none;
-  background: var(--rg-red-deep);
-  color: #fff;
-  border-radius: 2px;
-  font-style: italic;
-  font-family: Arial, sans-serif;
-  font-weight: 900;
-  letter-spacing: -0.06em;
-  padding-right: 2px;
+.rg-chat-head {
+  width: 100%;
 }
 
 .rg-panel-title {
+  flex: 1;
   min-width: 0;
 }
 
-.rg-panel-title h2 {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  color: var(--rg-ink);
-}
-
-.rg-panel-title small {
-  color: var(--rg-muted);
-  font-size: 12px;
-}
-
 .rg-reset-btn {
-  margin-left: auto;
-  padding: 5px 10px;
-  background: #fff;
-  border: 1px solid var(--rg-line);
-  border-radius: 2px;
-  color: var(--rg-muted);
   font-size: 12px;
   font-weight: 700;
+  color: var(--red);
+  border-bottom: 1px solid var(--red);
   white-space: nowrap;
 }
 
-.rg-reset-btn:hover:enabled {
-  border-color: var(--rg-red-deep);
-  color: var(--rg-red-deep);
-  background: #f8f2f1;
-}
-
 .rg-chat-body {
-  padding: 20px 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
   flex: 1;
-  max-height: 430px;
+  max-height: 460px;
   overflow-y: auto;
-  overscroll-behavior: contain;
+  padding: 8px 2px;
 }
 
-.rg-reply,
-.rg-question {
-  margin: 0;
-  padding: 12px 15px;
-  max-width: 94%;
-  font-size: 14px;
-  line-height: 1.62;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  word-break: keep-all;
-}
-
-.rg-reply p,
 .rg-question p {
   margin: 0;
-}
-
-.rg-reply {
-  align-self: flex-start;
-  background: #f2eeeb;
-  border-left: 2px solid var(--rg-red);
-  color: var(--rg-ink);
-}
-
-.rg-question {
-  align-self: flex-end;
-  background: #252527;
+  white-space: pre-wrap;
   color: #fff;
 }
 
+.rg-markdown {
+  line-height: 1.65;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+.rg-markdown :deep(> :first-child) {
+  margin-top: 0;
+}
+
+.rg-markdown :deep(> :last-child) {
+  margin-bottom: 0;
+}
+
+.rg-markdown :deep(p) {
+  margin: 0 0 8px;
+  white-space: normal;
+}
+
+.rg-markdown :deep(strong) {
+  font-weight: 800;
+  color: var(--red-deep);
+  background: rgba(146, 46, 36, 0.08);
+  padding: 0 3px;
+  border-radius: 3px;
+}
+
+.rg-markdown :deep(ul),
+.rg-markdown :deep(ol) {
+  margin: 6px 0 8px;
+  padding-left: 18px;
+}
+
+.rg-markdown :deep(li) {
+  margin: 3px 0;
+}
+
+.rg-markdown :deep(h1),
+.rg-markdown :deep(h2),
+.rg-markdown :deep(h3),
+.rg-markdown :deep(h4) {
+  margin: 10px 0 4px;
+  font-size: 1em;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.rg-markdown :deep(code) {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(24, 21, 18, 0.08);
+  font-size: 0.92em;
+}
+
+.rg-markdown :deep(blockquote) {
+  margin: 6px 0;
+  padding-left: 10px;
+  border-left: 3px solid var(--red);
+  opacity: 0.9;
+}
+
+.rg-markdown :deep(a) {
+  color: var(--red);
+  text-decoration: underline;
+}
+
 .rg-loading {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 9px;
-  color: var(--rg-muted);
+  gap: 10px;
 }
 
 .rg-dots {
@@ -1364,260 +1134,219 @@ function resetConversation() {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--rg-red-deep);
-  opacity: 0.35;
+  background: var(--red);
   animation: rg-pulse 1.1s infinite ease-in-out;
 }
 
-.rg-dots i:nth-child(2) {
-  animation-delay: 0.18s;
-}
-
-.rg-dots i:nth-child(3) {
-  animation-delay: 0.36s;
-}
+.rg-dots i:nth-child(2) { animation-delay: 0.18s; }
+.rg-dots i:nth-child(3) { animation-delay: 0.36s; }
 
 @keyframes rg-pulse {
-  0%, 80%, 100% {
-    opacity: 0.28;
-    transform: scale(0.9);
-  }
-  40% {
-    opacity: 1;
-    transform: scale(1.1);
-  }
-}
-
-.rg-examples {
-  display: flex;
-  gap: 7px;
-  flex-wrap: wrap;
-}
-
-.rg-examples button {
-  border: 1px solid var(--rg-line);
-  background: #fff;
-  border-radius: 2px;
-  padding: 7px 11px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--rg-ink);
-  transition: background 0.15s ease, border-color 0.15s ease;
-}
-
-.rg-examples button:hover:enabled {
-  background: #f5edec;
-  border-color: #d0a8ac;
+  0%, 80%, 100% { opacity: 0.25; transform: scale(0.8); }
+  40% { opacity: 1; transform: scale(1); }
 }
 
 .rg-error {
-  margin: 0 22px 12px;
-  padding: 10px 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  background: #fdf2f2;
-  border: 1px solid #e6b8bc;
-  border-left: 3px solid var(--rg-red);
-  color: #8c111d;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border: 1px solid var(--red);
+  background: #f8e5e0;
+  color: var(--red);
   font-size: 13px;
 }
 
 .rg-error p {
-  margin: 0;
-  word-break: keep-all;
+  color: var(--red);
 }
 
 .rg-retry-btn {
-  flex: none;
-  padding: 5px 10px;
-  background: #fff;
-  border: 1px solid #c98a90;
-  border-radius: 2px;
-  color: #8c111d;
-  font-size: 12px;
   font-weight: 700;
+  color: var(--red);
+  border: 1px solid var(--red);
+  padding: 4px 10px;
+  white-space: nowrap;
 }
 
-.rg-retry-btn:hover:enabled {
-  background: #f8e5e7;
+.rg-retry-btn:hover {
+  background: var(--red);
+  color: #fff;
 }
 
 .rg-composer {
-  padding: 0 22px 18px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
 }
 
 .rg-input-box {
   display: flex;
-  align-items: flex-end;
-  gap: 10px;
-  padding: 7px 8px 7px 12px;
-  background: #fff;
-  border: 1px solid #bab8b4;
-  border-radius: 2px;
-  transition: border-color 0.15s ease;
-}
-
-.rg-input-box:focus-within {
-  border-color: var(--rg-red-deep);
-}
-
-.rg-input-box.is-disabled {
-  background: #f4f3f0;
+  align-items: stretch;
+  gap: 8px;
 }
 
 .rg-input-box textarea {
-  border: 0;
-  min-width: 0;
   flex: 1;
-  padding: 3px 0;
-  resize: none;
-  outline: 0;
-  font: inherit;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--rg-ink);
-  background: transparent;
-}
-
-.rg-input-box textarea::placeholder {
-  color: #807d7a;
+  min-height: 64px;
+  max-height: 140px;
+  padding: 10px 12px;
+  resize: vertical;
 }
 
 .rg-input-box button {
-  flex: none;
-  border: 0;
-  border-radius: 2px;
-  background: var(--rg-red-deep);
-  color: #fff;
-  padding: 9px 15px;
-  font-size: 13px;
-  font-weight: 700;
   white-space: nowrap;
-  transition: background 0.15s ease;
-}
-
-.rg-input-box button:hover:enabled {
-  background: var(--rg-red);
-}
-
-.rg-input-box button:disabled {
-  background: #ccc8c4;
-  color: #6b6865;
-  opacity: 1;
+  align-self: stretch;
 }
 
 .rg-composer-meta {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
   gap: 10px;
-  margin-top: 7px;
-}
-
-.rg-hint,
-.rg-counter {
-  color: var(--rg-muted);
+  margin-top: 6px;
   font-size: 12px;
-}
-
-.rg-counter {
-  flex: none;
-  font-variant-numeric: tabular-nums;
 }
 
 .rg-counter.is-limit {
-  color: var(--rg-red-deep);
+  color: var(--red);
   font-weight: 700;
 }
 
-.rg-results {
-  padding: 20px 22px;
-  background: linear-gradient(90deg, #eae9e6, var(--rg-paper) 6%);
-  display: flex;
-  flex-direction: column;
-}
-
 .rg-results-head {
-  display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  gap: 10px;
-  padding-bottom: 10px;
-  margin-bottom: 14px;
-  border-bottom: 1px solid var(--rg-line);
-}
-
-.rg-results-head h2 {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 800;
-  letter-spacing: -0.04em;
-}
-
-.rg-results-head small {
-  color: var(--rg-muted);
-  font-size: 12px;
 }
 
 .rg-status-pill {
-  font-weight: 800;
+  padding: 4px 10px;
+  border: 1px solid #ab9876;
   font-size: 12px;
-  color: var(--rg-muted);
-  padding: 3px 8px;
-  border: 1px solid var(--rg-line);
-  border-radius: 2px;
+  font-weight: 700;
+  color: var(--muted);
   white-space: nowrap;
 }
 
 .rg-status-pill.is-active {
-  color: var(--rg-red-deep);
-  border-color: #d9a4a9;
-  background: #f9eff0;
+  background: var(--pine);
+  border-color: var(--pine);
+  color: #fff;
 }
 
 .rg-result-state {
+  margin-top: 18px;
   display: flex;
   flex-direction: column;
   gap: 14px;
-  flex: 1;
+}
+
+.rg-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rg-guide-card {
+  max-width: none;
+  margin: 0;
+  padding: 16px 18px;
+  background: var(--paper-bright);
+  border: 1px solid var(--line);
+}
+
+.rg-guide-card.rg-featured {
+  border-left: 3px solid var(--red);
+}
+
+.rg-guide-card h3 {
+  margin: 6px 0 4px;
+  font-size: 18px;
+}
+
+.rg-guide-card p {
+  font-size: 14px;
+  line-height: 1.65;
+  margin: 6px 0;
+}
+
+.rg-guide-card ul {
+  margin: 4px 0 10px;
+  padding-left: 18px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.rg-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.rg-tag {
+  color: var(--red);
+  font-weight: 800;
+}
+
+.rg-price {
+  font-weight: 700;
+  color: var(--pine);
+}
+
+.rg-card-title-link:hover {
+  color: var(--red);
+  text-decoration: underline;
+}
+
+.rg-meta {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.rg-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.rg-detail-link,
+.rg-community-link {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--red);
 }
 
 .rg-empty {
   padding: 28px 16px;
-  border: 1px dashed #bdbab4;
   text-align: center;
-  color: var(--rg-muted);
-  font-size: 14px;
-  line-height: 1.6;
-  background: rgba(255, 255, 255, 0.45);
+  color: var(--muted);
 }
 
-.rg-empty-error strong {
+.rg-empty strong {
   display: block;
-  color: var(--rg-red-deep);
+  color: var(--ink);
   margin-bottom: 6px;
 }
 
-.rg-empty-error p {
-  margin: 0;
-  font-size: 13px;
+.rg-empty-error strong {
+  color: var(--red);
 }
 
 .rg-criteria-box {
-  padding: 15px;
-  border-top: 1px solid var(--rg-line);
-  border-bottom: 1px solid var(--rg-line);
-  background: #f6f4f0;
+  background: var(--paper-soft);
+  border-left: 3px solid var(--pine);
+  padding: 16px 18px;
 }
 
 .rg-criteria-title {
-  margin: 0 0 10px;
-  font-size: 12px;
   font-weight: 800;
-  color: var(--rg-red-deep);
-  letter-spacing: 0.02em;
+  font-size: 13px;
+  color: var(--pine);
+  margin-bottom: 10px;
 }
 
 .rg-criteria-list {
@@ -1626,307 +1355,79 @@ function resetConversation() {
   gap: 8px;
 }
 
-.rg-criteria-list div {
+.rg-criteria-list > div {
   display: grid;
-  grid-template-columns: 56px 1fr;
+  grid-template-columns: 44px 1fr;
   gap: 8px;
   font-size: 13px;
 }
 
 .rg-criteria-list dt {
   font-weight: 800;
-  color: var(--rg-ink);
+  color: var(--red);
 }
 
 .rg-criteria-list dd {
   margin: 0;
-  color: var(--rg-muted);
-  word-break: keep-all;
-}
-
-.rg-card-list {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  max-height: 490px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding-right: 2px;
-}
-
-.rg-guide-card {
-  padding: 13px 15px;
-  border-bottom: 1px solid var(--rg-line);
-}
-
-.rg-featured {
-  border-left: 2px solid var(--rg-red);
-  background: #f2eeeb;
-}
-
-.rg-card-top {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.rg-tag {
-  display: inline-block;
-  font-size: 11px;
-  font-weight: 800;
-  color: var(--rg-red-deep);
-}
-
-.rg-price {
-  flex: none;
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--rg-ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.rg-guide-card h3 {
-  margin: 5px 0 4px;
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  color: var(--rg-ink);
-  word-break: keep-all;
-}
-
-.rg-card-title-link:hover {
-  color: var(--rg-red-deep);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.rg-meta {
-  margin: 0;
-  font-size: 12px;
-  color: var(--rg-muted);
-}
-
-.rg-card-actions {
-  margin-top: 9px;
+  color: var(--ink);
 }
 
 .rg-compare {
-  overflow: auto;
-  max-height: 65vh;
-  border-bottom: 1px solid var(--rg-line);
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  background: var(--paper-bright);
 }
+
 .rg-compare table {
   width: 100%;
-  border-spacing: 0;
+  border-collapse: collapse;
   font-size: 13px;
-  line-height: 1.55;
-  text-align: left;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
 }
-.rg-compare :is(th, td) {
-  padding: 10px 8px;
-  border-bottom: 1px solid var(--rg-line);
+
+.rg-compare th,
+.rg-compare td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
   vertical-align: top;
 }
-.rg-compare th {
-  position: sticky;
-  background: #f2eeeb;
-  left: 0;
-  min-width: 72px;
-}
+
 .rg-compare thead th {
-  top: 0;
-  z-index: 1;
-  color: var(--rg-red-deep);
-}
-.rg-compare thead th:first-child { z-index: 2; }
-.rg-compare thead th:not(:first-child) { left: auto; min-width: 145px; }
-.rg-compare-count td { font-weight: 800; }
-.rg-compare ul { padding-left: 14px; margin: 0; }
-.rg-compare li + li { margin-top: 6px; }
-.rg-compare [data-rating="긍정"] { color: #196349; font-weight: 700; }
-.rg-compare [data-rating="아쉬움"] { color: var(--rg-red-deep); font-weight: 700; }
-
-.rg-review {
-  font-size: 14px;
-  line-height: 1.65;
-  overflow-wrap: anywhere;
+  background: var(--paper-soft);
+  font-family: var(--serif);
+  font-weight: 700;
 }
 
-.rg-review ul {
-  margin: 4px 0 12px;
-  padding-left: 18px;
+.rg-compare tbody th {
+  width: 82px;
+  color: var(--muted);
+  font-weight: 700;
+  white-space: nowrap;
 }
 
-.rg-review .rg-card-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  padding-top: 12px;
-  border-top: 1px solid var(--rg-line);
-}
-
-.rg-detail-link {
-  display: inline-block;
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--rg-red-deep);
-  border-bottom: 1px solid #dca4aa;
-  padding-bottom: 1px;
-}
-
-.rg-detail-link:hover {
-  color: var(--rg-red);
-  border-color: var(--rg-red);
-}
-
-.rg-guide-text {
+.rg-compare td ul {
   margin: 0;
-  font-size: 13.5px;
-  line-height: 1.65;
-  color: #32302f;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  word-break: keep-all;
+  padding-left: 16px;
 }
 
-.rg-guide-note {
-  padding: 12px 14px;
-  border: 1px solid var(--rg-line);
-  background: #fff;
-  font-size: 12px;
-  color: var(--rg-muted);
-  line-height: 1.6;
+.rg-compare [data-rating='긍정'] {
+  color: var(--pine);
+  font-weight: 700;
 }
 
-.rg-guide-note p {
-  margin: 0 0 10px;
-  word-break: keep-all;
+.rg-compare [data-rating='부정'] {
+  color: var(--red);
+  font-weight: 700;
 }
 
-.rg-community-link {
-  display: inline-block;
-  color: var(--rg-red-deep);
-  font-size: 12px;
-  font-weight: 800;
-  border-bottom: 1px solid #dca4aa;
-  padding-bottom: 1px;
+.rg-compare [data-rating='의견 혼재'] {
+  color: #8b5a19;
+  font-weight: 700;
 }
 
-.rg-community-link:hover {
-  color: var(--rg-red);
-  border-color: var(--rg-red);
-}
-
-.rg-book-bottom {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 14px;
-  padding: 0 4px;
-  color: var(--rg-muted);
-  font-size: 12px;
-}
-
-.rg-book-bottom span:last-child {
-  font: italic 12px Georgia, serif;
-  color: var(--rg-red-deep);
-}
-
-@media (max-width: 760px) {
-  .rg-nav {
-    padding: 14px 16px;
-    gap: 12px;
-  }
-
-  .rg-brand {
-    font-size: 20px;
-  }
-
-  .rg-brand i {
-    display: none;
-  }
-
-  .rg-links {
-    gap: 12px;
-    font-size: 12px;
-  }
-
-  .rg-book {
-    width: calc(100% - 26px);
-    padding: 14px;
-    box-shadow:
-      0 0 0 4px #131315,
-      0 13px 32px #080809b0;
-  }
-
-  .rg-hero {
-    padding: 16px 4px;
-  }
-
-  .rg-eyebrow {
-    font-size: 17px;
-  }
-
-  .rg-hero-desc {
-    font-size: 13px;
-  }
-
-  .rg-seal {
-    width: 58px;
-    font-size: 12px;
-  }
-
-  .rg-bookmarks {
+@media (max-width: 790px) {
+  .rg-input-box {
     flex-direction: column;
-    align-items: stretch;
-    gap: 6px;
-    margin-top: 12px;
-  }
-
-  .rg-bookmarks-label {
-    padding-bottom: 0;
-  }
-
-  .rg-bookmark-list {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-bottom: 2px;
-  }
-
-  .rg-bookmark-tab,
-  .rg-bookmark-new {
-    flex: none;
-  }
-
-  .rg-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .rg-chat {
-    min-height: 360px;
-    border-right: 0;
-    border-bottom: 1px solid #c9c7c4;
-    background: var(--rg-paper);
-  }
-
-  .rg-panel-head,
-  .rg-chat-body,
-  .rg-composer {
-    padding-left: 14px;
-    padding-right: 14px;
-  }
-
-  .rg-error {
-    margin-left: 14px;
-    margin-right: 14px;
-  }
-
-  .rg-results {
-    padding: 16px 14px;
-    background: var(--rg-paper);
   }
 
   .rg-composer-meta {

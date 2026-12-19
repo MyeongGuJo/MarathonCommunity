@@ -1,11 +1,15 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import CoastIllustration from '../components/CoastIllustration.vue'
 import { communityRequest } from '../services/api'
 
 const route = useRoute()
 const router = useRouter()
-const regions = ['전국', '서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주']
+const regions = [
+  '전국', '서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종',
+  '경기', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주',
+]
 const selectedRegion = ref(typeof route.query.region === 'string' ? route.query.region : '전국')
 const keywordInput = ref(typeof route.query.keyword === 'string' ? route.query.keyword : '')
 const keyword = ref(keywordInput.value)
@@ -14,6 +18,11 @@ const pageData = ref({ posts: [], page: 1, totalCount: 0, totalPages: 0 })
 const loading = ref(true)
 const errorMessage = ref('')
 
+const featuredPost = computed(() => {
+  if (page.value !== 1 || keyword.value || selectedRegion.value !== '전국') return null
+  return pageData.value.posts[0] || null
+})
+
 const pageNumbers = computed(() => {
   const total = pageData.value.totalPages || 0
   const current = pageData.value.page || 1
@@ -21,6 +30,20 @@ const pageNumbers = computed(() => {
   const end = Math.min(total, Math.max(5, current + 2))
   return total ? Array.from({ length: end - start + 1 }, (_, index) => start + index) : []
 })
+
+function formatDate(value) {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleDateString('ko-KR')
+}
+
+function summarize(text, maxLength = 90) {
+  if (!text) return ''
+  const normalized = text.replace(/\s+/g, ' ').trim()
+  if (normalized.length <= maxLength) return normalized
+  return `${normalized.slice(0, maxLength).trimEnd()}…`
+}
 
 async function loadPosts() {
   loading.value = true
@@ -50,6 +73,11 @@ async function applyFilters() {
   await loadPosts()
 }
 
+function selectRegion(region) {
+  selectedRegion.value = region
+  applyFilters()
+}
+
 async function movePage(nextPage) {
   if (nextPage < 1 || nextPage > pageData.value.totalPages || nextPage === page.value) return
   page.value = nextPage
@@ -58,88 +86,127 @@ async function movePage(nextPage) {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
-watch(() => route.query.region, (value) => {
-  if (typeof value === 'string' && regions.includes(value)) selectedRegion.value = value
-  else if (!value) selectedRegion.value = '전국'
-})
+watch(
+  () => route.query.region,
+  (value) => {
+    if (typeof value === 'string' && regions.includes(value)) selectedRegion.value = value
+    else if (!value) selectedRegion.value = '전국'
+  },
+)
 
 onMounted(loadPosts)
 </script>
 
 <template>
-  <section class="community-hero">
-    <div class="content-width community-hero-inner">
+  <div class="bar">
+    <b>러너 여행기</b>
+    <span>Runner’s Journal</span>
+  </div>
+
+  <h1 class="papername">러너들의 여행기</h1>
+
+  <RouterLink
+    v-if="!loading && !errorMessage && featuredPost"
+    class="lead"
+    :to="`/community/posts/${featuredPost.postId}`"
+  >
+    <div class="illustration">
+      <CoastIllustration />
+    </div>
+    <div>
+      <span class="label">이달의 기고 · {{ featuredPost.authorName }}</span>
+      <h2>{{ featuredPost.title }}</h2>
+      <p>{{ summarize(featuredPost.content, 95) }}</p>
+    </div>
+  </RouterLink>
+
+  <div class="row">
+    <h2>지역별 이야기</h2>
+    <RouterLink class="btn primary" to="/community/write">글쓰기</RouterLink>
+  </div>
+
+  <div class="chips" role="group" aria-label="지역 선택">
+    <button
+      v-for="region in regions"
+      :key="region"
+      type="button"
+      :class="{ selected: selectedRegion === region }"
+      @click="selectRegion(region)"
+    >
+      {{ region === '전국' ? '전체' : region }}
+    </button>
+  </div>
+
+  <form class="row search-row" @submit.prevent="applyFilters">
+    <label class="sr-only" for="communitySearch">게시글 검색</label>
+    <input
+      id="communitySearch"
+      v-model="keywordInput"
+      type="search"
+      placeholder="제목 또는 내용으로 검색"
+      maxlength="50"
+    />
+    <button type="submit" class="btn">검색</button>
+  </form>
+
+  <div class="list-summary">
+    <small>
+      <strong>{{ selectedRegion === '전국' ? '전체' : selectedRegion }}</strong>
+      이야기 {{ pageData.totalCount.toLocaleString('ko-KR') }}편
+    </small>
+  </div>
+
+  <div v-if="loading" class="state-box">여행기를 불러오고 있습니다.</div>
+  <div v-else-if="errorMessage" class="state-box">
+    <p>{{ errorMessage }}</p>
+    <button type="button" class="btn" @click="loadPosts">다시 시도</button>
+  </div>
+  <div v-else-if="pageData.posts.length === 0" class="state-box">
+    <p>아직 등록된 여행기가 없습니다. 첫 이야기를 남겨보세요.</p>
+    <div class="buttons" style="justify-content: center">
+      <RouterLink class="btn primary" to="/community/write">첫 여행기 쓰기</RouterLink>
+    </div>
+  </div>
+  <div v-else id="list" class="block">
+    <RouterLink
+      v-for="post in pageData.posts"
+      :key="post.postId"
+      class="line"
+      :to="`/community/posts/${post.postId}`"
+    >
       <div>
-        <p class="eyebrow eyebrow-light">MARATHONER COMMUNITY</p>
-        <h1>러너들의 이야기가<br /><em>모이는 곳.</em></h1>
-        <p>대회 후기부터 훈련 팁까지, 달리는 사람들의 경험을 나눠보세요.</p>
+        <strong>{{ post.title }}</strong>
+        <small>
+          {{ post.region }} · {{ post.authorName }} · {{ formatDate(post.createdAt) }}
+          <template v-if="post.marathonSummary"> · {{ post.marathonSummary.name }}</template>
+        </small>
       </div>
-      <div class="community-hero-stat"><strong>{{ pageData.totalCount.toLocaleString('ko-KR') }}</strong><span>COMMUNITY POSTS</span></div>
-    </div>
-  </section>
+      ↗
+    </RouterLink>
+  </div>
 
-  <section class="community-page content-width">
-    <div class="community-toolbar">
-      <div>
-        <p class="eyebrow">FIND YOUR RUNNERS</p>
-        <h2>지역별 커뮤니티</h2>
-      </div>
-      <RouterLink class="button button-dark" to="/community/write">게시글 작성 <span>↗</span></RouterLink>
-    </div>
-
-    <div class="filter-panel">
-      <div class="region-filter" aria-label="지역 선택">
-        <button v-for="region in regions" :key="region" :class="{ active: selectedRegion === region }" @click="selectedRegion = region; applyFilters()">{{ region }}</button>
-      </div>
-      <form class="search-form" @submit.prevent="applyFilters">
-        <label class="sr-only" for="communitySearch">게시글 검색</label>
-        <input id="communitySearch" v-model="keywordInput" type="search" placeholder="제목 또는 내용으로 검색" maxlength="50" />
-        <button type="submit" class="button button-dark">검색</button>
-      </form>
-    </div>
-
-    <div class="list-meta">
-      <p><strong>{{ selectedRegion }}</strong> 게시글 <span>{{ pageData.totalCount.toLocaleString('ko-KR') }}개</span></p>
-      <span>최신순</span>
-    </div>
-
-    <div v-if="loading" class="state-panel">게시글을 불러오고 있습니다.</div>
-    <div v-else-if="errorMessage" class="state-panel state-error">{{ errorMessage }}</div>
-    <div v-else-if="pageData.posts.length === 0" class="state-panel empty-state">
-      <span class="empty-icon">◎</span>
-      <h3>아직 등록된 게시글이 없습니다.</h3>
-      <p>이 지역의 첫 번째 이야기를 남겨보세요.</p>
-      <RouterLink class="button button-accent" to="/community/write">첫 게시글 작성하기</RouterLink>
-    </div>
-    <div v-else class="post-list">
-      <article v-for="post in pageData.posts" :key="post.postId" class="post-row">
-        <div class="post-row-region">{{ post.region }}</div>
-        <div class="post-row-main">
-          <div class="post-row-title-line">
-            <RouterLink class="post-title" :to="`/community/posts/${post.postId}`">{{ post.title }}</RouterLink>
-            <span v-if="post.marathonSummary" class="linked-marathon-badge">대회 연결</span>
-          </div>
-          <p class="post-excerpt">{{ post.content }}</p>
-          <div class="post-row-meta"><span>{{ post.authorName }}</span><span>{{ new Date(post.createdAt).toLocaleDateString('ko-KR') }}</span><span>조회 {{ post.viewCount }}</span></div>
-          <RouterLink
-            v-if="post.marathonSummary"
-            class="post-marathon-inline post-marathon-link"
-            :to="`/marathons/${post.marathonSummary.marathonId}`"
-          >
-            <span>연결 대회</span><strong>{{ post.marathonSummary.name }}</strong>
-            <span v-if="post.marathonSummary.eventDate">{{ new Date(`${post.marathonSummary.eventDate}T00:00:00`).toLocaleDateString('ko-KR') }}</span>
-            <span v-if="post.marathonSummary.location">{{ post.marathonSummary.location }}</span>
-            <span class="post-marathon-cta">대회 상세 →</span>
-          </RouterLink>
-        </div>
-        <RouterLink class="post-row-arrow" :to="`/community/posts/${post.postId}`" aria-label="게시글 상세 보기">↗</RouterLink>
-      </article>
-    </div>
-
-    <nav v-if="pageData.totalPages > 1" class="pagination" aria-label="게시글 페이지">
-      <button :disabled="page <= 1" @click="movePage(page - 1)">←</button>
-      <button v-for="number in pageNumbers" :key="number" :class="{ active: page === number }" @click="movePage(number)">{{ number }}</button>
-      <button :disabled="page >= pageData.totalPages" @click="movePage(page + 1)">→</button>
-    </nav>
-  </section>
+  <nav v-if="pageData.totalPages > 1" class="pagination" aria-label="게시글 페이지">
+    <button type="button" :disabled="page <= 1" @click="movePage(page - 1)">←</button>
+    <button
+      v-for="number in pageNumbers"
+      :key="number"
+      type="button"
+      :class="{ active: page === number }"
+      @click="movePage(number)"
+    >
+      {{ number }}
+    </button>
+    <button type="button" :disabled="page >= pageData.totalPages" @click="movePage(page + 1)">→</button>
+  </nav>
 </template>
+
+<style scoped>
+.search-row {
+  max-width: 420px;
+  margin: 12px 0 18px;
+}
+
+.list-summary {
+  margin-bottom: 10px;
+}
+</style>

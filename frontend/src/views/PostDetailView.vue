@@ -9,7 +9,10 @@ const post = ref(null)
 const loading = ref(true)
 const errorMessage = ref('')
 const deleting = ref(false)
-const isOwner = computed(() => !!post.value && !!authState.member && Number(post.value.memberId) === Number(authState.member.id))
+
+const isOwner = computed(
+  () => !!post.value && !!authState.member && Number(post.value.memberId) === Number(authState.member.id),
+)
 
 function isExternalHttpUrl(value) {
   if (!value) return false
@@ -19,6 +22,20 @@ function isExternalHttpUrl(value) {
   } catch {
     return false
   }
+}
+
+function formatDateTime(value) {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleString('ko-KR')
+}
+
+function formatEventDate(value) {
+  if (!value) return ''
+  const date = new Date(`${value}T00:00:00`)
+  if (Number.isNaN(date.getTime())) return value
+  return date.toLocaleDateString('ko-KR')
 }
 
 async function loadPost() {
@@ -50,50 +67,106 @@ onMounted(loadPost)
 </script>
 
 <template>
-  <section class="content-width detail-page">
-    <div class="detail-topline">
-      <RouterLink class="back-link" to="/community">← 커뮤니티 목록</RouterLink>
-      <span>COMMUNITY / POST</span>
-    </div>
-    <div v-if="loading" class="state-panel">게시글을 불러오고 있습니다.</div>
-    <div v-else-if="errorMessage" class="state-panel state-error">{{ errorMessage }}</div>
-    <article v-else-if="post" class="detail-card">
-      <div class="detail-heading">
-        <div class="detail-badges"><span class="region-pill">{{ post.region }}</span><span v-if="post.marathonId" class="linked-marathon-badge">마라톤 연결</span></div>
-        <h1>{{ post.title }}</h1>
-        <div class="detail-meta"><strong>{{ post.authorName }}</strong><span>{{ new Date(post.createdAt).toLocaleString('ko-KR') }}</span><span>조회 {{ post.viewCount }}</span></div>
-      </div>
+  <div class="bar">
+    <b>러너의 기록</b>
+    <RouterLink to="/community">목록으로 ↗</RouterLink>
+  </div>
 
-      <section v-if="post.marathonSummary" class="marathon-summary-card">
-        <div class="marathon-summary-icon">RUN</div>
-        <div class="marathon-summary-copy">
-          <span class="summary-kicker">RELATED MARATHON</span>
-          <h2>
-            <RouterLink class="summary-title-link" :to="`/marathons/${post.marathonSummary.marathonId}`">
-              {{ post.marathonSummary.name }}
-            </RouterLink>
-          </h2>
-          <p>
-            <span v-if="post.marathonSummary.eventDate">{{ new Date(`${post.marathonSummary.eventDate}T00:00:00`).toLocaleDateString('ko-KR') }}</span>
+  <div v-if="loading" class="state-box">여행기를 불러오고 있습니다.</div>
+  <div v-else-if="errorMessage" class="state-box">
+    <p>{{ errorMessage }}</p>
+    <div class="buttons" style="justify-content: center">
+      <button type="button" class="btn" @click="loadPost">다시 시도</button>
+      <RouterLink class="btn" to="/community">목록으로</RouterLink>
+    </div>
+  </div>
+  <article v-else-if="post">
+    <RouterLink
+      v-if="post.marathonSummary"
+      :to="`/marathons/${post.marathonSummary.marathonId}`"
+      class="label"
+    >
+      {{ post.marathonSummary.name }} ↗
+    </RouterLink>
+    <span v-else class="label">{{ post.region }} · 러너 여행기</span>
+
+    <h1>{{ post.title }}</h1>
+    <small>
+      {{ post.authorName }} · {{ post.region }} · {{ formatDateTime(post.createdAt) }} · 조회 {{ post.viewCount }}
+    </small>
+
+    <div v-if="post.marathonSummary" class="note marathon-note">
+      <div class="row">
+        <div>
+          <b>연결된 대회 · {{ post.marathonSummary.name }}</b>
+          <p class="marathon-note-meta">
+            <span v-if="post.marathonSummary.eventDate">{{ formatEventDate(post.marathonSummary.eventDate) }}</span>
             <span v-if="post.marathonSummary.location"> · {{ post.marathonSummary.location }}</span>
           </p>
         </div>
-        <div class="summary-actions">
-          <RouterLink class="summary-link summary-detail-link" :to="`/marathons/${post.marathonSummary.marathonId}`">대회 상세 →</RouterLink>
-          <a v-if="isExternalHttpUrl(post.marathonSummary.detailUrl)" class="summary-link" :href="post.marathonSummary.detailUrl" target="_blank" rel="noopener noreferrer">공식 홈페이지 ↗</a>
-        </div>
-      </section>
-      <section v-else-if="post.marathonId" class="marathon-summary-pending">
-        <span>◎</span><p>연결된 마라톤 정보를 찾을 수 없습니다. 대회 데이터 상태를 확인해 주세요.</p>
-      </section>
-      <div class="detail-content">{{ post.content }}</div>
-      <div class="detail-footer">
-        <RouterLink class="button button-quiet" to="/community">목록으로</RouterLink>
-        <div v-if="isOwner" class="detail-owner-actions">
-          <RouterLink class="button button-outline" :to="`/community/posts/${post.postId}/edit`">수정</RouterLink>
-          <button class="button button-danger" :disabled="deleting" @click="deletePost">{{ deleting ? '삭제 중...' : '삭제' }}</button>
+        <div class="marathon-note-links">
+          <RouterLink :to="`/marathons/${post.marathonSummary.marathonId}`">대회 안내 ↗</RouterLink>
+          <a
+            v-if="isExternalHttpUrl(post.marathonSummary.detailUrl)"
+            :href="post.marathonSummary.detailUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            공식 사이트 ↗
+          </a>
         </div>
       </div>
-    </article>
-  </section>
+    </div>
+    <div v-else-if="post.marathonId" class="note">
+      <b>연결된 대회 정보를 찾을 수 없습니다.</b>
+      <p>대회 데이터 상태를 확인해 주세요.</p>
+    </div>
+
+    <p class="post-body">{{ post.content }}</p>
+
+    <div class="buttons">
+      <RouterLink
+        v-if="post.marathonSummary"
+        class="btn"
+        :to="`/marathons/${post.marathonSummary.marathonId}/reviews`"
+      >
+        대회 리뷰 보기
+      </RouterLink>
+      <RouterLink class="btn" to="/community">목록으로</RouterLink>
+      <template v-if="isOwner">
+        <RouterLink class="btn" :to="`/community/posts/${post.postId}/edit`">수정</RouterLink>
+        <button type="button" class="btn btn-danger" :disabled="deleting" @click="deletePost">
+          {{ deleting ? '삭제 중...' : '삭제' }}
+        </button>
+      </template>
+    </div>
+  </article>
 </template>
+
+<style scoped>
+.marathon-note {
+  margin-top: 22px;
+}
+
+.marathon-note-meta {
+  font-size: 13px !important;
+  line-height: 1.5 !important;
+  margin: 4px 0 0 !important;
+  color: var(--muted) !important;
+}
+
+.marathon-note-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--red);
+  white-space: nowrap;
+}
+
+.post-body {
+  white-space: pre-wrap;
+}
+</style>

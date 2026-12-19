@@ -1,9 +1,27 @@
 <script setup>
-import { onMounted } from 'vue'
-import { RouterLink, RouterView, useRoute } from 'vue-router'
+import { computed, onMounted, watch } from 'vue'
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { authState, memberRequest, refreshSession } from './services/api'
 
 const route = useRoute()
+const router = useRouter()
+
+const currentPage = computed(() => route.meta.page || 'home')
+
+const activeNav = computed(() => {
+  if (['community', 'post', 'write', 'edit'].includes(currentPage.value)) return 'community'
+  if (currentPage.value === 'ai') return 'ai'
+  if (currentPage.value === 'home') return 'home'
+  return ''
+})
+
+watch(
+  currentPage,
+  (page) => {
+    document.body.dataset.page = page
+  },
+  { immediate: true },
+)
 
 onMounted(() => {
   refreshSession().catch((error) => console.error('세션 확인 실패:', error))
@@ -14,7 +32,7 @@ async function logout() {
     await memberRequest('logout')
     await refreshSession()
     if (route.path.startsWith('/community/write') || route.path.endsWith('/edit')) {
-      window.location.href = '/community'
+      await router.replace('/community')
     }
   } catch (error) {
     window.alert(error.message)
@@ -23,27 +41,20 @@ async function logout() {
 </script>
 
 <template>
-  <RouterView v-if="route.meta.standaloneLayout" />
-  <div v-else class="app-shell">
-    <header class="site-header">
-      <div class="nav-wrap">
-        <RouterLink class="brand" to="/">
-          <span class="brand-mark">M</span>
-          <span>마라토너</span>
-        </RouterLink>
-        <nav class="main-nav" aria-label="주요 메뉴">
-          <RouterLink to="/community">커뮤니티</RouterLink>
-          <RouterLink to="/ai-chat">AI 대회 추천</RouterLink>
-          <a href="/#about">서비스 소개</a>
-        </nav>
-        <div class="nav-actions">
-          <template v-if="authState.member">
-            <span class="nav-member">{{ authState.member.name }}님</span>
-            <button class="button button-quiet button-small" @click="logout">로그아웃</button>
-          </template>
-          <RouterLink v-else class="button button-dark button-small" to="/account">로그인 / 회원가입</RouterLink>
-          <RouterLink class="button button-accent button-small write-shortcut" to="/community/write">글쓰기 <span>↗</span></RouterLink>
-        </div>
+  <div class="atlas-shell">
+    <header>
+      <RouterLink to="/" class="logo">RUNCHELIN</RouterLink>
+      <nav aria-label="주요 메뉴">
+        <RouterLink to="/" :class="{ active: activeNav === 'home' }">홈</RouterLink>
+        <RouterLink to="/ai-chat" :class="{ active: activeNav === 'ai' }">AI 대회 추천</RouterLink>
+        <RouterLink to="/community" :class="{ active: activeNav === 'community' }">여행기</RouterLink>
+      </nav>
+      <div class="member-bar">
+        <template v-if="authState.member">
+          <span class="member-name">{{ authState.member.name }}님</span>
+          <button type="button" class="member-logout" @click="logout">로그아웃</button>
+        </template>
+        <RouterLink v-else id="member" to="/account">로그인 / 회원가입</RouterLink>
       </div>
     </header>
 
@@ -51,12 +62,9 @@ async function logout() {
       <RouterView />
     </main>
 
-    <footer class="site-footer">
-      <div class="footer-inner">
-        <RouterLink class="brand brand-footer" to="/"><span class="brand-mark">M</span><span>마라토너</span></RouterLink>
-        <p>함께 달리고, 함께 나누는 러너 커뮤니티</p>
-        <span>RUN TOGETHER · MARATHONER</span>
-      </div>
+    <footer>
+      <span>런슐랭 · 달리는 여행자를 위한 안내서</span>
+      <RouterLink to="/community/write">여행기 쓰기 ↗</RouterLink>
     </footer>
   </div>
 </template>
