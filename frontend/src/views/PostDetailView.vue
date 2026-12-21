@@ -84,7 +84,7 @@ onMounted(loadPost)
   </div>
   <article v-else-if="post">
     <RouterLink
-      v-if="post.marathonSummary"
+      v-if="post.marathonId != null && post.marathonSummary"
       :to="`/marathons/${post.marathonSummary.marathonId}`"
       class="label"
     >
@@ -97,7 +97,7 @@ onMounted(loadPost)
       {{ post.authorName }} · <template v-if="post.region">{{ post.region }} · </template>{{ formatDateTime(post.createdAt) }} · 조회 {{ post.viewCount }}
     </small>
 
-    <div v-if="post.marathonSummary" class="note marathon-note">
+    <div v-if="post.marathonId != null && post.marathonSummary" class="note marathon-note">
       <div class="row">
         <div>
           <b>연결된 대회 · {{ post.marathonSummary.name }}</b>
@@ -128,7 +128,7 @@ onMounted(loadPost)
 
     <div class="buttons">
       <RouterLink
-        v-if="post.marathonSummary"
+        v-if="post.marathonId != null && post.marathonSummary"
         class="btn"
         :to="`/marathons/${post.marathonSummary.marathonId}/reviews`"
       >

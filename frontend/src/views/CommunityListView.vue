@@ -183,7 +183,7 @@ onMounted(loadPosts)
         <strong>{{ post.title }}</strong>
         <small>
           {{ !isFreeBoard && post.region ? post.region + ' · ' : '' }}{{ post.authorName }} · {{ formatDate(post.createdAt) }}
-          <template v-if="post.marathonSummary"> · {{ post.marathonSummary.name }}</template>
+          <template v-if="!isFreeBoard && post.marathonSummary"> · {{ post.marathonSummary.name }}</template>
         </small>
       </div>
       ↗
