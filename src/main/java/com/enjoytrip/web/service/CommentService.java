@@ -62,9 +62,16 @@ public class CommentService {
     @Transactional
     public CommentResponse create(long postId, CommentCreateRequest body, Member member) {
         requirePost(postId);
-        if (body.parentCommentId() != null) throw CommentError.INVALID_COMMENT_PARENT.failure();
+        if (body.parentCommentId() != null) {
+            // 부모 삭제와 답글 등록을 같은 행 잠금으로 직렬화한다.
+            BoardComment root = find(postId, body.parentCommentId(), true);
+            if (root.getDeletedAt() != null || root.getParentCommentId() != null) {
+                throw CommentError.INVALID_COMMENT_PARENT.failure();
+            }
+        }
         BoardComment row = new BoardComment();
         row.setPostId(postId);
+        row.setParentCommentId(body.parentCommentId());
         row.setMemberId(member.id());
         row.setAuthorName(member.name());
         row.setContent(validate(body.content()));
