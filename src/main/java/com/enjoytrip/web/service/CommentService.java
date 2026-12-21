@@ -53,7 +53,7 @@ public class CommentService {
 
     private String validate(String content) {
         String text = content == null ? "" : content.strip();
-        if (text.isEmpty() || text.codePointCount(0, text.length()) > 2000) {
+        if (text.isEmpty() || text.codePointCount(0, text.length()) > 500) {
             throw CommentError.INVALID_COMMENT_CONTENT.failure();
         }
         return text;

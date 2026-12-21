@@ -85,8 +85,8 @@ class CommentServiceTest {
     @Test
     void validatesLengthAndOwnership() {
         assertThrows(CommentError.Failure.class, () -> service.update(1, 7, "  ", me));
-        assertThrows(CommentError.Failure.class, () -> service.update(1, 7, "가".repeat(2001), me));
-        service.update(1, 7, "가".repeat(2000), me);
+        assertThrows(CommentError.Failure.class, () -> service.update(1, 7, "가".repeat(501), me));
+        service.update(1, 7, "가".repeat(500), me);
         verify(dao).update(root);
         service.delete(1, 7, me);
         verify(dao).softDelete(root);

@@ -40,10 +40,48 @@ it('한글 조합이 끝나기 전에도 글자 수와 등록 버튼을 갱신�
   for (const [text, count] of [['한', 1], ['한글', 2], ['', 0]]) {
     field.element.value = text
     await field.trigger('input')
-    expect(wrapper.get('form small').text()).toBe(count + ' / 2,000')
+    expect(wrapper.get('form small').text()).toBe(count + ' / 500')
     expect(wrapper.get('form button').element.disabled).toBe(count === 0)
   }
   await field.trigger('compositionend')
+})
+
+it('한글 조합 중 500번째 글자는 완성할 수 있고 다음 글자는 입력되지 않는다', async () => {
+  await render()
+  const form = wrapper.get('form')
+  const field = form.get('textarea')
+  const prefix = '가'.repeat(499)
+  await field.trigger('compositionstart')
+  await field.setValue(prefix + 'ㅎ')
+  await field.setValue(prefix + '한')
+  await field.setValue(prefix + '한ㄱ')
+  await field.trigger('compositionend')
+  expect(field.element.value).toBe(prefix + '한')
+  expect(form.get('small').text()).toBe('500 / 500')
+  expect(form.get('button').element.disabled).toBe(false)
+  await field.setValue(prefix)
+  await field.setValue(prefix + '글')
+  expect(field.element.value).toBe(prefix + '글')
+})
+
+it('중간에 붙여넣으면 남은 글자 수만 입력하고 뒤의 문장을 보존한다', async () => {
+  await render()
+  const field = wrapper.get('form textarea')
+  const prefix = '가'.repeat(498)
+  await field.setValue(prefix + '끝')
+  field.element.value = prefix + '😀추가끝'
+  const caret = (prefix + '😀추가').length
+  field.element.setSelectionRange(caret, caret)
+  await field.trigger('input', { inputType: 'insertFromPaste' })
+  expect(field.element.value).toBe(prefix + '😀끝')
+  expect(wrapper.get('form small').text()).toBe('500 / 500')
+})
+
+it('긴 텍스트를 붙여넣으면 500자까지만 입력된다', async () => {
+  await render()
+  const field = wrapper.get('form textarea')
+  await field.setValue('😀'.repeat(520))
+  expect(field.element.value).toBe('😀'.repeat(500))
 })
 
 it('비회원도 삭제된 부모의 답글을 펼쳐 읽을 수 있다', async () => {
