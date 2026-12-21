@@ -48,12 +48,17 @@ async function save(content, id = null, method = 'POST') {
     await communityRequest(path + (id ? '/' + id : ''), { method, body })
     if (method === 'POST') revision.value++
     editing.value = null
-    await load(method === 'POST' ? 2147483647 : result.value.page)
+    // 새 댓글은 마지막 페이지에 표시된다. 서버에서 실제 마지막 페이지로 보정한다.
+    await load(method === 'POST' ? result.value.totalPages + 1 : result.value.page)
   } catch (err) {
     error.value = err.message
   } finally {
     busy.value = false
   }
+}
+
+function remove(id) {
+  if (window.confirm('댓글을 삭제하시겠습니까?')) save(undefined, id, 'DELETE')
 }
 
 watch(() => authState.member?.id, () => {
@@ -67,7 +72,7 @@ watch(() => authState.member?.id, () => {
 <template>
   <section class="discussion" :class="{ replies: parentId }" :aria-label="parentId ? '답글' : '댓글'">
     <h3 v-if="!parentId">댓글</h3>
-    <CommentForm v-if="authState.member && !closed" :key="revision" :busy="busy"
+    <CommentForm v-if="authState.member && !closed && !editing" :key="revision" :busy="busy"
       :label="parentId ? '답글 등록' : '댓글 등록'" @save="save($event)" />
     <RouterLink v-if="!authState.member && !parentId" to="/account">로그인 후 댓글을 남겨 보세요.</RouterLink>
     <p v-if="error" role="alert">{{ error }} <button @click="load(result.page)">다시 조회</button></p>
@@ -78,7 +83,13 @@ watch(() => authState.member?.id, () => {
       <template v-else>
         <strong>{{ item.authorName }}</strong>
         <small>{{ new Date(item.createdAt).toLocaleString('ko-KR') }}</small>
-        <div class="body">{{ item.content }}</div>
+        <CommentForm v-if="editing === item.commentId" label="수정 완료" :initial="item.content"
+          :busy="busy" @cancel="editing = null" @save="save($event, item.commentId, 'PATCH')" />
+        <template v-else>
+          <div class="body">{{ item.content }}</div>
+          <button v-if="item.canEdit" :disabled="busy" @click="editing = item.commentId">수정</button>
+          <button v-if="item.canDelete" :disabled="busy" @click="remove(item.commentId)">삭제</button>
+        </template>
       </template>
       <button v-if="!parentId && (item.replyCount || (!item.deleted && authState.member) || expanded === item.commentId)" :aria-expanded="expanded === item.commentId"
         @click="expanded = expanded === item.commentId ? null : item.commentId">
