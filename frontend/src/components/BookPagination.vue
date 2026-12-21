@@ -20,7 +20,7 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(['change', 'hover-next'])
+const emit = defineEmits(['change', 'hover-prev', 'hover-next'])
 
 const visiblePages = computed(() => {
   const total = Math.max(1, props.totalPages)
@@ -44,318 +44,206 @@ const visiblePages = computed(() => {
 const isFirstPage = computed(() => props.currentPage <= 1)
 const isLastPage = computed(() => props.currentPage >= props.totalPages)
 
+function formatPageNumber(num) {
+  return String(num).padStart(2, '0')
+}
+
 function goToPage(page) {
   if (props.disabled) return
   if (page < 1 || page > props.totalPages || page === props.currentPage) return
   emit('change', page)
 }
 
+function handlePrevHover(isHovering) {
+  emit('hover-prev', !isFirstPage.value && isHovering)
+}
+
 function handleNextHover(isHovering) {
-  if (isLastPage.value) {
-    emit('hover-next', false)
-    return
-  }
-  emit('hover-next', isHovering)
+  emit('hover-next', !isLastPage.value && isHovering)
 }
 </script>
 
 <template>
   <nav
     v-if="totalPages > 1"
-    class="book-pagination"
+    class="course-pagination"
     aria-label="대회 목록 페이지네이션"
     :aria-busy="disabled ? 'true' : 'false'"
   >
-    <div class="book-pagination-ornament" aria-hidden="true">
-      <span class="ornament-line" />
-      <span class="ornament-fleuron">❦</span>
-      <span class="ornament-line" />
-    </div>
+    <button
+      type="button"
+      class="milestone-arrow milestone-prev"
+      :disabled="isFirstPage"
+      :aria-disabled="isFirstPage || disabled ? 'true' : undefined"
+      aria-label="이전 페이지"
+      @click="goToPage(currentPage - 1)"
+      @mouseenter="handlePrevHover(true)"
+      @mouseleave="handlePrevHover(false)"
+      @focus="handlePrevHover(true)"
+      @blur="handlePrevHover(false)"
+    >
+      ‹
+    </button>
 
-    <div class="book-pagination-controls">
-      <button
-        type="button"
-        class="book-nav-btn book-nav-prev"
-        :disabled="isFirstPage"
-        :aria-disabled="isFirstPage || disabled ? 'true' : undefined"
-        @click="goToPage(currentPage - 1)"
-      >
-        <span class="book-nav-arrow" aria-hidden="true">←</span>
-        <span class="book-nav-label">이전 장</span>
-      </button>
+    <ol class="milestone-track">
+      <li v-for="(page, index) in visiblePages" :key="page" class="milestone-step">
+        <span v-if="index > 0" class="milestone-connector" aria-hidden="true" />
+        <button
+          type="button"
+          class="milestone-node"
+          :class="{ 'is-current': page === currentPage }"
+          :aria-current="page === currentPage ? 'page' : undefined"
+          :aria-label="`${page}페이지`"
+          @click="goToPage(page)"
+        >
+          {{ formatPageNumber(page) }}
+        </button>
+      </li>
+    </ol>
 
-      <ol class="book-page-numbers">
-        <li v-for="page in visiblePages" :key="page">
-          <button
-            type="button"
-            class="book-page-btn"
-            :class="{ 'is-current': page === currentPage }"
-            :aria-current="page === currentPage ? 'page' : undefined"
-            :aria-label="`${page}쪽`"
-            @click="goToPage(page)"
-          >
-            <span class="book-page-num">{{ page }}</span>
-          </button>
-        </li>
-      </ol>
-
-      <button
-        type="button"
-        class="book-nav-btn book-nav-next"
-        :disabled="isLastPage"
-        :aria-disabled="isLastPage || disabled ? 'true' : undefined"
-        @click="goToPage(currentPage + 1)"
-        @mouseenter="handleNextHover(true)"
-        @mouseleave="handleNextHover(false)"
-        @focus="handleNextHover(true)"
-        @blur="handleNextHover(false)"
-      >
-        <span class="book-nav-label">다음 장</span>
-        <span class="book-nav-arrow" aria-hidden="true">→</span>
-      </button>
-    </div>
-
-    <p class="book-page-folio" aria-live="polite">
-      <span class="folio-current">{{ currentPage }}</span>
-      <span class="folio-sep"> / </span>
-      <span class="folio-total">{{ totalPages }} 쪽</span>
-    </p>
+    <button
+      type="button"
+      class="milestone-arrow milestone-next"
+      :disabled="isLastPage"
+      :aria-disabled="isLastPage || disabled ? 'true' : undefined"
+      aria-label="다음 페이지"
+      @click="goToPage(currentPage + 1)"
+      @mouseenter="handleNextHover(true)"
+      @mouseleave="handleNextHover(false)"
+      @focus="handleNextHover(true)"
+      @blur="handleNextHover(false)"
+    >
+      ›
+    </button>
   </nav>
 </template>
 
 <style scoped>
-.book-pagination {
-  margin-top: 12px;
-  padding-top: 2px;
-  display: flex;
-  flex-direction: column;
+.course-pagination {
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
   user-select: none;
 }
 
-.book-pagination-ornament {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  width: min(260px, 78%);
-  color: #9b8868;
-}
-
-.ornament-line {
-  flex: 1;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, #b8a381 45%, #b8a381 55%, transparent);
-}
-
-.ornament-fleuron {
-  font-family: Georgia, var(--serif);
-  font-size: 13px;
-  line-height: 1;
-  color: var(--red);
-  opacity: 0.82;
-}
-
-.book-pagination-controls {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  width: 100%;
-}
-
-.book-nav-btn {
+.milestone-arrow {
+  width: 30px;
+  height: 30px;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  font-family: var(--serif);
-  font-size: 13px;
-  font-weight: 700;
-  color: #4b4335;
-  border-bottom: 1px solid transparent;
-  transition:
-    color 0.2s ease,
-    border-color 0.2s ease,
-    transform 0.2s ease,
-    opacity 0.2s ease;
-  white-space: nowrap;
-}
-
-.book-nav-arrow {
+  justify-content: center;
   font-family: Georgia, serif;
-  font-weight: 400;
-  font-size: 15px;
+  font-size: 22px;
   line-height: 1;
-  transition: transform 0.22s ease;
+  color: #5b5040;
+  transition:
+    color 0.18s ease,
+    transform 0.18s ease,
+    opacity 0.18s ease;
 }
 
-.book-nav-btn:not(:disabled):hover {
+.milestone-arrow:not(:disabled):hover {
   color: var(--red);
-  border-bottom-color: rgba(146, 46, 36, 0.35);
 }
 
-.book-nav-prev:not(:disabled):hover .book-nav-arrow {
-  transform: translateX(-3px);
+.milestone-prev:not(:disabled):hover {
+  transform: translateX(-2px);
 }
 
-.book-nav-next:not(:disabled):hover .book-nav-arrow {
-  transform: translateX(3px);
+.milestone-next:not(:disabled):hover {
+  transform: translateX(2px);
 }
 
-.book-nav-btn:disabled {
-  color: #9e917a;
+.milestone-arrow:disabled {
+  color: #a6987e;
   opacity: 0.42;
   cursor: not-allowed;
 }
 
-.book-page-numbers {
+.milestone-track {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 4px 2px;
 }
 
-.book-page-btn {
+.milestone-step {
+  display: flex;
+  align-items: center;
+}
+
+.milestone-connector {
+  width: 18px;
+  height: 1.5px;
+  background: #b5a282;
+  flex: none;
+}
+
+.milestone-node {
   position: relative;
-  min-width: 28px;
-  height: 32px;
-  padding: 0 6px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1.5px solid #b5a07a;
+  background: var(--paper-bright);
+  color: #4b4335;
+  font-family: Georgia, var(--serif);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-family: Georgia, var(--serif);
-  font-size: 13.5px;
-  font-weight: 600;
-  color: #514839;
   transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
     color 0.2s ease,
-    transform 0.2s ease;
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
-.book-page-btn:not(.is-current):hover {
+.milestone-node:not(.is-current):hover {
+  border-color: var(--red);
   color: var(--red);
   transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(116, 40, 31, 0.14);
 }
 
-.book-page-btn:not(.is-current)::after {
-  content: '';
-  position: absolute;
-  left: 7px;
-  right: 7px;
-  bottom: 6px;
-  height: 1px;
+/* Current page: burgundy circle with outer dashed milestone ring */
+.milestone-node.is-current {
   background: var(--red);
-  opacity: 0;
-  transform: scaleX(0.4);
-  transition:
-    opacity 0.2s ease,
-    transform 0.2s ease;
-}
-
-.book-page-btn:not(.is-current):hover::after {
-  opacity: 0.6;
-  transform: scaleX(1);
-}
-
-/* Burgundy ribbon bookmark for the current page */
-.book-page-btn.is-current {
+  border-color: var(--red);
   color: #ffefc9;
-  font-weight: 700;
-  padding-bottom: 5px;
-  z-index: 1;
+  box-shadow: 0 3px 9px rgba(116, 40, 31, 0.28);
 }
 
-.book-page-btn.is-current::before {
+.milestone-node.is-current::after {
   content: '';
   position: absolute;
-  inset: 0 2px 0 2px;
-  background: linear-gradient(180deg, #a13428 0%, var(--red) 55%, #732018 100%);
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
-  box-shadow: 0 3px 6px rgba(68, 22, 16, 0.28);
-  z-index: -1;
-}
-
-.book-page-btn.is-current::after {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 5px;
-  right: 5px;
-  height: 1px;
-  background: rgba(244, 211, 154, 0.55);
+  inset: -5px;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(146, 46, 36, 0.72);
   pointer-events: none;
 }
 
-.book-page-num {
-  position: relative;
-  z-index: 1;
-  line-height: 1;
-}
-
-.book-page-folio {
-  margin: 0;
-  font-family: Georgia, var(--serif);
-  font-size: 12px;
-  letter-spacing: 0.06em;
-  color: #776c59;
-}
-
-.folio-current {
-  color: var(--red);
-  font-weight: 700;
-}
-
-.folio-sep {
-  margin: 0 4px;
-  color: #a9997d;
-}
-
-@media (max-width: 790px) {
-  .book-pagination {
-    gap: 8px;
-    margin-top: 14px;
-  }
-
-  .book-pagination-controls {
-    gap: 6px;
-  }
-
-  .book-nav-btn {
-    padding: 5px 6px;
-    font-size: 12px;
+@media (max-width: 600px) {
+  .course-pagination {
     gap: 4px;
   }
 
-  .book-page-btn {
-    min-width: 28px;
-    height: 34px;
-    font-size: 13px;
-  }
-}
-
-@media (max-width: 420px) {
-  .book-pagination-controls {
-    gap: 2px;
+  .milestone-connector {
+    width: 10px;
   }
 
-  .book-nav-btn {
-    padding: 5px 4px;
-    font-size: 11.5px;
-  }
-
-  .book-page-numbers {
-    gap: 1px;
-  }
-
-  .book-page-btn {
-    min-width: 26px;
+  .milestone-node {
+    width: 32px;
     height: 32px;
-    padding: 0 4px;
+    font-size: 12px;
+  }
+
+  .milestone-node.is-current::after {
+    inset: -4px;
   }
 }
 </style>

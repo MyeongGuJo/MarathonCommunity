@@ -1,9 +1,17 @@
 <script setup>
 import { RouterLink } from 'vue-router'
-import BookPagination from './BookPagination.vue'
 import CoastIllustration from './CoastIllustration.vue'
 
-const props = defineProps({
+const COURSE_ORDER = ['FULL', 'HALF', '10K', '5K', 'ETC']
+const COURSE_DISPLAY = {
+  FULL: 'FULL',
+  HALF: 'HALF',
+  '10K': '10K',
+  '5K': '5K',
+  ETC: '기타',
+}
+
+defineProps({
   side: {
     type: String,
     required: true, // 'left' | 'right'
@@ -28,6 +36,10 @@ const props = defineProps({
     type: Number,
     default: 0,
   },
+  totalRawCount: {
+    type: Number,
+    default: 0,
+  },
   rangeLabel: {
     type: String,
     default: '',
@@ -40,14 +52,6 @@ const props = defineProps({
     type: String,
     default: '',
   },
-  regionChips: {
-    type: Array,
-    default: () => [],
-  },
-  selectedRegion: {
-    type: String,
-    default: '전체',
-  },
   loading: {
     type: Boolean,
     default: false,
@@ -56,42 +60,48 @@ const props = defineProps({
     type: String,
     default: '',
   },
-  currentPage: {
-    type: Number,
-    default: 1,
-  },
-  totalPages: {
-    type: Number,
-    default: 1,
-  },
-  hasPagination: {
-    type: Boolean,
-    default: false,
-  },
-  isTurning: {
-    type: Boolean,
-    default: false,
-  },
-  formatMonthDay: {
-    type: Function,
-    required: true,
-  },
   extractRegion: {
     type: Function,
     required: true,
   },
 })
 
-const emit = defineEmits(['select-region', 'retry', 'change-page', 'hover-next'])
+const emit = defineEmits(['reset-filters', 'retry'])
 
-const showFilters = () =>
-  (props.side === 'right' && props.spread === 1) || (props.side === 'left' && props.spread > 1)
+function splitDateParts(eventDate) {
+  if (!eventDate || typeof eventDate !== 'string') {
+    return { month: '--', day: '--' }
+  }
+  const match = eventDate.match(/^\d{4}-(\d{2})-(\d{2})/)
+  if (!match) return { month: '--', day: eventDate }
+  return { month: match[1], day: match[2] }
+}
+
+function formatCourseLabels(courseTypes) {
+  if (!Array.isArray(courseTypes) || courseTypes.length === 0) return []
+  const normalized = new Set(
+    courseTypes
+      .map((c) => (typeof c === 'string' ? c.trim().toUpperCase() : ''))
+      .filter(Boolean),
+  )
+  const ordered = []
+  for (const code of COURSE_ORDER) {
+    if (normalized.has(code)) {
+      ordered.push(COURSE_DISPLAY[code])
+      normalized.delete(code)
+    }
+  }
+  for (const extra of normalized) {
+    ordered.push(COURSE_DISPLAY[extra] || extra)
+  }
+  return ordered
+}
 </script>
 
 <template>
   <!-- Left Burgundy Hardcover (Spread 1 only) -->
   <section v-if="isCover" class="binding home-binding">
-    <div class="frame">
+    <div class="frame home-cover-frame">
       <small>{{ coverSeasonLabel }}</small>
       <div>
         <h1>RUNCHELIN</h1>
@@ -100,7 +110,7 @@ const showFilters = () =>
       <component
         :is="isStatic ? 'div' : RouterLink"
         :to="isStatic ? undefined : featuredRace ? `/marathons/${featuredRace.marathonId}` : '/ai-chat'"
-        class="illustration"
+        class="illustration cover-illustration"
         :aria-label="featuredRace ? `${featuredRace.name} 보기` : 'AI 대회 추천 보기'"
       >
         <CoastIllustration />
@@ -124,7 +134,7 @@ const showFilters = () =>
     </div>
   </section>
 
-  <!-- Ivory Paper Index Page (Left or Right) -->
+  <!-- Symmetrical Ivory Index Page (Left or Right) -->
   <section
     v-else
     class="index-page home-index-page"
@@ -136,156 +146,116 @@ const showFilters = () =>
       aria-hidden="true"
     />
     <div v-if="side === 'right'" class="book-top-ribbon" aria-hidden="true" />
-    <div
-      class="book-page-edges"
-      :class="side === 'left' ? 'edges-left' : 'edges-right'"
-      aria-hidden="true"
-    />
 
-    <div class="home-index-header">
-      <div class="bar">
-        <template v-if="showFilters()">
-          <b>지역별 대회 색인</b>
-          <span>{{ totalCount.toLocaleString('ko-KR') }}개 대회</span>
-        </template>
-        <template v-else>
-          <b>RUNCHELIN · 대회 색인</b>
-          <span>{{ rangeLabel }}</span>
-        </template>
+    <!-- Identical Header Height on Both Pages -->
+    <header class="page-head">
+      <div class="page-title-group">
+        <h2 class="page-title">마라톤 대회 색인</h2>
+        <span class="page-count">({{ totalCount.toLocaleString('ko-KR') }})</span>
       </div>
+      <span class="page-range">{{ rangeLabel }}</span>
+    </header>
 
-      <!-- Filter area (structured for future search & filter expansion) -->
-      <div
-        v-if="showFilters() && regionChips.length > 1"
-        class="chips home-chips"
-        role="group"
-        aria-label="지역 필터"
-      >
-        <button
-          v-for="region in regionChips"
-          :key="region"
-          type="button"
-          :class="{ selected: selectedRegion === region }"
-          :tabindex="isStatic ? -1 : undefined"
-          @click="!isStatic && emit('select-region', region)"
-        >
-          {{ region }}
-        </button>
-      </div>
-
-      <div v-if="showFilters()" class="home-heading-row">
-        <h2>어디로 달려볼까요?</h2>
-        <button
-          v-if="side === 'left' && spread > 1 && !isStatic"
-          type="button"
-          class="cover-back-btn"
-          @click="emit('change-page', 1)"
-        >
-          ← 표지로
-        </button>
-      </div>
-      <div v-else class="home-sub-heading">
-        <span class="sub-kicker">INDEX CONTINUATION</span>
-        <span class="sub-region">{{ selectedRegion }} 지역</span>
-      </div>
+    <!-- Page Body -->
+    <div v-if="loading && side === 'right'" class="page-state-box">
+      대회 색인을 펼치고 있습니다.
     </div>
-
-    <div v-if="loading && side === 'right'" class="state-box">대회 색인을 펼치고 있습니다.</div>
-    <div v-else-if="errorMessage && side === 'right'" class="state-box">
+    <div v-else-if="errorMessage && side === 'right'" class="page-state-box">
       <p>{{ errorMessage }}</p>
-      <button v-if="!isStatic" type="button" class="btn" @click="emit('retry')">다시 시도</button>
+      <button v-if="!isStatic" type="button" class="btn state-btn" @click="emit('retry')">
+        다시 시도
+      </button>
     </div>
-    <div v-else-if="totalCount === 0 && side === 'right'" class="state-box">
+    <div v-else-if="totalRawCount === 0 && side === 'right'" class="page-state-box">
       등록된 대회가 없습니다.
     </div>
-    <div v-else class="home-destinations">
-      <div
-        v-if="races.length > 0"
-        class="book-race-list"
-        :class="{ 'is-paginated': hasPagination }"
+    <div v-else-if="totalCount === 0 && side === 'right'" class="page-state-box">
+      <p>검색 조건에 맞는 대회가 없습니다.</p>
+      <button
+        v-if="!isStatic"
+        type="button"
+        class="btn state-btn"
+        @click="emit('reset-filters')"
       >
-        <component
-          :is="isStatic ? 'div' : RouterLink"
-          v-for="race in races"
-          :key="race.marathonId"
-          class="line book-race-line"
-          :to="isStatic ? undefined : `/marathons/${race.marathonId}`"
-        >
-          <span class="date book-race-date">{{ formatMonthDay(race.eventDate) }}</span>
-          <div class="book-race-info">
-            <strong :title="race.name">{{ race.name }}</strong>
-            <small>{{ extractRegion(race.location) || race.location || '지역 미정' }}</small>
-          </div>
-          <span class="book-race-arrow" aria-hidden="true">↗</span>
-        </component>
-      </div>
-      <div
-        v-else
-        class="book-race-list book-end-sheet"
-        :class="{ 'is-paginated': hasPagination }"
-      >
-        <div class="end-sheet-inner">
-          <span class="end-sheet-fleuron" aria-hidden="true">❦</span>
-          <strong>이 색인의 마지막 장입니다</strong>
-          <p>원하는 대회를 찾지 못하셨다면 AI 가이드에게 추천받아 보세요.</p>
-        </div>
-      </div>
-
-      <div v-if="side === 'right' && hasPagination" class="home-pagination-wrap">
-        <BookPagination
-          :current-page="currentPage"
-          :total-pages="totalPages"
-          :disabled="isTurning || isStatic"
-          @change="!isStatic && emit('change-page', $event)"
-          @hover-next="!isStatic && emit('hover-next', $event)"
-        />
-      </div>
+        필터 초기화
+      </button>
     </div>
-
-    <div v-if="side === 'right'" class="home-index-footer">
+    <div v-else-if="races.length > 0" class="race-grid-5">
       <component
-        :is="isStatic ? 'span' : RouterLink"
-        :to="isStatic ? undefined : '/ai-chat'"
-        class="btn primary"
+        :is="isStatic ? 'div' : RouterLink"
+        v-for="race in races"
+        :key="race.marathonId"
+        class="race-slot"
+        :to="isStatic ? undefined : `/marathons/${race.marathonId}`"
       >
-        AI 가이드에게 추천받기 ↗
-      </component>
-      <div class="row">
-        <component :is="isStatic ? 'span' : RouterLink" :to="isStatic ? undefined : '/community'">
-          러너 여행기 →
-        </component>
-        <component
-          :is="isStatic ? 'span' : RouterLink"
-          :to="isStatic ? undefined : '/community/write'"
-        >
-          여행기 쓰기 →
-        </component>
-      </div>
-    </div>
+        <div class="slot-date" aria-hidden="true">
+          <span class="slot-month">{{ splitDateParts(race.eventDate).month }}</span>
+          <span class="slot-day">{{ splitDateParts(race.eventDate).day }}</span>
+        </div>
 
-    <div v-else class="home-left-footer">
-      <span class="left-folio-note">RUNCHELIN · {{ selectedRegion }} 색인</span>
-      <span class="left-folio-page">{{ (spread - 1) * 2 }}쪽</span>
+        <div class="slot-divider" aria-hidden="true" />
+
+        <div class="slot-info">
+          <strong class="slot-name" :title="race.name">{{ race.name }}</strong>
+          <small class="slot-meta">
+            <span class="meta-region">{{ extractRegion(race.location) || race.location || '지역 미정' }}</span>
+            <template v-if="formatCourseLabels(race.courseTypes).length > 0">
+              <span class="meta-dot" aria-hidden="true">·</span>
+              <span class="meta-courses">
+                <span
+                  v-for="course in formatCourseLabels(race.courseTypes)"
+                  :key="course"
+                  class="meta-course-item"
+                >{{ course }}</span>
+              </span>
+            </template>
+          </small>
+        </div>
+
+        <span class="slot-arrow" aria-hidden="true">↗</span>
+      </component>
+    </div>
+    <div v-else class="page-end-sheet">
+      <span class="end-fleuron" aria-hidden="true">❦</span>
+      <strong>이 색인의 마지막 장입니다</strong>
+      <p>하단 AI 가이드에게 원하는 조건의 대회를 추천받아 보세요.</p>
     </div>
   </section>
 </template>
 
 <style scoped>
+/* Fixed-height cover that never stretches across page transitions */
 .home-binding {
   height: 100%;
   position: relative;
+  overflow: hidden;
+}
+
+.home-cover-frame {
+  height: 100%;
+  padding: 20px 5%;
+  gap: 10px;
+}
+
+.cover-illustration {
+  max-height: 255px;
 }
 
 .cover-race-link {
   display: inline-block;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
+/* Symmetrical Inner Page */
 .home-index-page {
   position: relative;
   height: 100%;
   display: flex;
   flex-direction: column;
-  padding: 20px 6.5% 18px;
+  padding: 28px 34px 54px;
   background: var(--paper);
 }
 
@@ -296,9 +266,7 @@ const showFilters = () =>
     rgba(71, 49, 21, 0.03) 4%,
     var(--paper) 9%
   );
-  box-shadow:
-    inset -1px 0 0 rgba(182, 162, 128, 0.55),
-    inset -10px 0 18px -12px rgba(71, 49, 21, 0.16);
+  box-shadow: inset -10px 0 18px -12px rgba(71, 49, 21, 0.14);
 }
 
 .is-left-page {
@@ -308,13 +276,11 @@ const showFilters = () =>
     rgba(71, 49, 21, 0.03) 4%,
     var(--paper) 9%
   );
-  box-shadow:
-    inset 1px 0 0 rgba(182, 162, 128, 0.55),
-    inset 10px 0 18px -12px rgba(71, 49, 21, 0.14);
+  box-shadow: inset 10px 0 18px -12px rgba(71, 49, 21, 0.12);
   border-right: 1px solid rgba(182, 162, 128, 0.55);
 }
 
-/* Central spine gutter shading */
+/* Central Spine Shadow */
 .book-spine-shadow {
   position: absolute;
   top: 0;
@@ -346,13 +312,13 @@ const showFilters = () =>
   );
 }
 
-/* Subtle burgundy silk ribbon bookmark at the top edge */
+/* Top-right Burgundy Silk Ribbon */
 .book-top-ribbon {
   position: absolute;
   top: 0;
   right: 32px;
   width: 15px;
-  height: 30px;
+  height: 28px;
   background: linear-gradient(180deg, #742018 0%, var(--red) 55%, #a13428 100%);
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
   box-shadow: 0 3px 6px rgba(56, 20, 14, 0.25);
@@ -361,169 +327,169 @@ const showFilters = () =>
   opacity: 0.9;
 }
 
-/* Stacked paper layers along outer edges */
-.book-page-edges {
-  position: absolute;
-  top: 6px;
-  bottom: 6px;
-  width: 7px;
-  pointer-events: none;
-  z-index: 0;
-  background: repeating-linear-gradient(
-    90deg,
-    #efe3c8 0px,
-    #efe3c8 1px,
-    #c8b693 1px,
-    #c8b693 2px
-  );
-  border-top: 1px solid #c8b693;
-  border-bottom: 1px solid #c8b693;
-}
-
-.edges-right {
-  right: -7px;
-  border-right: 1px solid #b5a07a;
-  border-radius: 0 2px 2px 0;
-  box-shadow: 3px 4px 10px rgba(64, 41, 17, 0.16);
-}
-
-.edges-left {
-  left: -7px;
-  border-left: 1px solid #b5a07a;
-  border-radius: 2px 0 0 2px;
-  box-shadow: -3px 4px 10px rgba(64, 41, 17, 0.16);
-}
-
-.home-index-header {
+/* Identical Header on Left & Right Pages */
+.page-head {
   position: relative;
   z-index: 2;
-}
-
-.home-heading-row {
+  height: 40px;
+  flex: none;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 10px;
-  margin: 4px 0 8px;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--red);
 }
 
-.home-index-page .home-heading-row h2 {
-  font-size: 22px;
+.page-title-group {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+}
+
+.home-index-page .page-title {
   margin: 0;
+  font-family: var(--serif);
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--ink);
 }
 
-.cover-back-btn {
-  font-family: var(--serif);
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--red);
-  border-bottom: 1px solid rgba(146, 46, 36, 0.35);
-  padding-bottom: 1px;
+.page-count {
+  font-family: Georgia, var(--serif);
+  font-size: 13px;
+  font-weight: 600;
+  color: #7c6f5a;
   white-space: nowrap;
 }
 
-.cover-back-btn:hover {
-  border-bottom-color: var(--red);
+.page-range {
+  font: italic 13.5px Georgia, var(--serif);
+  color: #6b5e4a;
+  white-space: nowrap;
 }
 
-.home-sub-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 10px 0 10px;
-  padding-bottom: 4px;
-}
-
-.sub-kicker {
-  font: italic 13px Georgia, serif;
-  letter-spacing: 0.1em;
-  color: #8a785c;
-}
-
-.sub-region {
-  font-family: var(--serif);
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--pine);
-}
-
-.home-index-page .home-chips {
-  gap: 5px;
-  margin: 8px 0 6px;
-}
-
-.home-index-page .home-chips button {
-  padding: 3px 9px;
-  font-size: 12px;
-}
-
-.home-destinations {
+/* Fixed 5-Slot Equal Grid — guarantees identical start, row height, and end alignment */
+.race-grid-5 {
   position: relative;
   z-index: 2;
   flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: repeat(5, minmax(0, 1fr));
+}
+
+.race-slot {
   display: flex;
-  flex-direction: column;
-}
-
-.home-pagination-wrap {
-  margin-top: auto;
-}
-
-.book-race-list {
-  border-top: 1px solid var(--line);
-}
-
-/* Fixed 5-row height so book height & pagination stay rock-solid across spreads */
-.home-index-page .book-race-list.is-paginated {
-  min-height: 255px;
-}
-
-.home-index-page .line.book-race-line {
-  padding: 7px 4px;
-  gap: 12px;
-  min-height: 51px;
+  align-items: center;
+  gap: 16px;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
   transition:
     background-color 0.16s ease,
     padding-left 0.16s ease;
 }
 
-.home-index-page a.line.book-race-line:hover {
+a.race-slot:hover {
   background: rgba(146, 46, 36, 0.045);
-  padding-left: 8px;
+  padding-left: 10px;
 }
 
-.home-index-page .book-race-date {
-  font-size: 18px;
-  min-width: 48px;
+.slot-date {
+  width: 38px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  color: var(--red);
+  font-family: Georgia, serif;
 }
 
-.book-race-info {
+.slot-month {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  opacity: 0.85;
+  margin-bottom: 2px;
+}
+
+.slot-day {
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: -0.05em;
+}
+
+.slot-divider {
+  width: 1px;
+  height: 32px;
+  background: #cfc0a2;
+  flex: none;
+}
+
+.slot-info {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
 
-.book-race-info strong {
+.slot-name {
   display: block;
-  font-size: 14.5px;
-  line-height: 1.3;
   font-family: var(--serif);
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 1.28;
+  color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.book-race-info small {
-  display: block;
-  font-size: 11.5px;
+.slot-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
   line-height: 1.3;
-  margin-top: 1px;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.book-race-arrow {
-  font-size: 14px;
+.meta-region {
+  color: var(--muted);
+  flex: none;
+}
+
+.meta-dot {
+  color: #a9987b;
+  flex: none;
+}
+
+.meta-courses {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: Georgia, var(--serif);
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  color: #6b5d47;
+  overflow: hidden;
+}
+
+.meta-course-item {
+  flex: none;
+}
+
+.slot-arrow {
+  font-size: 15px;
   color: #8a7c64;
   flex: none;
   transition:
@@ -531,90 +497,60 @@ const showFilters = () =>
     color 0.18s ease;
 }
 
-a.book-race-line:hover .book-race-arrow {
+a.race-slot:hover .slot-arrow {
   color: var(--red);
   transform: translate(2px, -2px);
 }
 
-/* Graceful empty right page on odd final spread */
-.book-end-sheet {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-bottom: 1px solid var(--line);
-  text-align: center;
-  padding: 28px 18px;
-}
-
-.end-sheet-inner {
+/* Empty / Loading / Error / End-sheet states fill body without changing book height */
+.page-state-box,
+.page-end-sheet {
+  position: relative;
+  z-index: 2;
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  max-width: 260px;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  padding: 24px 16px;
+  color: var(--muted);
 }
 
-.end-sheet-fleuron {
+.state-btn {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 8px 16px;
+  font-size: 13px;
+}
+
+.end-fleuron {
   font-family: Georgia, var(--serif);
-  font-size: 20px;
+  font-size: 22px;
   color: var(--red);
   opacity: 0.72;
 }
 
-.end-sheet-inner strong {
+.page-end-sheet strong {
   font-family: var(--serif);
-  font-size: 15px;
+  font-size: 15.5px;
   color: #4a4134;
 }
 
-.end-sheet-inner p {
+.page-end-sheet p {
   font-size: 13px;
   line-height: 1.6;
-  color: var(--muted);
-}
-
-.home-index-footer {
-  position: relative;
-  z-index: 2;
-  margin-top: 10px;
-  padding-top: 4px;
-}
-
-.home-index-page .home-index-footer .btn {
-  display: block;
-  text-align: center;
-  margin-top: 0;
-  padding: 9px 14px;
-}
-
-.home-index-page .home-index-footer .row {
-  margin-top: 10px;
-  font-weight: bold;
-  font-size: 13.5px;
-}
-
-.home-left-footer {
-  position: relative;
-  z-index: 2;
-  margin-top: auto;
-  padding-top: 18px;
-  border-top: 1px solid rgba(203, 187, 155, 0.65);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-family: Georgia, var(--serif);
-  font-size: 12px;
-  color: #847762;
-}
-
-.left-folio-page {
-  color: var(--red);
-  font-weight: 700;
+  max-width: 260px;
 }
 
 @media (max-width: 790px) {
+  .home-binding {
+    min-height: 400px;
+  }
+
   .home-index-page {
-    padding: 22px 5.5% 20px;
+    padding: 22px 20px 52px;
     background: var(--paper);
     box-shadow: none;
     border-right: 0;
@@ -624,38 +560,27 @@ a.book-race-line:hover .book-race-arrow {
     border-bottom: 1px dashed var(--line);
   }
 
-  .book-spine-shadow,
-  .book-page-edges {
+  .book-spine-shadow {
     display: none;
   }
 
   .book-top-ribbon {
-    right: 20px;
+    right: 18px;
     width: 13px;
     height: 24px;
   }
 
-  .home-heading-row h2 {
+  .race-grid-5 {
+    grid-template-rows: none;
+    grid-auto-rows: 78px;
+  }
+
+  .slot-name {
+    font-size: 15px;
+  }
+
+  .slot-day {
     font-size: 22px;
-  }
-
-  .book-race-list.is-paginated {
-    min-height: 0;
-  }
-
-  .book-race-line {
-    padding: 9px 2px;
-    min-height: 54px;
-    gap: 10px;
-  }
-
-  .book-race-date {
-    font-size: 17px;
-    min-width: 46px;
-  }
-
-  .book-race-info strong {
-    font-size: 14.5px;
   }
 }
 </style>

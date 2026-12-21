@@ -64,12 +64,23 @@ class MarathonControllerTest {
         summary.setMarathonId(1L);
         summary.setName("2026 서울 라이프 마라톤");
         summary.setEventDate(LocalDate.of(2026, 5, 2));
-        when(marathonService.findOptions()).thenReturn(List.of(summary));
+        summary.setCourseTypes(List.of("FULL", "HALF", "10K"));
+
+        MarathonSummary noCourseSummary = new MarathonSummary();
+        noCourseSummary.setMarathonId(2L);
+        noCourseSummary.setName("2026 코스 미정 마라톤");
+        when(marathonService.findOptions()).thenReturn(List.of(summary, noCourseSummary));
 
         mockMvc.perform(get("/api/marathons/options"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[0].marathonId").value(1))
-            .andExpect(jsonPath("$[0].name").value("2026 서울 라이프 마라톤"));
+            .andExpect(jsonPath("$[0].name").value("2026 서울 라이프 마라톤"))
+            .andExpect(jsonPath("$[0].courseTypes.length()").value(3))
+            .andExpect(jsonPath("$[0].courseTypes[0]").value("FULL"))
+            .andExpect(jsonPath("$[0].courseTypes[1]").value("HALF"))
+            .andExpect(jsonPath("$[0].courseTypes[2]").value("10K"))
+            .andExpect(jsonPath("$[1].marathonId").value(2))
+            .andExpect(jsonPath("$[1].courseTypes.length()").value(0));
     }
 
     @Test

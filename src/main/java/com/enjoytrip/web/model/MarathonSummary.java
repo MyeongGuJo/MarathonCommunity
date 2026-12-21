@@ -1,6 +1,8 @@
 package com.enjoytrip.web.model;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 /** 게시글에 연결된 마라톤 정보 및 게시글 작성/수정 선택 목록에 사용하는 요약 DTO. */
 public class MarathonSummary {
@@ -10,6 +12,7 @@ public class MarathonSummary {
     private LocalDate eventDate;
     private String location;
     private String detailUrl;
+    private List<String> courseTypes = new ArrayList<>();
 
     public Long getMarathonId() {
         return marathonId;
@@ -49,5 +52,13 @@ public class MarathonSummary {
 
     public void setDetailUrl(String detailUrl) {
         this.detailUrl = detailUrl;
+    }
+
+    public List<String> getCourseTypes() {
+        return courseTypes;
+    }
+
+    public void setCourseTypes(List<String> courseTypes) {
+        this.courseTypes = courseTypes == null ? new ArrayList<>() : courseTypes;
     }
 }

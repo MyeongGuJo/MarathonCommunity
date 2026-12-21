@@ -198,14 +198,9 @@ select:focus-visible {
 
 [data-page='home'] .atlas-shell > main {
   padding: 0;
-  position: relative;
-  box-shadow:
-    0 0 0 5px #74281f,
-    0 7px 0 #ebe0c7,
-    0 9px 0 #b8a480,
-    0 12px 0 #e6d8b9,
-    0 14px 0 #ab9670,
-    0 24px 40px #4029114a;
+  background: transparent;
+  box-shadow: none;
+  min-height: 0;
 }
 
 :is([data-page='account'], [data-page='signup']) .atlas-shell > main {

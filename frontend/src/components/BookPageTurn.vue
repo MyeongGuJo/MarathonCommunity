@@ -10,7 +10,11 @@ const props = defineProps({
     type: String,
     default: 'next', // 'next' | 'prev'
   },
-  peelHint: {
+  peelNextHint: {
+    type: Boolean,
+    default: false,
+  },
+  peelPrevHint: {
     type: Boolean,
     default: false,
   },
@@ -26,7 +30,8 @@ const props = defineProps({
 
 const emit = defineEmits(['turn-next', 'turn-prev'])
 
-const cornerHovered = ref(false)
+const rightCornerHovered = ref(false)
+const leftCornerHovered = ref(false)
 
 // Touch swipe handling (mobile horizontal swipe without blocking vertical scroll)
 const SWIPE_MIN_DISTANCE = 48
@@ -71,9 +76,17 @@ function onTouchCancel() {
   trackingTouch = false
 }
 
-function onCornerClick() {
+function onNextCornerClick() {
   if (props.canTurnNext && !props.isTurning) {
+    rightCornerHovered.value = false
     emit('turn-next')
+  }
+}
+
+function onPrevCornerClick() {
+  if (props.canTurnPrev && !props.isTurning) {
+    leftCornerHovered.value = false
+    emit('turn-prev')
   }
 }
 </script>
@@ -85,13 +98,14 @@ function onCornerClick() {
       'is-turning': isTurning,
       'dir-next': isTurning && direction === 'next',
       'dir-prev': isTurning && direction === 'prev',
-      'is-peeling': !isTurning && canTurnNext && (peelHint || cornerHovered),
+      'is-peeling-next': !isTurning && canTurnNext && (peelNextHint || rightCornerHovered),
+      'is-peeling-prev': !isTurning && canTurnPrev && (peelPrevHint || leftCornerHovered),
     }"
     @touchstart.passive="onTouchStart"
     @touchend.passive="onTouchEnd"
     @touchcancel.passive="onTouchCancel"
   >
-    <!-- Base two-page spread -->
+    <!-- Fixed-size two-page spread -->
     <div class="book-spread-base">
       <div class="book-half book-half-left">
         <slot name="left-base" />
@@ -117,20 +131,38 @@ function onCornerClick() {
       </div>
     </div>
 
-    <!-- Subtle folded bottom-right corner cue -->
+    <!-- Bottom-left page curl (Previous Page) -->
+    <button
+      v-if="canTurnPrev && !isTurning"
+      type="button"
+      class="book-corner-btn book-corner-prev"
+      aria-label="이전 페이지로 넘기기"
+      title="이전 페이지로 넘기기"
+      @mouseenter="leftCornerHovered = true"
+      @mouseleave="leftCornerHovered = false"
+      @focus="leftCornerHovered = true"
+      @blur="leftCornerHovered = false"
+      @click="onPrevCornerClick"
+    >
+      <span class="book-corner-fold fold-left" aria-hidden="true" />
+      <span class="book-corner-label label-left">← 이전</span>
+    </button>
+
+    <!-- Bottom-right page curl (Next Page) -->
     <button
       v-if="canTurnNext && !isTurning"
       type="button"
-      class="book-corner-peel"
-      aria-label="다음 장으로 넘기기"
-      title="다음 장으로 넘기기"
-      @mouseenter="cornerHovered = true"
-      @mouseleave="cornerHovered = false"
-      @focus="cornerHovered = true"
-      @blur="cornerHovered = false"
-      @click="onCornerClick"
+      class="book-corner-btn book-corner-next"
+      aria-label="다음 페이지로 넘기기"
+      title="다음 페이지로 넘기기"
+      @mouseenter="rightCornerHovered = true"
+      @mouseleave="rightCornerHovered = false"
+      @focus="rightCornerHovered = true"
+      @blur="rightCornerHovered = false"
+      @click="onNextCornerClick"
     >
-      <span class="book-corner-fold" aria-hidden="true" />
+      <span class="book-corner-label label-right">다음 →</span>
+      <span class="book-corner-fold fold-right" aria-hidden="true" />
     </button>
   </div>
 </template>
@@ -143,10 +175,11 @@ function onCornerClick() {
   touch-action: pan-y;
 }
 
+/* Fixed desktop height guarantees cover, inner pages, and turning leaf never resize or stretch */
 .book-spread-base {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  min-height: 660px;
+  height: 660px;
   position: relative;
   z-index: 1;
 }
@@ -154,12 +187,15 @@ function onCornerClick() {
 .book-half {
   position: relative;
   min-width: 0;
+  height: 100%;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
 }
 
 .book-half > :deep(*) {
   flex: 1;
+  height: 100%;
 }
 
 /* Cast shadows on left and right base pages during turn */
@@ -178,7 +214,7 @@ function onCornerClick() {
     rgba(48, 28, 12, 0.02) 68%,
     transparent 100%
   );
-  animation: shadowRevealRight 640ms cubic-bezier(0.25, 0.62, 0.34, 1) forwards;
+  animation: shadowRevealRight 680ms cubic-bezier(0.25, 0.62, 0.34, 1) forwards;
 }
 
 .dir-next .book-shadow-left {
@@ -188,7 +224,7 @@ function onCornerClick() {
     rgba(48, 28, 12, 0.1) 34%,
     transparent 75%
   );
-  animation: shadowCoverLeft 640ms cubic-bezier(0.25, 0.62, 0.34, 1) forwards;
+  animation: shadowCoverLeft 680ms cubic-bezier(0.25, 0.62, 0.34, 1) forwards;
 }
 
 .dir-prev .book-shadow-left {
@@ -198,7 +234,7 @@ function onCornerClick() {
     rgba(48, 28, 12, 0.12) 32%,
     transparent 72%
   );
-  animation: shadowRevealLeft 640ms cubic-bezier(0.25, 0.62, 0.34, 1) forwards;
+  animation: shadowRevealLeft 680ms cubic-bezier(0.25, 0.62, 0.34, 1) forwards;
 }
 
 .dir-prev .book-shadow-right {
@@ -208,16 +244,16 @@ function onCornerClick() {
     rgba(48, 28, 12, 0.1) 34%,
     transparent 75%
   );
-  animation: shadowCoverRight 640ms cubic-bezier(0.25, 0.62, 0.34, 1) forwards;
+  animation: shadowCoverRight 680ms cubic-bezier(0.25, 0.62, 0.34, 1) forwards;
 }
 
-/* 3D Turning Leaf (right half width, hinged on the central book spine) */
+/* 3D Turning Leaf (exact match to half width & full fixed height) */
 .book-leaf {
   position: absolute;
   top: 0;
-  bottom: 0;
   left: 50%;
   width: 50%;
+  height: 100%;
   z-index: 12;
   transform-origin: left center;
   transform-style: preserve-3d;
@@ -226,16 +262,17 @@ function onCornerClick() {
 }
 
 .dir-next .book-leaf {
-  animation: spreadTurnNext 640ms cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+  animation: spreadTurnNext 680ms cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
 }
 
 .dir-prev .book-leaf {
-  animation: spreadTurnPrev 640ms cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+  animation: spreadTurnPrev 680ms cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
 }
 
 .book-leaf-face {
   position: absolute;
   inset: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
   backface-visibility: hidden;
@@ -246,6 +283,7 @@ function onCornerClick() {
 
 .book-leaf-face > :deep(*) {
   flex: 1;
+  height: 100%;
 }
 
 .book-leaf-front {
@@ -275,7 +313,7 @@ function onCornerClick() {
     rgba(255, 250, 235, 0.26) 46%,
     rgba(48, 28, 12, 0.2) 100%
   );
-  animation: leafLightFadeOut 640ms ease-in-out forwards;
+  animation: leafLightFadeOut 680ms ease-in-out forwards;
 }
 
 .dir-next .book-leaf-back-light {
@@ -285,7 +323,7 @@ function onCornerClick() {
     rgba(255, 250, 235, 0.24) 48%,
     rgba(48, 28, 12, 0.05) 100%
   );
-  animation: leafLightFadeIn 640ms ease-in-out forwards;
+  animation: leafLightFadeIn 680ms ease-in-out forwards;
 }
 
 .dir-prev .book-leaf-back-light {
@@ -295,7 +333,7 @@ function onCornerClick() {
     rgba(255, 250, 235, 0.26) 46%,
     rgba(48, 28, 12, 0.2) 100%
   );
-  animation: leafLightFadeOut 640ms ease-in-out forwards;
+  animation: leafLightFadeOut 680ms ease-in-out forwards;
 }
 
 .dir-prev .book-leaf-front-light {
@@ -305,57 +343,118 @@ function onCornerClick() {
     rgba(255, 250, 235, 0.24) 48%,
     rgba(48, 28, 12, 0.05) 100%
   );
-  animation: leafLightFadeIn 640ms ease-in-out forwards;
+  animation: leafLightFadeIn 680ms ease-in-out forwards;
 }
 
-/* Bottom-right corner peel cue */
-.book-corner-peel {
+/* Dual Bottom Page Curl Controls (generous hit area in dedicated bottom gutter) */
+.book-corner-btn {
   position: absolute;
-  right: 0;
   bottom: 0;
-  width: 34px;
-  height: 34px;
-  z-index: 8;
+  height: 52px;
+  min-width: 112px;
+  z-index: 9;
+  display: inline-flex;
+  align-items: flex-end;
   padding: 0;
   border: 0;
   background: transparent;
-  overflow: hidden;
+  color: #6b5e4a;
+  transition: color 0.22s ease;
+}
+
+.book-corner-prev {
+  left: 0;
+  justify-content: flex-start;
+}
+
+.book-corner-next {
+  right: 0;
+  justify-content: flex-end;
+}
+
+.book-corner-label {
+  font-family: var(--serif);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  padding-bottom: 14px;
   transition:
-    width 0.26s cubic-bezier(0.22, 0.61, 0.36, 1),
-    height 0.26s cubic-bezier(0.22, 0.61, 0.36, 1);
+    color 0.22s ease,
+    transform 0.22s ease;
+}
+
+.label-left {
+  padding-left: 46px;
+}
+
+.label-right {
+  padding-right: 46px;
 }
 
 .book-corner-fold {
   position: absolute;
-  right: 0;
   bottom: 0;
-  width: 18px;
-  height: 18px;
+  width: 34px;
+  height: 34px;
+  transition:
+    width 0.25s cubic-bezier(0.22, 0.61, 0.36, 1),
+    height 0.25s cubic-bezier(0.22, 0.61, 0.36, 1),
+    box-shadow 0.25s ease;
+}
+
+.fold-right {
+  right: 0;
   background: linear-gradient(
     135deg,
     #fbf4e2 0%,
-    #e9dbb9 46%,
-    #cbb792 50%,
-    rgba(116, 86, 48, 0.2) 52%,
-    transparent 56%
+    #eadbb9 46%,
+    #cbb68f 50%,
+    rgba(116, 86, 48, 0.22) 52%,
+    #dfd1b1 56%,
+    #d4c39e 100%
   );
-  box-shadow: -2px -2px 5px rgba(72, 48, 20, 0.14);
-  border-top-left-radius: 2px;
-  transition:
-    width 0.26s cubic-bezier(0.22, 0.61, 0.36, 1),
-    height 0.26s cubic-bezier(0.22, 0.61, 0.36, 1),
-    box-shadow 0.26s ease;
+  box-shadow: -3px -3px 8px rgba(72, 48, 20, 0.18);
+  border-top-left-radius: 3px;
 }
 
-.is-peeling .book-corner-peel {
+.fold-left {
+  left: 0;
+  background: linear-gradient(
+    225deg,
+    #fbf4e2 0%,
+    #eadbb9 46%,
+    #cbb68f 50%,
+    rgba(116, 86, 48, 0.22) 52%,
+    #dfd1b1 56%,
+    #d4c39e 100%
+  );
+  box-shadow: 3px -3px 8px rgba(72, 48, 20, 0.18);
+  border-top-right-radius: 3px;
+}
+
+.is-peeling-next .book-corner-next,
+.is-peeling-prev .book-corner-prev {
+  color: var(--red);
+}
+
+.is-peeling-next .fold-right {
   width: 46px;
   height: 46px;
+  box-shadow: -5px -5px 12px rgba(72, 48, 20, 0.26);
 }
 
-.is-peeling .book-corner-fold {
-  width: 32px;
-  height: 32px;
-  box-shadow: -4px -4px 10px rgba(72, 48, 20, 0.24);
+.is-peeling-next .label-right {
+  transform: translateX(-4px);
+}
+
+.is-peeling-prev .fold-left {
+  width: 46px;
+  height: 46px;
+  box-shadow: 5px -5px 12px rgba(72, 48, 20, 0.26);
+}
+
+.is-peeling-prev .label-left {
+  transform: translateX(4px);
 }
 
 /* Desktop 3D spread turn keyframes */
@@ -473,7 +572,11 @@ function onCornerClick() {
 
   .book-spread-base {
     grid-template-columns: 1fr;
-    min-height: 0;
+    height: auto;
+  }
+
+  .book-half {
+    height: auto;
   }
 
   .book-leaf {
@@ -488,6 +591,19 @@ function onCornerClick() {
 
   .dir-prev .book-leaf {
     animation: mobileTurnPrev 540ms cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+  }
+
+  .book-corner-fold {
+    width: 28px;
+    height: 28px;
+  }
+
+  .label-left {
+    padding-left: 36px;
+  }
+
+  .label-right {
+    padding-right: 36px;
   }
 }
 
@@ -533,8 +649,8 @@ function onCornerClick() {
   .book-leaf,
   .book-half-shadow,
   .book-leaf-light,
-  .book-corner-peel,
-  .book-corner-fold {
+  .book-corner-fold,
+  .book-corner-label {
     animation: none !important;
     transition: none !important;
   }
