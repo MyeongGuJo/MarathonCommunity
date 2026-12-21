@@ -1,4 +1,5 @@
 <script setup>
+import CommentForm from './CommentForm.vue'
 import { ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { authState, communityRequest } from '../services/api'
@@ -14,6 +15,9 @@ const result = ref({ comments: [], page: 1, totalPages: 0 })
 const loading = ref(false)
 const error = ref('')
 const expanded = ref(null)
+const busy = ref(false)
+const revision = ref(0)
+const editing = ref(null)
 let sequence = 0
 
 async function load(page = 1) {
@@ -34,12 +38,38 @@ async function load(page = 1) {
   }
 }
 
-watch(() => authState.member?.id, () => load(), { immediate: true })
+async function save(content, id = null, method = 'POST') {
+  if (busy.value) return
+  busy.value = true
+  error.value = ''
+  try {
+    const body = method === 'POST' ? { content, parentCommentId: props.parentId }
+      : method === 'PATCH' ? { content } : undefined
+    await communityRequest(path + (id ? '/' + id : ''), { method, body })
+    if (method === 'POST') revision.value++
+    editing.value = null
+    await load(method === 'POST' ? 2147483647 : result.value.page)
+  } catch (err) {
+    error.value = err.message
+  } finally {
+    busy.value = false
+  }
+}
+
+watch(() => authState.member?.id, () => {
+  editing.value = null
+  expanded.value = null
+  revision.value++
+  load()
+}, { immediate: true })
 </script>
 
 <template>
   <section class="discussion" :class="{ replies: parentId }" :aria-label="parentId ? '답글' : '댓글'">
     <h3 v-if="!parentId">댓글</h3>
+    <CommentForm v-if="authState.member && !closed" :key="revision" :busy="busy"
+      :label="parentId ? '답글 등록' : '댓글 등록'" @save="save($event)" />
+    <RouterLink v-if="!authState.member && !parentId" to="/account">로그인 후 댓글을 남겨 보세요.</RouterLink>
     <p v-if="error" role="alert">{{ error }} <button @click="load(result.page)">다시 조회</button></p>
     <small v-else-if="loading" role="status">불러오는 중…</small>
     <small v-else-if="!result.comments.length">{{ parentId ? '아직 답글이 없습니다.' : '첫 댓글을 남겨 보세요.' }}</small>
@@ -50,9 +80,9 @@ watch(() => authState.member?.id, () => load(), { immediate: true })
         <small>{{ new Date(item.createdAt).toLocaleString('ko-KR') }}</small>
         <div class="body">{{ item.content }}</div>
       </template>
-      <button v-if="!parentId && item.replyCount" :aria-expanded="expanded === item.commentId"
+      <button v-if="!parentId && (item.replyCount || (!item.deleted && authState.member) || expanded === item.commentId)" :aria-expanded="expanded === item.commentId"
         @click="expanded = expanded === item.commentId ? null : item.commentId">
-        {{ expanded === item.commentId ? '답글 접기' : '답글 ' + item.replyCount + '개 보기' }}
+        {{ expanded === item.commentId ? '답글 접기' : !item.replyCount ? '답글 쓰기' : '답글 ' + item.replyCount + '개 보기' }}
       </button>
       <CommentSection v-if="!parentId && expanded === item.commentId"
         :post-id="postId" :parent-id="item.commentId" :closed="item.deleted"
