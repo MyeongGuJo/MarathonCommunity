@@ -3,6 +3,11 @@ package com.enjoytrip.web.model;
 import java.time.LocalDateTime;
 
 public class BoardComment {
+    private int replyCount;
+
+    public int getReplyCount() { return replyCount; }
+    public void setReplyCount(int replyCount) { this.replyCount = replyCount; }
+
     private Long commentId;
     private long postId;
     private Long parentCommentId;

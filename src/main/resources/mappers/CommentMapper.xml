@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.enjoytrip.web.dao.BoardCommentsDao">
+    <sql id="scope">
+        WHERE c.post_id = #{postId}
+        <choose>
+            <when test="parent == null">AND c.parent_comment_id IS NULL</when>
+            <otherwise>AND c.parent_comment_id = #{parent} AND c.deleted_at IS NULL</otherwise>
+        </choose>
+    </sql>
+
+    <sql id="columns">
+        c.*, (SELECT COUNT(*) FROM board_comments r
+              WHERE r.post_id = c.post_id AND r.parent_comment_id = c.comment_id
+                AND r.deleted_at IS NULL) AS reply_count
+    </sql>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*) FROM board_comments c <include refid="scope"/>
+    </select>
+
+    <select id="list" resultType="BoardComment">
+        SELECT <include refid="columns"/> FROM board_comments c
+        <include refid="scope"/>
+        ORDER BY c.created_at, c.comment_id
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="find" resultType="BoardComment">
+        SELECT <include refid="columns"/> FROM board_comments c
+        WHERE c.post_id = #{postId} AND c.comment_id = #{id}
+        <if test="lock">FOR UPDATE</if>
+    </select>
+</mapper>
