@@ -12,14 +12,16 @@ public interface BoardDao {
 
     long countPosts(
         @Param("region") String region,
-        @Param("keyword") String keyword
+        @Param("keyword") String keyword,
+        @Param("freeBoard") boolean freeBoard
     );
 
     List<BoardPost> findPosts(
         @Param("region") String region,
         @Param("keyword") String keyword,
         @Param("offset") int offset,
-        @Param("pageSize") int pageSize
+        @Param("pageSize") int pageSize,
+        @Param("freeBoard") boolean freeBoard
     );
 
     long countPostsByMarathonId(@Param("marathonId") long marathonId);

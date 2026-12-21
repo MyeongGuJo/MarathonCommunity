@@ -9,7 +9,7 @@ const router = useRouter()
 const currentPage = computed(() => route.meta.page || 'home')
 
 const activeNav = computed(() => {
-  if (['community', 'post', 'write', 'edit'].includes(currentPage.value)) return 'community'
+  if (['community', 'post', 'write', 'edit'].includes(currentPage.value)) return route.path.startsWith('/community/free') ? 'free' : 'community'
   if (currentPage.value === 'ai') return 'ai'
   if (currentPage.value === 'home') return 'home'
   return ''
@@ -31,7 +31,7 @@ async function logout() {
   try {
     await memberRequest('logout')
     await refreshSession()
-    if (route.path.startsWith('/community/write') || route.path.endsWith('/edit')) {
+    if (route.path.startsWith('/community/write') || route.path.startsWith('/community/free/write') || route.path.endsWith('/edit')) {
       await router.replace('/community')
     }
   } catch (error) {
@@ -48,6 +48,7 @@ async function logout() {
         <RouterLink to="/" :class="{ active: activeNav === 'home' }">홈</RouterLink>
         <RouterLink to="/ai-chat" :class="{ active: activeNav === 'ai' }">AI 대회 추천</RouterLink>
         <RouterLink to="/community" :class="{ active: activeNav === 'community' }">여행기</RouterLink>
+        <RouterLink to="/community/free" :class="{ active: activeNav === 'free' }">자유게시판</RouterLink>
       </nav>
       <div class="member-bar">
         <template v-if="authState.member">

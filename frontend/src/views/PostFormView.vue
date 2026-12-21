@@ -6,6 +6,11 @@ import { communityRequest, marathonOptionsRequest } from '../services/api'
 const route = useRoute()
 const router = useRouter()
 const isEdit = computed(() => !!route.params.postId)
+const isDedicatedFreeBoard = computed(() => route.path.startsWith('/community/free'))
+const requiresMarathon = computed(() => route.query.requireMarathon === 'true')
+const isFreeBoard = computed(
+  () => isDedicatedFreeBoard.value || (!requiresMarathon.value && form.value.marathonId == null),
+)
 const regions = [
   '서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종',
   '경기', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주',
@@ -49,7 +54,7 @@ async function loadMarathons() {
 async function loadPost() {
   const post = await communityRequest(`/${route.params.postId}?increaseView=false`)
   form.value = {
-    region: post.region,
+    region: post.region || '',
     marathonId: post.marathonId ?? null,
     title: post.title,
     content: post.content,
@@ -79,10 +84,8 @@ async function submit() {
   try {
     const payload = {
       ...form.value,
-      marathonId:
-        form.value.marathonId == null || form.value.marathonId === ''
-          ? null
-          : Number(form.value.marathonId),
+      region: isFreeBoard.value ? null : form.value.region,
+      marathonId: form.value.marathonId == null || form.value.marathonId === '' ? null : Number(form.value.marathonId),
     }
     if (isEdit.value) {
       await communityRequest(`/${route.params.postId}`, { method: 'PUT', body: payload })
@@ -101,8 +104,8 @@ async function submit() {
 
 <template>
   <div class="bar">
-    <b>러너 여행기</b>
-    <RouterLink to="/community">목록으로 ↗</RouterLink>
+    <b>{{ isFreeBoard ? '자유게시판' : '러너 여행기' }}</b>
+    <RouterLink :to="isFreeBoard ? '/community/free' : '/community'">목록으로 ↗</RouterLink>
   </div>
 
   <article>
@@ -111,21 +114,24 @@ async function submit() {
     <div v-if="loading" class="state-box">게시글 정보를 불러오고 있습니다.</div>
 
     <form v-else @submit.prevent="submit">
-      <label for="postRegion">
+      <label v-if="!isFreeBoard" for="postRegion">
         지역
         <select id="postRegion" v-model="form.region" required>
           <option v-for="region in regions" :key="region" :value="region">{{ region }}</option>
         </select>
       </label>
 
-      <label for="postMarathon">
-        대회 선택 <small class="optional-note">(선택 사항)</small>
+      <label v-if="!isDedicatedFreeBoard" for="postMarathon">
+        대회 선택 <small class="optional-note">{{ requiresMarathon ? '(필수)' : '(선택 사항)' }}</small>
         <select
           id="postMarathon"
           v-model="form.marathonId"
           :disabled="marathonLoading || marathonOptions.length === 0"
+          :required="requiresMarathon"
         >
-          <option :value="null">대회와 연결하지 않음</option>
+          <option :value="null" :disabled="requiresMarathon">
+            {{ requiresMarathon ? '마라톤을 선택해 주세요' : '대회 연결 없이 자유게시판에 작성' }}
+          </option>
           <option
             v-for="marathon in marathonOptions"
             :key="marathon.marathonId"
@@ -136,13 +142,13 @@ async function submit() {
         </select>
       </label>
 
-      <small v-if="marathonLoading" class="field-help">마라톤 대회 목록을 불러오고 있습니다.</small>
-      <small v-else-if="marathonError" class="form-error" role="alert">{{ marathonError }}</small>
-      <small v-else-if="marathonOptions.length === 0" class="field-help">
-        현재 선택할 수 있는 마라톤 대회가 없습니다. 대회 연결 없이 작성할 수 있습니다.
+      <small v-if="!isDedicatedFreeBoard && marathonLoading" class="field-help">마라톤 대회 목록을 불러오고 있습니다.</small>
+      <small v-else-if="!isDedicatedFreeBoard && marathonError" class="form-error" role="alert">{{ marathonError }}</small>
+      <small v-else-if="!isDedicatedFreeBoard && marathonOptions.length === 0" class="field-help">
+        현재 선택할 수 있는 마라톤 대회가 없습니다. 대회 연결 없이 작성하면 자유게시판에 등록됩니다.
       </small>
 
-      <div v-if="selectedMarathon" class="note preview-note">
+      <div v-if="!isDedicatedFreeBoard && selectedMarathon" class="note preview-note">
         <div class="row">
           <div>
             <b>{{ selectedMarathon.name }}</b>
@@ -193,10 +199,10 @@ async function submit() {
       <p v-if="errorMessage" class="form-error" role="alert">{{ errorMessage }}</p>
 
       <div class="buttons">
-        <button class="btn primary" type="submit" :disabled="saving">
+        <button class="btn primary" type="submit" :disabled="saving || (requiresMarathon && !form.marathonId)">
           {{ saving ? '저장 중...' : isEdit ? '수정 완료' : '등록' }}
         </button>
-        <RouterLink class="btn" :to="isEdit ? `/community/posts/${route.params.postId}` : '/community'">
+        <RouterLink class="btn" :to="isEdit ? `/community/posts/${route.params.postId}` : isFreeBoard ? '/community/free' : '/community'">
           취소
         </RouterLink>
       </div>

@@ -132,7 +132,7 @@ onBeforeUnmount(() => {
       <h2>전체 리뷰 ({{ reviewPage.totalCount.toLocaleString('ko-KR') }}건)</h2>
       <RouterLink
         class="btn primary"
-        :to="{ path: '/community/write', query: { marathonId: String(marathon.marathonId) } }"
+        :to="{ path: '/community/write', query: { marathonId: String(marathon.marathonId), requireMarathon: 'true' } }"
       >
         리뷰 쓰기
       </RouterLink>
@@ -143,7 +143,7 @@ onBeforeUnmount(() => {
       <div class="buttons" style="justify-content: center">
         <RouterLink
           class="btn primary"
-          :to="{ path: '/community/write', query: { marathonId: String(marathon.marathonId) } }"
+          :to="{ path: '/community/write', query: { marathonId: String(marathon.marathonId), requireMarathon: 'true' } }"
         >
           첫 후기 작성하기
         </RouterLink>

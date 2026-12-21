@@ -6,9 +6,9 @@ import com.enjoytrip.web.model.BoardPost;
 
 public interface BoardRepository {
 
-    long countPosts(String region, String keyword);
+    long countPosts(String region, String keyword, boolean freeBoard);
 
-    List<BoardPost> findPosts(String region, String keyword, int offset, int pageSize);
+    List<BoardPost> findPosts(String region, String keyword, int offset, int pageSize, boolean freeBoard);
 
     long countPostsByMarathonId(long marathonId);
 

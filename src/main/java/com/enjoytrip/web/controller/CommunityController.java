@@ -48,9 +48,13 @@ public class CommunityController {
     public BoardPage list(
         @RequestParam(name = "region", defaultValue = "") String region,
         @RequestParam(name = "keyword", defaultValue = "") String keyword,
-        @RequestParam(name = "page", defaultValue = "1") int page
+        @RequestParam(name = "page", defaultValue = "1") int page,
+        @RequestParam(name = "board", defaultValue = "travel") String board
     ) {
-        return boardService.findPage(region, keyword, page);
+        if (!"travel".equals(board) && !"free".equals(board)) {
+            throw new IllegalArgumentException("게시판 구분값이 올바르지 않습니다.");
+        }
+        return boardService.findPage(region, keyword, page, "free".equals(board));
     }
 
     @GetMapping("/{postId}")

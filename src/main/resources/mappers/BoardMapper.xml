@@ -28,7 +28,15 @@
 
     <sql id="postFilters">
         <where>
-            <if test="region != null and region != ''">
+            <choose>
+                <when test="freeBoard">
+                    bp.marathon_id IS NULL
+                </when>
+                <otherwise>
+                    bp.marathon_id IS NOT NULL
+                </otherwise>
+            </choose>
+            <if test="not freeBoard and region != null and region != ''">
                 <choose>
                     <when test="region == '전국'">
                         1 = 1

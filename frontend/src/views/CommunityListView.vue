@@ -5,6 +5,7 @@ import CoastIllustration from '../components/CoastIllustration.vue'
 import { communityRequest } from '../services/api'
 
 const route = useRoute()
+const isFreeBoard = computed(() => route.path.startsWith('/community/free'))
 const router = useRouter()
 const regions = [
   '전국', '서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종',
@@ -49,8 +50,8 @@ async function loadPosts() {
   loading.value = true
   errorMessage.value = ''
   try {
-    const params = new URLSearchParams({ page: String(page.value) })
-    if (selectedRegion.value !== '전국') params.set('region', selectedRegion.value)
+    const params = new URLSearchParams({ page: String(page.value), board: isFreeBoard.value ? 'free' : 'travel' })
+    if (!isFreeBoard.value && selectedRegion.value !== '전국') params.set('region', selectedRegion.value)
     if (keyword.value) params.set('keyword', keyword.value)
     pageData.value = await communityRequest(`?${params.toString()}`)
   } catch (error) {
@@ -64,9 +65,9 @@ async function applyFilters() {
   page.value = 1
   keyword.value = keywordInput.value.trim()
   await router.replace({
-    path: '/community',
+    path: isFreeBoard.value ? '/community/free' : '/community',
     query: {
-      ...(selectedRegion.value !== '전국' ? { region: selectedRegion.value } : {}),
+      ...(!isFreeBoard.value && selectedRegion.value !== '전국' ? { region: selectedRegion.value } : {}),
       ...(keyword.value ? { keyword: keyword.value } : {}),
     },
   })
@@ -87,10 +88,14 @@ async function movePage(nextPage) {
 }
 
 watch(
-  () => route.query.region,
-  (value) => {
+  () => [route.query.region, route.path],
+  ([value]) => {
     if (typeof value === 'string' && regions.includes(value)) selectedRegion.value = value
-    else if (!value) selectedRegion.value = '전국'
+    else selectedRegion.value = '전국'
+    page.value = Math.max(1, Number(route.query.page) || 1)
+    keywordInput.value = typeof route.query.keyword === 'string' ? route.query.keyword : ''
+    keyword.value = keywordInput.value
+    loadPosts()
   },
 )
 
@@ -99,11 +104,11 @@ onMounted(loadPosts)
 
 <template>
   <div class="bar">
-    <b>러너 여행기</b>
+    <b>{{ isFreeBoard ? '자유게시판' : '러너 여행기' }}</b>
     <span>Runner’s Journal</span>
   </div>
 
-  <h1 class="papername">러너들의 여행기</h1>
+  <h1 class="papername">{{ isFreeBoard ? '러너들의 자유게시판' : '러너들의 여행기' }}</h1>
 
   <RouterLink
     v-if="!loading && !errorMessage && featuredPost"
@@ -114,18 +119,18 @@ onMounted(loadPosts)
       <CoastIllustration />
     </div>
     <div>
-      <span class="label">이달의 기고 · {{ featuredPost.authorName }}</span>
+      <span class="label">{{ isFreeBoard ? '자유게시판 · ' : '이달의 기고 · ' }}{{ featuredPost.authorName }}</span>
       <h2>{{ featuredPost.title }}</h2>
       <p>{{ summarize(featuredPost.content, 95) }}</p>
     </div>
   </RouterLink>
 
   <div class="row">
-    <h2>지역별 이야기</h2>
-    <RouterLink class="btn primary" to="/community/write">글쓰기</RouterLink>
+    <h2>{{ isFreeBoard ? '자유게시판 이야기' : '지역별 이야기' }}</h2>
+    <RouterLink class="btn primary" :to="isFreeBoard ? '/community/free/write' : '/community/write'">글쓰기</RouterLink>
   </div>
 
-  <div class="chips" role="group" aria-label="지역 선택">
+  <div v-if="!isFreeBoard" class="chips" role="group" aria-label="지역 선택">
     <button
       v-for="region in regions"
       :key="region"
@@ -151,7 +156,7 @@ onMounted(loadPosts)
 
   <div class="list-summary">
     <small>
-      <strong>{{ selectedRegion === '전국' ? '전체' : selectedRegion }}</strong>
+      <strong>{{ isFreeBoard ? '자유게시판' : selectedRegion === '전국' ? '전체' : selectedRegion }}</strong>
       이야기 {{ pageData.totalCount.toLocaleString('ko-KR') }}편
     </small>
   </div>
@@ -164,7 +169,7 @@ onMounted(loadPosts)
   <div v-else-if="pageData.posts.length === 0" class="state-box">
     <p>아직 등록된 여행기가 없습니다. 첫 이야기를 남겨보세요.</p>
     <div class="buttons" style="justify-content: center">
-      <RouterLink class="btn primary" to="/community/write">첫 여행기 쓰기</RouterLink>
+      <RouterLink class="btn primary" :to="isFreeBoard ? '/community/free/write' : '/community/write'">첫 글 쓰기</RouterLink>
     </div>
   </div>
   <div v-else id="list" class="block">
@@ -177,7 +182,7 @@ onMounted(loadPosts)
       <div>
         <strong>{{ post.title }}</strong>
         <small>
-          {{ post.region }} · {{ post.authorName }} · {{ formatDate(post.createdAt) }}
+          {{ !isFreeBoard && post.region ? post.region + ' · ' : '' }}{{ post.authorName }} · {{ formatDate(post.createdAt) }}
           <template v-if="post.marathonSummary"> · {{ post.marathonSummary.name }}</template>
         </small>
       </div>

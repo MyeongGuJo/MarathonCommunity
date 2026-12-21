@@ -10,6 +10,8 @@ const loading = ref(true)
 const errorMessage = ref('')
 const deleting = ref(false)
 
+const listPath = computed(() => post.value?.marathonId == null ? '/community/free' : '/community')
+
 const isOwner = computed(
   () => !!post.value && !!authState.member && Number(post.value.memberId) === Number(authState.member.id),
 )
@@ -55,7 +57,7 @@ async function deletePost() {
   deleting.value = true
   try {
     await communityRequest(`/${route.params.postId}`, { method: 'DELETE' })
-    await router.replace('/community')
+    await router.replace(listPath.value)
   } catch (error) {
     window.alert(error.message)
   } finally {
@@ -69,7 +71,7 @@ onMounted(loadPost)
 <template>
   <div class="bar">
     <b>러너의 기록</b>
-    <RouterLink to="/community">목록으로 ↗</RouterLink>
+    <RouterLink :to="listPath">목록으로 ↗</RouterLink>
   </div>
 
   <div v-if="loading" class="state-box">여행기를 불러오고 있습니다.</div>
@@ -77,7 +79,7 @@ onMounted(loadPost)
     <p>{{ errorMessage }}</p>
     <div class="buttons" style="justify-content: center">
       <button type="button" class="btn" @click="loadPost">다시 시도</button>
-      <RouterLink class="btn" to="/community">목록으로</RouterLink>
+      <RouterLink class="btn" :to="listPath">목록으로</RouterLink>
     </div>
   </div>
   <article v-else-if="post">
@@ -88,11 +90,11 @@ onMounted(loadPost)
     >
       {{ post.marathonSummary.name }} ↗
     </RouterLink>
-    <span v-else class="label">{{ post.region }} · 러너 여행기</span>
+    <span v-else class="label">{{ post.marathonId == null ? '자유게시판' : `${post.region} · 러너 여행기` }}</span>
 
     <h1>{{ post.title }}</h1>
     <small>
-      {{ post.authorName }} · {{ post.region }} · {{ formatDateTime(post.createdAt) }} · 조회 {{ post.viewCount }}
+      {{ post.authorName }} · <template v-if="post.region">{{ post.region }} · </template>{{ formatDateTime(post.createdAt) }} · 조회 {{ post.viewCount }}
     </small>
 
     <div v-if="post.marathonSummary" class="note marathon-note">
@@ -132,7 +134,7 @@ onMounted(loadPost)
       >
         대회 리뷰 보기
       </RouterLink>
-      <RouterLink class="btn" to="/community">목록으로</RouterLink>
+      <RouterLink class="btn" :to="listPath">목록으로</RouterLink>
       <template v-if="isOwner">
         <RouterLink class="btn" :to="`/community/posts/${post.postId}/edit`">수정</RouterLink>
         <button type="button" class="btn btn-danger" :disabled="deleting" @click="deletePost">

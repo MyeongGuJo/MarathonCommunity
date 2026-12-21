@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS board_posts (
     -- 선택적 마라톤 참조 ID. 서버 서비스 계층에서 실제 대회 존재 여부를 검증한다.
     marathon_id BIGINT NULL,
     author_name VARCHAR(50) NOT NULL,
-    region VARCHAR(20) NOT NULL,
+    region VARCHAR(20) NULL,
     title VARCHAR(100) NOT NULL,
     content MEDIUMTEXT NOT NULL,
     view_count INT NOT NULL DEFAULT 0,

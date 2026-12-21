@@ -30,10 +30,10 @@ public class BoardService {
         this.marathonService = marathonService;
     }
 
-    public BoardPage findPage(String region, String keyword, int requestedPage) {
-        String normalizedRegion = normalizeRegionFilter(region);
+    public BoardPage findPage(String region, String keyword, int requestedPage, boolean freeBoard) {
+        String normalizedRegion = freeBoard ? "" : normalizeRegionFilter(region);
         String normalizedKeyword = normalizeKeyword(keyword);
-        long totalCount = repository.countPosts(normalizedRegion, normalizedKeyword);
+        long totalCount = repository.countPosts(normalizedRegion, normalizedKeyword, freeBoard);
         int totalPages = (int) Math.ceil(totalCount / (double) PAGE_SIZE);
         int page = Math.max(1, requestedPage);
 
@@ -48,7 +48,8 @@ public class BoardService {
             normalizedRegion,
             normalizedKeyword,
             offset,
-            PAGE_SIZE
+            PAGE_SIZE,
+            freeBoard
         );
 
         return new BoardPage(
@@ -122,7 +123,7 @@ public class BoardService {
         BoardPost post = new BoardPost();
         post.setMemberId(member.id());
         post.setAuthorName(member.name());
-        post.setRegion(validateRegion(region));
+        post.setRegion(marathonId == null ? null : validateRegion(region));
         post.setTitle(validateTitle(title));
         post.setContent(validateContent(content));
         post.setMarathonId(validateMarathonId(marathonId));
@@ -145,7 +146,7 @@ public class BoardService {
             postId,
             member.id(),
             validateMarathonId(marathonId),
-            validateRegion(region),
+            marathonId == null ? null : validateRegion(region),
             validateTitle(title),
             validateContent(content)
         );

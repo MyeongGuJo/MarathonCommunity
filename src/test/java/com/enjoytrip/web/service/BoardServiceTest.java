@@ -2,6 +2,8 @@ package com.enjoytrip.web.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.argThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -13,6 +15,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.enjoytrip.web.model.Member;
 import com.enjoytrip.web.model.BoardPage;
 import com.enjoytrip.web.model.BoardPost;
 import com.enjoytrip.web.repository.BoardRepository;
@@ -31,6 +34,32 @@ class BoardServiceTest {
     @BeforeEach
     void setUp() {
         service = new BoardService(repository, marathonService);
+    }
+
+
+    @Test
+    void createWithoutMarathonStoresFreeBoardPostWithoutRegion() {
+        Member member = new Member(7L, "runner@example.com", "러너", "서울");
+        when(repository.create(any(BoardPost.class))).thenReturn(11L);
+
+        long postId = service.create(member, null, "자유 글 제목", "자유게시판 내용입니다.", null);
+
+        assertThat(postId).isEqualTo(11L);
+        verify(repository).create(argThat(post ->
+            post.getMarathonId() == null && post.getRegion() == null
+        ));
+    }
+
+    @Test
+    void createWithMarathonRequiresAndStoresRegion() {
+        Member member = new Member(7L, "runner@example.com", "러너", "서울");
+        when(repository.create(any(BoardPost.class))).thenReturn(12L);
+
+        service.create(member, "서울", "마라톤 후기", "대회에 참가한 후기입니다.", 3L);
+
+        verify(repository).create(argThat(post ->
+            Long.valueOf(3L).equals(post.getMarathonId()) && "서울".equals(post.getRegion())
+        ));
     }
 
     @Test

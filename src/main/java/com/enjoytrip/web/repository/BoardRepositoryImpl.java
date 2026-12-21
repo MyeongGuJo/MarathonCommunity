@@ -18,13 +18,13 @@ public class BoardRepositoryImpl implements BoardRepository {
     }
 
     @Override
-    public long countPosts(String region, String keyword) {
-        return dao.countPosts(region, keyword);
+    public long countPosts(String region, String keyword, boolean freeBoard) {
+        return dao.countPosts(region, keyword, freeBoard);
     }
 
     @Override
-    public List<BoardPost> findPosts(String region, String keyword, int offset, int pageSize) {
-        return dao.findPosts(region, keyword, offset, pageSize);
+    public List<BoardPost> findPosts(String region, String keyword, int offset, int pageSize, boolean freeBoard) {
+        return dao.findPosts(region, keyword, offset, pageSize, freeBoard);
     }
 
     @Override
