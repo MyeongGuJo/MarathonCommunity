@@ -33,6 +33,19 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+it('한글 조합이 끝나기 전에도 글자 수와 등록 버튼을 갱신한다', async () => {
+  await render()
+  const field = wrapper.get('form textarea')
+  await field.trigger('compositionstart')
+  for (const [text, count] of [['한', 1], ['한글', 2], ['', 0]]) {
+    field.element.value = text
+    await field.trigger('input')
+    expect(wrapper.get('form small').text()).toBe(count + ' / 2,000')
+    expect(wrapper.get('form button').element.disabled).toBe(count === 0)
+  }
+  await field.trigger('compositionend')
+})
+
 it('비회원도 삭제된 부모의 답글을 펼쳐 읽을 수 있다', async () => {
   authState.member = null
   await render({ ...root, deleted: true })

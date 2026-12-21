@@ -9,7 +9,8 @@ const length = computed(() => Array.from(draft.value.trim()).length)
 
 <template>
   <form @submit.prevent="length && length <= 2000 && !busy && $emit('save', draft.trim())">
-    <textarea v-model="draft" :aria-label="label" :placeholder="label + ' 내용을 입력하세요'"
+    <textarea :value="draft" @input="draft = $event.target.value"
+      :aria-label="label" :placeholder="label + ' 내용을 입력하세요'"
       rows="3" :disabled="busy" required />
     <div>
       <small :class="{ over: length > 2000 }">{{ length }} / 2,000</small>
