@@ -1,0 +1,53 @@
+package com.enjoytrip.web.service;
+
+import com.enjoytrip.web.dao.BoardCommentsDao;
+import com.enjoytrip.web.dto.comment.*;
+import com.enjoytrip.web.model.BoardComment;
+import com.enjoytrip.web.model.Member;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@Transactional(readOnly = true)
+public class CommentService {
+    private static final int SIZE = 10;
+    private final BoardCommentsDao comments;
+    private final BoardService boards;
+
+    public CommentService(BoardCommentsDao comments, BoardService boards) {
+        this.comments = comments;
+        this.boards = boards;
+    }
+
+    public BoardCommentPage page(long postId, Long parent, int requested, Member viewer) {
+        requirePost(postId);
+        if (parent != null) {
+            BoardComment root = find(postId, parent, false);
+            if (root.getParentCommentId() != null) throw CommentError.INVALID_COMMENT_PARENT.failure();
+        }
+        long count = comments.count(postId, parent);
+        int pages = (int) Math.ceilDiv(count, SIZE);
+        int page = Math.max(1, Math.min(requested, pages));
+        var rows = comments.list(postId, parent, (page - 1L) * SIZE, SIZE);
+        return new BoardCommentPage(rows.stream().map(c -> response(c, viewer)).toList(),
+                page, SIZE, count, pages);
+    }
+
+    private void requirePost(long postId) {
+        if (boards.findPostWithoutViewIncrease(postId) == null) throw CommentError.POST_NOT_FOUND.failure();
+    }
+
+    private BoardComment find(long postId, long id, boolean lock) {
+        BoardComment row = comments.find(postId, id, lock);
+        if (row == null) throw CommentError.COMMENT_NOT_FOUND.failure();
+        return row;
+    }
+
+    private CommentResponse response(BoardComment c, Member viewer) {
+        boolean deleted = c.getDeletedAt() != null;
+        boolean owner = !deleted && viewer != null && Long.valueOf(viewer.id()).equals(c.getMemberId());
+        return new CommentResponse(c.getCommentId(), c.getPostId(), c.getParentCommentId(),
+                deleted ? null : c.getAuthorName(), deleted ? null : c.getContent(), deleted,
+                c.getReplyCount(), c.getCreatedAt(), c.getUpdatedAt(), owner, owner);
+    }
+}
