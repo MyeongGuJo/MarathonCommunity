@@ -1,8 +1,8 @@
-package com.enjoytrip.web.model;
+package com.enjoytrip.web.dto.comment;
 
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 
-public class boardComment {
+public class CommentResponse {
     private Long commentId;
     private long postId;
     private Long parentCommentId;
@@ -10,11 +10,30 @@ public class boardComment {
     private String content;
     private boolean deleted;
     private int replyCount;
-    private LocalDate createdAt;
-    private LocalDate updatedAt;
+    private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
     private boolean canEdit;
     private boolean canDelete;
-    
+
+    public CommentResponse() {
+    }
+
+    public CommentResponse(Long commentId, long postId, Long parentCommentId, String authorName, String content,
+            boolean deleted, int replyCount, LocalDateTime createdAt, LocalDateTime updatedAt, boolean canEdit,
+            boolean canDelete) {
+        this.commentId = commentId;
+        this.postId = postId;
+        this.parentCommentId = parentCommentId;
+        this.authorName = authorName;
+        this.content = content;
+        this.deleted = deleted;
+        this.replyCount = replyCount;
+        this.createdAt = createdAt;
+        this.updatedAt = updatedAt;
+        this.canEdit = canEdit;
+        this.canDelete = canDelete;
+    }
+
     public Long getCommentId() {
         return commentId;
     }
@@ -57,16 +76,16 @@ public class boardComment {
     public void setReplyCount(int replyCount) {
         this.replyCount = replyCount;
     }
-    public LocalDate getCreatedAt() {
+    public LocalDateTime getCreatedAt() {
         return createdAt;
     }
-    public void setCreatedAt(LocalDate createdAt) {
+    public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
     }
-    public LocalDate getUpdatedAt() {
+    public LocalDateTime getUpdatedAt() {
         return updatedAt;
     }
-    public void setUpdatedAt(LocalDate updatedAt) {
+    public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
     }
     public boolean isCanEdit() {
