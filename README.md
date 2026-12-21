@@ -226,6 +226,174 @@ erDiagram
 
 </details>
 
+## 배포
+
+### 운영 환경
+
+Oracle Cloud VM에 Docker 기반으로 서비스를 배포합니다.
+
+| 항목 | 구성 |
+| --- | --- |
+| 클라우드 | Oracle Cloud Infrastructure (Osaka Region) |
+| 인스턴스 | VM.Standard.E3.Flex |
+| 서버 사양 | 1 OCPU / 4GB RAM |
+| 운영체제 | Ubuntu 24.04 LTS (64-bit) |
+| 컨테이너 관리 | Docker Engine, Docker Compose |
+| 웹 서버 | Nginx |
+| 애플리케이션 | Spring Boot 4, Java 25 |
+| 데이터베이스 | MySQL 8.0 |
+| 공개 접속 주소 | [http://129.225.219.198](http://129.225.219.198) |
+
+### 서비스 구성
+
+Docker Compose로 Nginx, Spring Boot, MySQL 컨테이너를 실행합니다.
+
+| 컨테이너 | 역할 | 포트 |
+| --- | --- | --- |
+| `marathon-nginx` | Vue 정적 파일 제공 및 API 프록시 | 80 |
+| `marathon-backend` | Spring Boot REST API 및 AI 기능 | 8080 (내부 통신) |
+| `marathon-db` | MySQL 데이터베이스 | 3306 (내부 통신) |
+
+- **Nginx** — Vue 빌드 결과물을 제공하며 `/api/`, `/ai/`, `/v3/api-docs`, `/swagger-ui/` 요청을 Spring Boot로 전달합니다.
+- **Spring Boot** — MyBatis를 통해 MySQL에 접근하며 DB 주소는 Docker Compose 내부 네트워크의 `db` 서비스명을 사용합니다.
+- **MySQL** — Docker Named Volume인 `mysql_data`에 데이터를 저장하여 컨테이너 재생성 이후에도 데이터를 유지합니다.
+
+외부에서는 Nginx의 80번 포트로 서비스에 접근합니다. SSH 22번 포트는 허용된 클라이언트 IP로 제한하며, MySQL 3306번과 Spring Boot 8080번 포트는 외부에 공개하지 않습니다.
+
+### 환경 변수 및 보안
+
+프로젝트 루트에 `.env` 파일을 생성하고 운영 환경에 필요한 값을 설정합니다.
+
+| 환경 변수 | 용도 |
+| --- | --- |
+| `MYSQL_DATABASE` | MySQL 데이터베이스 이름 |
+| `MYSQL_USER` | 애플리케이션 DB 계정 |
+| `MYSQL_PASSWORD` | 애플리케이션 DB 비밀번호 |
+| `MYSQL_ROOT_PASSWORD` | MySQL 관리자 비밀번호 |
+| `OPENAI_API_KEY` | Spring AI API 인증 키 |
+| `OPENAI_BASE_URL` | AI API 기본 URL |
+| `TOUR_API_KEY` | 한국관광공사 API 인증 키 |
+
+실제 비밀번호와 API 키가 포함된 `.env`는 Git에 커밋하지 않습니다. `.gitignore`에 등록하고 서버에서는 파일 접근 권한을 제한합니다.
+
+```bash
+chmod 600 .env
+```
+
+애플리케이션은 `marathon_app` 계정으로 MySQL에 접근하며, DB 접속 정보는 Docker Compose 환경 변수를 통해 전달합니다.
+
+### 최초 DB 초기화
+
+MySQL 컨테이너는 데이터 볼륨이 비어 있는 최초 실행 시 `/docker-entrypoint-initdb.d/`에 등록된 SQL 파일을 순서대로 실행합니다.
+
+| 순서 | SQL 파일 | 작업 내용 |
+| --- | --- | --- |
+| 01 | `src/main/resources/schema.sql` | 데이터베이스 및 테이블 생성 |
+| 02 | `docs/marathon-data-2027.sql` | 2027년 대회 데이터 26개 및 코스 66개 등록 |
+| 03 | `docs/marathon-data-test.sql` | 개발용 대회 280개 및 코스 718개 등록 |
+| 04 | `docs/marathon-review-test.sql` | 개발용 가상 후기 500건 등록 |
+
+현재 초기 데이터 적재 결과는 다음과 같습니다.
+
+| 데이터 | 등록 건수 |
+| --- | ---: |
+| 마라톤 대회 | 306개 |
+| 마라톤 종목 및 코스 | 784개 |
+| 개발용 가상 후기 | 500건 |
+
+초기화 SQL은 MySQL 데이터 디렉터리가 비어 있을 때만 실행됩니다. 기존 데이터 볼륨이 존재하면 컨테이너를 재시작하거나 재생성해도 초기화 SQL은 다시 실행되지 않습니다.
+
+초기화 스크립트는 `docker-compose.yml`의 `db.volumes`에서 관리합니다. 초기 데이터 구성 변경 시 실행 순서와 중복 데이터 발생 여부를 확인해야 합니다.
+
+### 배포 및 업데이트
+
+현재 배포는 Git 저장소의 `master` 브랜치에 반영된 코드를 운영 서버에서 가져온 뒤 Docker 이미지를 재빌드하는 방식으로 진행합니다.
+
+**1. 운영 서버 접속**
+
+```bash
+ssh -i <SSH_개인키_경로> ubuntu@129.225.219.198
+```
+
+**2. 프로젝트 디렉터리 이동 및 변경사항 확인**
+
+```bash
+cd ~/springproject2
+
+git status --short
+```
+
+서버에서 별도로 수정한 파일이 있는지 확인합니다. 미커밋 변경사항이 있다면 원격 변경사항과 충돌하지 않도록 먼저 처리합니다.
+
+**3. master 브랜치 최신 커밋 반영**
+
+```bash
+git pull --ff-only origin master
+```
+
+**4. Backend 및 Nginx 이미지 재빌드 및 컨테이너 갱신**
+
+```bash
+sudo docker compose up -d --build backend nginx
+```
+
+Dockerfile의 멀티 스테이지 빌드를 통해 Vue 프로젝트를 빌드하고 Spring Boot WAR 및 Nginx 이미지를 생성합니다. 변경된 이미지로 애플리케이션 컨테이너를 갱신합니다.
+
+**5. 배포 상태 확인**
+
+```bash
+sudo docker compose ps
+```
+
+서비스 로그 확인:
+
+```bash
+sudo docker compose logs --tail=100 backend nginx
+```
+
+DB 로그 확인:
+
+```bash
+sudo docker compose logs --tail=100 db
+```
+
+배포 후 [http://129.225.219.198](http://129.225.219.198)에 접속하여 서비스 동작을 확인합니다.
+
+### 운영 DB 데이터 변경
+
+운영 DB의 데이터 변경은 애플리케이션 배포와 분리하여 수동으로 수행합니다.
+
+- 데이터 변경 SQL은 Git 저장소에서 파일로 관리하여 변경 내용과 실행 목적을 추적합니다.
+- 운영 적용 전 SQL을 개발 환경에서 검증하고, 대상 데이터와 예상 영향 건수를 확인합니다.
+- 운영 DB 변경은 담당자가 SQL 내용을 검토한 후 직접 실행합니다.
+- 실행 완료 후 변경된 데이터와 영향 행 수를 확인하고 실행 이력을 기록합니다.
+- 이미 실행한 SQL을 무분별하게 재실행하지 않으며, 수정이 필요한 경우 별도의 변경 SQL을 작성합니다.
+
+운영 DB의 SQL 실행은 서버의 MySQL 컨테이너 내부에서 수행합니다.
+
+```bash
+# 프로젝트 루트에서 실행
+sudo docker exec -i marathon-db sh -c \
+'exec mysql --default-character-set=utf8mb4 -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' \
+< ./docs/<SQL_파일명>.sql
+```
+
+MySQL에 직접 접속하여 데이터를 조회할 때는 다음 명령을 사용합니다.
+
+```bash
+sudo docker exec -it marathon-db sh -c \
+'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"'
+```
+
+접속 후 일반적인 SQL 문으로 데이터를 조회하고, `exit`으로 종료합니다.
+
+### 데이터 영속성 및 주의사항
+
+- **DB 데이터 유지** — MySQL 데이터는 `mysql_data` Named Volume에 저장됩니다. 일반적인 컨테이너 재시작이나 애플리케이션 재배포로 데이터가 삭제되지 않습니다.
+- **DB 초기화 SQL** — 최초 볼륨 생성 시에만 실행됩니다. 기존 DB에 신규 SQL을 반영하려면 별도의 수동 실행이 필요합니다.
+- **DB 전체 초기화 주의** — `docker compose down -v`는 컨테이너뿐 아니라 Named Volume도 삭제하므로 기존 DB 데이터가 모두 제거됩니다. 일반적인 배포 과정에서는 사용하지 않습니다.
+- **DB와 애플리케이션 분리 배포** — 일반적인 애플리케이션 업데이트에서는 `backend`, `nginx`만 재빌드하고 갱신합니다. DB 컨테이너와 데이터 볼륨은 유지합니다.
+
 ## 테스트
 
 프런트엔드 의존성을 설치한 후 루트에서 실행합니다. 백엔드 테스트는 JDK 25가 필요합니다.
