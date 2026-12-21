@@ -1,6 +1,7 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import CommentSection from '../CommentSection.vue'
+import globalCss from '../../style.css?inline'
 import { authState, communityRequest } from '../../services/api'
 
 vi.mock('../../services/api', () => ({
@@ -9,7 +10,7 @@ vi.mock('../../services/api', () => ({
 }))
 
 const root = { commentId: 3, content: '원문', authorName: '러너', replyCount: 1, canEdit: true, canDelete: true }
-const page = item => ({ comments: [item], totalCount: 1, totalPages: 1, page: 1 })
+const page = item => ({ comments: [item], totalCount: 1, totalPages: 1, page: 1, size: 10 })
 let wrapper
 async function render(item = root) {
   communityRequest.mockResolvedValueOnce(page(item))
@@ -84,6 +85,41 @@ it('긴 텍스트를 붙여넣으면 500자까지만 입력된다', async () => 
   expect(field.element.value).toBe('😀'.repeat(500))
 })
 
+it('작성자와 시각, 답글 버튼을 같은 줄에 두고 펼친 답글에 화살표를 표시한다', async () => {
+  await render({ ...root, createdAt: '2026-12-22T08:12:00' })
+  const byline = wrapper.get('.byline')
+  expect(byline.get('strong').text()).toBe(root.authorName)
+  expect(byline.get('time').text()).toBe('08:12')
+  communityRequest.mockResolvedValueOnce(page({ commentId: 4, content: '답글' }))
+  await click('답글 1개 보기')
+  expect(byline.get('.toggle').text()).toBe('답글 1개 접기')
+  expect(wrapper.get('.replies .turn').text()).toBe('↳')
+})
+
+it('공통 안내문 스타일이 댓글과 답글 본문에 적용되지 않는다', async () => {
+  const style = document.createElement('style')
+  style.textContent = globalCss
+  document.head.append(style)
+  try {
+    await render()
+    document.body.append(wrapper.element)
+    communityRequest.mockResolvedValueOnce(page({ commentId: 4, content: '답글' }))
+    await click('답글 1개 보기')
+    const contents = wrapper.findAll('.entry > .comment-content')
+    expect(contents).toHaveLength(2)
+    for (const content of contents) {
+      const css = getComputedStyle(content.element)
+      expect(parseFloat(css.borderLeftWidth) || 0).toBe(0)
+      expect(parseFloat(css.paddingLeft) || 0).toBe(0)
+      expect(parseFloat(css.marginTop) || 0).toBe(0)
+      expect(css.background).not.toContain('var(--paper-soft)')
+    }
+  } finally {
+    style.remove()
+    wrapper.element.remove()
+  }
+})
+
 it('비회원도 삭제된 부모의 답글을 펼쳐 읽을 수 있다', async () => {
   authState.member = null
   await render({ ...root, deleted: true })
@@ -96,10 +132,46 @@ it('비회원도 삭제된 부모의 답글을 펼쳐 읽을 수 있다', async 
   expect(wrapper.find('textarea').exists()).toBe(false)
 })
 
-it('답글 등록 실패 시 내용을 보존하고 성공 후 비운다', async () => {
+it('댓글 번호 없이 제목에 전체 개수와 하단에 현재 페이지를 표시한다', async () => {
+  communityRequest.mockResolvedValueOnce({ ...page(root), page: 2, totalPages: 2, totalCount: 11 })
+  await render()
+  expect(wrapper.get('h3').text()).toBe('댓글 11')
+  expect(wrapper.get('.pager').text()).toContain('2 / 2')
+  expect(wrapper.find('.ordinal').exists()).toBe(false)
+})
+
+it('첫 답글은 바로 작성할 수 있고 취소하면 입력창을 닫는다', async () => {
+  await render({ ...root, replyCount: 0 })
+  communityRequest.mockResolvedValueOnce({ comments: [], totalCount: 0, page: 1, totalPages: 0 })
+  await click('답글')
+  expect(wrapper.find('.replies textarea').exists()).toBe(true)
+  await click('취소')
+  expect(wrapper.find('.replies').exists()).toBe(false)
+})
+
+it('빈 답글에서 취소로 포커스가 옮겨져도 높이를 유지하고 한 번에 입력창만 닫는다', async () => {
+  await render()
+  communityRequest.mockResolvedValueOnce(page({ commentId: 4, content: '기존 답글' }))
+  await click('답글 1개 보기')
+  await click('답글 쓰기')
+  const field = wrapper.get('.replies textarea')
+  const cancel = wrapper.get('.replies button[type="button"]')
+  await cancel.trigger('mousedown')
+  await field.trigger('blur')
+  expect(field.classes()).toContain('expanded')
+  await cancel.trigger('mouseup')
+  await cancel.trigger('click')
+  expect(wrapper.find('.replies textarea').exists()).toBe(false)
+  expect(wrapper.get('.replies').text()).toContain('기존 답글')
+  expect(wrapper.get('.replies').text()).toContain('답글 쓰기')
+})
+
+it('답글을 읽을 때는 입력창을 숨기고 등록 실패 시 내용을 보존한다', async () => {
   await render()
   communityRequest.mockResolvedValueOnce(page({ commentId: 4, content: '답글' }))
   await click('답글 1개 보기')
+  expect(wrapper.find('.replies form').exists()).toBe(false)
+  await click('답글 쓰기')
   const form = wrapper.get('.replies form')
   await form.get('textarea').setValue(' 새 답글 ')
   communityRequest.mockRejectedValueOnce(new Error('등록 실패'))
@@ -112,15 +184,18 @@ it('답글 등록 실패 시 내용을 보존하고 성공 후 비운다', async
   communityRequest.mockResolvedValueOnce({}).mockResolvedValueOnce(page({ commentId: 5, content: '새 답글' }))
   await form.trigger('submit')
   await flushPromises()
+  expect(wrapper.find('.replies textarea').exists()).toBe(false)
+  await click('답글 쓰기')
   expect(wrapper.get('.replies textarea').element.value).toBe('')
 })
 
 it('본인 댓글 수정과 삭제 후 목록을 갱신한다', async () => {
   await render()
+  await wrapper.get('summary').trigger('click')
   await click('수정')
-  await wrapper.get('textarea').setValue('변경')
+  await wrapper.get('.entry textarea').setValue('변경')
   communityRequest.mockResolvedValueOnce({}).mockResolvedValueOnce(page({ ...root, content: '변경' }))
-  await wrapper.get('form').trigger('submit')
+  await wrapper.get('.entry form').trigger('submit')
   await flushPromises()
   expect(communityRequest).toHaveBeenCalledWith('/1/comments/3', { method: 'PATCH', body: { content: '변경' } })
   expect(wrapper.text()).toContain('변경')
