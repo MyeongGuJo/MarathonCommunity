@@ -1,10 +1,11 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, inject, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { authState, communityRequest } from '../services/api'
 
 const route = useRoute()
 const router = useRouter()
+const setDetailNav = inject('setDetailNav')
 const post = ref(null)
 const loading = ref(true)
 const errorMessage = ref('')
@@ -45,6 +46,8 @@ async function loadPost() {
   errorMessage.value = ''
   try {
     post.value = await communityRequest(`/${route.params.postId}`)
+
+    setDetailNav?.(post.value.marathonId == null ? 'free' : 'community')
   } catch (error) {
     errorMessage.value = error.message
   } finally {

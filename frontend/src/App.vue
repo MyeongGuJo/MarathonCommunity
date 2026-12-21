@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, watch } from 'vue'
+import { computed, onMounted, provide, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { authState, memberRequest, refreshSession } from './services/api'
 
@@ -8,8 +8,19 @@ const router = useRouter()
 
 const currentPage = computed(() => route.meta.page || 'home')
 
+const detailNav = ref('community')
+
+provide('setDetailNav', (nav) => {
+  detailNav.value = nav
+})
+
 const activeNav = computed(() => {
-  if (['community', 'post', 'write', 'edit'].includes(currentPage.value)) return route.path.startsWith('/community/free') ? 'free' : 'community'
+  if (currentPage.value === 'post') return detailNav.value
+
+  if (['community', 'write', 'edit'].includes(currentPage.value)) {
+    return route.path.startsWith('/community/free') ? 'free' : 'community'
+  }
+
   if (currentPage.value === 'ai') return 'ai'
   if (currentPage.value === 'home') return 'home'
   return ''
