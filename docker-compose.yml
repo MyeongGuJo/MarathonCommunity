@@ -25,7 +25,9 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
       - ./src/main/resources/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
-      - ./src/main/resources/marathonSampleData.sql:/docker-entrypoint-initdb.d/02-marathon-sample-data.sql:ro
+      - ./docs/marathon-data-2027.sql:/docker-entrypoint-initdb.d/02-marathon-data-2027.sql:ro
+      - ./docs/marathon-data-test.sql:/docker-entrypoint-initdb.d/03-marathon-data-test.sql:ro
+      - ./docs/marathon-review-test.sql:/docker-entrypoint-initdb.d/04-marathon-review-test.sql:ro
 
     healthcheck:
       test:
