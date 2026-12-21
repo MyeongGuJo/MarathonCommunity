@@ -59,4 +59,11 @@ public class CommentController {
             @RequestHeader(value = "X-CSRF-Token", required = false) String csrf) {
         return comments.create(postId, body, writer(session, csrf));
     }
+
+    @PatchMapping("/{id}")
+    public CommentResponse update(@PathVariable("postId") long postId, @PathVariable("id") long id,
+            @RequestBody CommentUpdateRequest body, HttpSession session,
+            @RequestHeader(value = "X-CSRF-Token", required = false) String csrf) {
+        return comments.update(postId, id, body.content(), writer(session, csrf));
+    }
 }

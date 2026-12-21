@@ -78,4 +78,19 @@ public class CommentService {
         comments.insert(row);
         return response(find(postId, row.getCommentId(), false), member);
     }
+
+    private BoardComment owned(long postId, long id, Member member) {
+        BoardComment row = find(postId, id, true);
+        if (row.getDeletedAt() != null) throw CommentError.COMMENT_NOT_FOUND.failure();
+        if (!Long.valueOf(member.id()).equals(row.getMemberId())) throw CommentError.ACCESS_DENIED.failure();
+        return row;
+    }
+
+    @Transactional
+    public CommentResponse update(long postId, long id, String content, Member member) {
+        BoardComment row = owned(postId, id, member);
+        row.setContent(validate(content));
+        comments.update(row);
+        return response(find(postId, id, false), member);
+    }
 }

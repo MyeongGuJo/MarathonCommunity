@@ -15,4 +15,6 @@ public interface BoardCommentsDao {
     BoardComment find(@Param("postId") long postId, @Param("id") long id, @Param("lock") boolean lock);
 
     void insert(BoardComment row);
+
+    void update(BoardComment row);
 }

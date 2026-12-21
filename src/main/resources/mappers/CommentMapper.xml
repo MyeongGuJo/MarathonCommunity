@@ -36,4 +36,9 @@
         INSERT INTO board_comments (post_id, parent_comment_id, member_id, author_name, content)
         VALUES (#{postId}, #{parentCommentId}, #{memberId}, #{authorName}, #{content})
     </insert>
+
+    <update id="update">
+        UPDATE board_comments SET content = #{content}
+        WHERE post_id = #{postId} AND comment_id = #{commentId} AND deleted_at IS NULL
+    </update>
 </mapper>
