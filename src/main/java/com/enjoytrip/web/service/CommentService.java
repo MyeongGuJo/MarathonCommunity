@@ -93,4 +93,9 @@ public class CommentService {
         comments.update(row);
         return response(find(postId, id, false), member);
     }
+
+    @Transactional
+    public void delete(long postId, long id, Member member) {
+        comments.softDelete(owned(postId, id, member));
+    }
 }

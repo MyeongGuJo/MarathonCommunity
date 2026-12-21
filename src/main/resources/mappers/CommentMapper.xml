@@ -41,4 +41,9 @@
         UPDATE board_comments SET content = #{content}
         WHERE post_id = #{postId} AND comment_id = #{commentId} AND deleted_at IS NULL
     </update>
+
+    <update id="softDelete">
+        UPDATE board_comments SET content = '', deleted_at = CURRENT_TIMESTAMP
+        WHERE post_id = #{postId} AND comment_id = #{commentId} AND deleted_at IS NULL
+    </update>
 </mapper>

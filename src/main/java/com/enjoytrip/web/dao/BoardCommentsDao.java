@@ -17,4 +17,6 @@ public interface BoardCommentsDao {
     void insert(BoardComment row);
 
     void update(BoardComment row);
+
+    void softDelete(BoardComment row);
 }

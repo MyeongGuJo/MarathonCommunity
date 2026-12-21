@@ -66,4 +66,11 @@ public class CommentController {
             @RequestHeader(value = "X-CSRF-Token", required = false) String csrf) {
         return comments.update(postId, id, body.content(), writer(session, csrf));
     }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable("postId") long postId, @PathVariable("id") long id,
+            HttpSession session, @RequestHeader(value = "X-CSRF-Token", required = false) String csrf) {
+        comments.delete(postId, id, writer(session, csrf));
+    }
 }
