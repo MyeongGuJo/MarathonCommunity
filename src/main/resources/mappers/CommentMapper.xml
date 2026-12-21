@@ -31,4 +31,9 @@
         WHERE c.post_id = #{postId} AND c.comment_id = #{id}
         <if test="lock">FOR UPDATE</if>
     </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="commentId">
+        INSERT INTO board_comments (post_id, parent_comment_id, member_id, author_name, content)
+        VALUES (#{postId}, #{parentCommentId}, #{memberId}, #{authorName}, #{content})
+    </insert>
 </mapper>

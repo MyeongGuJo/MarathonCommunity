@@ -42,4 +42,21 @@ public class CommentController {
         return ResponseEntity.status(ex.error.status)
                 .body(Map.of("code", ex.error.name(), "message", ex.getMessage()));
     }
+
+    private Member writer(HttpSession session, String csrf) {
+        Member member = viewer(session);
+        if (member == null) throw CommentError.AUTH_REQUIRED.failure();
+        if (csrf == null || !csrf.equals(session.getAttribute("csrf"))) {
+            throw CommentError.CSRF_INVALID.failure();
+        }
+        return member;
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public CommentResponse create(@PathVariable("postId") long postId,
+            @RequestBody CommentCreateRequest body, HttpSession session,
+            @RequestHeader(value = "X-CSRF-Token", required = false) String csrf) {
+        return comments.create(postId, body, writer(session, csrf));
+    }
 }

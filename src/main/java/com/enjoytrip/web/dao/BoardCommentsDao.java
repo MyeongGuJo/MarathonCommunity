@@ -13,4 +13,6 @@ public interface BoardCommentsDao {
                             @Param("offset") long offset, @Param("limit") int limit);
 
     BoardComment find(@Param("postId") long postId, @Param("id") long id, @Param("lock") boolean lock);
+
+    void insert(BoardComment row);
 }

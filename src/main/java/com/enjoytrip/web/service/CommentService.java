@@ -50,4 +50,25 @@ public class CommentService {
                 deleted ? null : c.getAuthorName(), deleted ? null : c.getContent(), deleted,
                 c.getReplyCount(), c.getCreatedAt(), c.getUpdatedAt(), owner, owner);
     }
+
+    private String validate(String content) {
+        String text = content == null ? "" : content.strip();
+        if (text.isEmpty() || text.codePointCount(0, text.length()) > 2000) {
+            throw CommentError.INVALID_COMMENT_CONTENT.failure();
+        }
+        return text;
+    }
+
+    @Transactional
+    public CommentResponse create(long postId, CommentCreateRequest body, Member member) {
+        requirePost(postId);
+        if (body.parentCommentId() != null) throw CommentError.INVALID_COMMENT_PARENT.failure();
+        BoardComment row = new BoardComment();
+        row.setPostId(postId);
+        row.setMemberId(member.id());
+        row.setAuthorName(member.name());
+        row.setContent(validate(body.content()));
+        comments.insert(row);
+        return response(find(postId, row.getCommentId(), false), member);
+    }
 }
