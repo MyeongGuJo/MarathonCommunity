@@ -8,7 +8,10 @@ import com.enjoytrip.web.model.ReviewRecommendation;
 
 @Mapper
 public interface MarathonReviewSummaryDao {
-    List<ReviewRecommendation.Cached> findCached(@Param("ids") List<Long> ids);
+    List<Long> reviewedIds();
+    void clearEmpty(@Param("id") long id);
+
+    List<ReviewRecommendation.Cached> findCached(@Param("ids") List<Long> ids, @Param("today") java.time.LocalDate today);
 
     List<ReviewRecommendation.Content> findReviewTexts(@Param("ids") List<Long> ids);
 

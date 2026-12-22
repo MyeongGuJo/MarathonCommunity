@@ -24,6 +24,7 @@ import com.enjoytrip.web.model.MarathonRecommendationCandidate;
 import com.enjoytrip.web.model.MarathonRecommendationCriteria;
 import com.enjoytrip.web.model.MarathonReviewSummaryResponse;
 import com.enjoytrip.web.model.MarathonSummary;
+import com.enjoytrip.web.model.ReviewEdition;
 import com.enjoytrip.web.model.MarathonCourse;
 import com.enjoytrip.web.model.MarathonDetail;
 import org.springframework.http.HttpStatus;
@@ -146,13 +147,14 @@ class MarathonToolsTest {
     }
 
     @Test
-    void reviewToolAppliesFiltersAndDeduplicatesCourses() {
+    void reviewToolPassesFilteredCourses() {
         var criteria = new MarathonRecommendationCriteria("경주", null, null, "10K", null, 50000);
-        when(service.findRecommendationCandidates(criteria)).thenReturn(List.of(sampleCandidate(), sampleCandidate()));
+        var candidates = List.of(sampleCandidate(), sampleCandidate());
+        when(service.findRecommendationCandidates(criteria)).thenReturn(candidates);
         callback("recommendByReviews").call("""
             {"topics":["SCENERY","OPERATIONS"],"region":"경주","courseType":"10K","priceTo":50000}
             """);
-        verify(reviewService).recommendFromCache(List.of(1L), Set.of(ReviewTopic.SCENERY, ReviewTopic.OPERATIONS), 3);
+        verify(reviewService).recommendFromCache(candidates, Set.of(ReviewTopic.SCENERY, ReviewTopic.OPERATIONS), 3);
         assertThat(tools.getLastCriteria()).isEqualTo(criteria);
         assertThat(tools.getReviewRecommendations()).isEmpty();
     }
@@ -160,8 +162,9 @@ class MarathonToolsTest {
     @Test
     void reviewToolWorksWithoutLocationOrCourse() {
         callback("recommendByReviews").call("{\"topics\":[\"WATER\"]}");
-        verify(reviewService).recommendFromCache(null, Set.of(ReviewTopic.WATER), 3);
-        verifyNoInteractions(service);
+        verify(reviewService).recommendFromCache(List.of(), Set.of(ReviewTopic.WATER), 3);
+        verify(service).findRecommendationCandidates(new MarathonRecommendationCriteria(null,
+            com.enjoytrip.web.model.MarathonSchedule.today(), null, null, null, null));
     }
 
     @Test
@@ -209,22 +212,45 @@ class MarathonToolsTest {
     @Test
     void reviewSearchSkipsUpcomingEditionsWithoutChangingGeneralSearch() {
         var today = com.enjoytrip.web.model.MarathonSchedule.today();
-        var past = new MarathonSummary();
+        var past = new ReviewEdition();
         past.setMarathonId(33L);
         past.setEventDate(today.minusDays(1));
-        var future = new MarathonSummary();
+        var future = new ReviewEdition();
         future.setMarathonId(34L);
         future.setEventDate(today.plusDays(1));
         when(service.searchMarathonsByName("경주 벚꽃")).thenReturn(List.of(future, past));
         assertThat(tools.searchMarathonsByName("경주 벚꽃")).containsExactly(future, past);
-        assertThat(tools.searchReviewEditions("경주 벚꽃").candidates()).containsExactly(past);
+        when(service.searchReviewEditions("경주 벚꽃")).thenReturn(List.of(future, past));
+        assertThat(tools.searchReviewEditions("경주 벚꽃", null, null).candidates()).containsExactly(past);
         tools.getMarathonReviewSummary(33L);
         verify(reviewService).summarizeReviews(33L);
-        when(service.searchMarathonsByName("제34회")).thenReturn(List.of(future));
-        assertThat(tools.searchReviewEditions("제34회").futureOnly()).isTrue();
+        when(service.searchReviewEditions("제34회")).thenReturn(List.of(future));
+        assertThat(tools.searchReviewEditions("제34회", null, null).futureOnly()).isTrue();
         tools.usePreviousResults(List.of(future));
         assertThat(tools.getMarathonReviewSummary(34L).message()).contains("아직 열리지 않은");
         org.mockito.Mockito.verifyNoMoreInteractions(reviewService);
+    }
+
+    @Test
+    void defaultsToLatestReviewedEditionButHonorsExplicitRequests() {
+        var races = java.util.stream.IntStream.rangeClosed(31, 33).mapToObj(i -> {
+            var race = new ReviewEdition();
+            race.setMarathonId((long) i);
+            race.setSeriesId("cherry");
+            race.setName("제" + i + "회 경주 벚꽃");
+            race.setEditionYear(1990 + i);
+            race.setEventDate(LocalDate.of(1990 + i, 4, 1));
+            race.setHasReviews(i < 33);
+            return race;
+        }).toList();
+        when(service.searchReviewEditions("경주 벚꽃")).thenReturn(races);
+        assertThat(callback("searchReviewEditions").call("{\"name\":\"경주 벚꽃\"}"))
+            .contains("제32회").doesNotContain("제31회", "제33회");
+        assertThat(tools.searchReviewEditions("경주 벚꽃", 2023, null).candidates()).containsExactly(races.get(2));
+        assertThat(tools.searchReviewEditions("경주 벚꽃", null, 31).candidates()).containsExactly(races.get(0));
+        races.get(0).setSeriesId("other");
+        assertThat(tools.searchReviewEditions("경주 벚꽃", null, null).candidates()).hasSize(2);
+        verifyNoInteractions(reviewService);
     }
 
     @Test

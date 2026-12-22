@@ -26,9 +26,19 @@ public class BoardService {
     private final BoardRepository repository;
     private final MarathonService marathonService;
 
-    public BoardService(BoardRepository repository, MarathonService marathonService) {
+    private final org.springframework.context.ApplicationEventPublisher events;
+
+    public BoardService(BoardRepository repository, MarathonService marathonService,
+            org.springframework.context.ApplicationEventPublisher events) {
         this.repository = repository;
         this.marathonService = marathonService;
+        this.events = events;
+    }
+
+    record ReviewChanged(long marathonId) {}
+
+    private void reviewChanged(Long id) {
+        if (id != null) events.publishEvent(new ReviewChanged(id));
     }
 
     public BoardPage findPage(String region, String keyword, int requestedPage, boolean freeBoard) {
@@ -132,6 +142,7 @@ public class BoardService {
         if (rating != null) rating.validate(marathonId);
         long postId = repository.create(post);
         if (rating != null) repository.replaceRating(postId, rating);
+        reviewChanged(marathonId);
         return postId;
     }
 
@@ -149,19 +160,26 @@ public class BoardService {
         verifyOwner(existing, member);
 
         if (rating != null) rating.validate(marathonId);
+        String validatedContent = validateContent(content);
         boolean updated = repository.update(
             postId,
             member.id(),
             validateMarathonId(marathonId),
             marathonId == null ? null : validateRegion(region),
             validateTitle(title),
-            validateContent(content)
+            validatedContent
         );
 
         if (!updated) {
             throw new IllegalStateException("게시글이 변경되었거나 삭제되었습니다.");
         }
         if (existing.getRating() != null || rating != null) repository.replaceRating(postId, rating);
+        if (!java.util.Objects.equals(existing.getMarathonId(), marathonId)) {
+            reviewChanged(existing.getMarathonId());
+            reviewChanged(marathonId);
+        } else if (!java.util.Objects.equals(existing.getContent(), validatedContent)) {
+            reviewChanged(marathonId);
+        }
     }
 
     @Transactional
@@ -172,6 +190,7 @@ public class BoardService {
         if (!repository.delete(postId, member.id())) {
             throw new IllegalStateException("게시글이 변경되었거나 삭제되었습니다.");
         }
+        reviewChanged(existing.getMarathonId());
     }
 
     private void verifyOwner(BoardPost post, Member member) {

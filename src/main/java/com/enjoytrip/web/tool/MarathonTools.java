@@ -18,6 +18,7 @@ import com.enjoytrip.web.model.MarathonRecommendationCandidate;
 import com.enjoytrip.web.model.MarathonRecommendationCriteria;
 import com.enjoytrip.web.model.MarathonReviewSummaryResponse;
 import com.enjoytrip.web.model.MarathonSummary;
+import com.enjoytrip.web.model.ReviewEdition;
 import com.enjoytrip.web.model.ReviewRecommendation;
 import com.enjoytrip.web.model.ReviewTopic;
 import com.enjoytrip.web.service.MarathonReviewSummaryService;
@@ -65,13 +66,29 @@ public class MarathonTools {
     public record ReviewEditions(List<MarathonSummary> candidates, boolean futureOnly) {}
 
     @Tool(description = "단일 대회 후기용 이름 검색. 개최 예정 회차는 제외한다. 후보가 한 건이면 요청 회차와 맞는지 확인하고 getMarathonReviewSummary를 호출한다.")
-    public ReviewEditions searchReviewEditions(@ToolParam(description = "대회명") String name) {
-        var matches = service.searchMarathonsByName(name);
-        var today = MarathonSchedule.today();
-        var candidates = matches.stream()
-            .filter(race -> race.getEventDate() == null || !race.getEventDate().isAfter(today))
+    public ReviewEditions searchReviewEditions(
+            @ToolParam(description = "연도와 회차를 뺀 대회명") String name,
+            @ToolParam(description = "사용자가 지정한 연도만 입력", required = false) Integer year,
+            @ToolParam(description = "사용자가 지정한 회차 번호만 입력", required = false) Integer edition) {
+        var matches = service.searchReviewEditions(name).stream()
+            .filter(r -> year == null || year.equals(r.getEditionYear() != null ? r.getEditionYear()
+                : r.getEventDate() == null ? null : Integer.valueOf(r.getEventDate().getYear())))
+            .filter(r -> edition == null || r.getName().matches(".*(?<![0-9])" + edition + "\\s*회.*"))
             .toList();
+        var today = MarathonSchedule.today();
+        var selected = new java.util.LinkedHashMap<String, ReviewEdition>();
+        for (var race : matches) {
+            if (race.getEventDate() != null && race.getEventDate().isAfter(today)) continue;
+            String key = race.getSeriesId() == null ? "id:" + race.getMarathonId() : "series:" + race.getSeriesId();
+            selected.merge(key, race, MarathonTools::preferReviewedEdition);
+        }
+        List<MarathonSummary> candidates = List.copyOf(selected.values());
         return new ReviewEditions(resolveSingle(candidates), !matches.isEmpty() && candidates.isEmpty());
+    }
+
+    private static ReviewEdition preferReviewedEdition(ReviewEdition a, ReviewEdition b) {
+        if (a.hasReviews() != b.hasReviews()) return a.hasReviews() ? a : b;
+        return a.getEditionYear() >= b.getEditionYear() ? a : b;
     }
 
     private List<MarathonSummary> resolveSingle(List<MarathonSummary> matches) {
@@ -150,7 +167,7 @@ public class MarathonTools {
 
     @Tool(description = """
         참가 후기, 풍경, 운영, 급수 등 경험을 기준으로 대회를 추천할 때 사용한다.
-        지역·날짜·종목·가격 조건도 함께 적용한다. 저장된 최신 후기 요약만 사용한다.
+        지역·날짜·종목·가격 조건도 함께 적용한다. 참가 가능한 대회에 같은 시리즈의 지난 후기 요약을 연결한다. sourceYear는 후기 연도다.
         reasons는 조건과 연관된 긍정 의견, cautions는 아쉬운 점, unconfirmed는 확인되지 않은 요청 조건이다.
         """)
     public List<ReviewRecommendation> recommendByReviews(
@@ -166,10 +183,11 @@ public class MarathonTools {
             || (courseType != null && !courseType.isBlank()) || priceFrom != null || priceTo != null;
         lastCriteria = filtered ? new MarathonRecommendationCriteria(
             region, startDateFrom, startDateTo, courseType, priceFrom, priceTo) : null;
-        List<Long> ids = filtered ? service.findRecommendationCandidates(lastCriteria).stream()
-            .map(MarathonRecommendationCandidate::getMarathonId).distinct().toList() : null;
+        var criteria = filtered ? lastCriteria : new MarathonRecommendationCriteria(
+            null, MarathonSchedule.today(), null, null, null, null);
+        var candidates = service.findRecommendationCandidates(criteria);
         lastCandidates = List.of();
-        reviewRecommendations = reviewService.recommendFromCache(ids, topics == null ? Set.of() : topics,
+        reviewRecommendations = reviewService.recommendFromCache(candidates, topics == null ? Set.of() : topics,
             limit == null ? 3 : Math.clamp(limit, 1, 10));
         return reviewRecommendations;
     }
@@ -178,7 +196,27 @@ public class MarathonTools {
         return reviewRecommendations;
     }
 
-    @Tool(description = "후기나 경험 조건 없이 개최 지역, 날짜, 종목, 참가비 조건으로 후보를 조회한다. 검색 조건은 하나 이상 필요하다.")
+    public enum RecordType { FINISHED, CLOSED }
+
+    @Tool(description = "과거 대회(FINISHED) 또는 접수 마감 대회(CLOSED)를 명시적으로 조회할 때만 사용한다. 추천에는 사용하지 않는다.")
+    public List<MarathonRecommendationCandidate> searchRaceRecords(
+        @ToolParam(description = "조회 대상") RecordType type,
+        @ToolParam(description = "지역", required = false) String region,
+        @ToolParam(description = "개최일 하한", required = false) LocalDate startDateFrom,
+        @ToolParam(description = "개최일 상한", required = false) LocalDate startDateTo,
+        @ToolParam(description = "종목", required = false) String courseType,
+        @ToolParam(description = "최소 참가비", required = false) Integer priceFrom,
+        @ToolParam(description = "최대 참가비", required = false) Integer priceTo) {
+        boolean finished = type == RecordType.FINISHED;
+        if (startDateFrom == null && startDateTo == null) {
+            if (finished) startDateTo = MarathonSchedule.today().minusDays(1);
+            else startDateFrom = MarathonSchedule.today().plusDays(1);
+        }
+        return service.findRaceRecords(new MarathonRecommendationCriteria(
+            region, startDateFrom, startDateTo, courseType, priceFrom, priceTo), finished);
+    }
+
+    @Tool(description = "참가 가능한 향후 대회만 개최 지역, 날짜, 종목, 참가비 조건으로 추천한다. 검색 조건은 하나 이상 필요하다.")
     public List<MarathonRecommendationCandidate> searchMarathonCandidates(
         @ToolParam(description = "개최 시도 또는 시군구. 예: 부산, 경주, 경기도 광주시. 시군구를 생략하지 않는다.", required = false)String region,
         @ToolParam(description = "개최일 검색 범위의 시작일. YYYY-MM-DD", required = false)LocalDate startDateFrom,
@@ -226,7 +264,7 @@ public class MarathonTools {
             @ToolParam(description = "추천 개수 기본 3개", required = false) Integer limit) {
         if (preferences == null) return List.of();
         lastCriteria = new MarathonRecommendationCriteria(region,
-                startDateFrom == null ? MarathonSchedule.today() : startDateFrom,
+                startDateFrom == null && startDateTo == null ? MarathonSchedule.today() : startDateFrom,
                 startDateTo, courseType, priceFrom, priceTo);
         lastCandidates = service.personalized(lastCriteria, preferences, priorities, limit == null ? 3 : limit);
         reviewRecommendations = null;

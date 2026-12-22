@@ -63,21 +63,33 @@ class MarathonReviewSummaryServiceTest {
             List.of("급수대가 많아요", "풍경이 좋아요"), List.of()));
         var negative = json.writeValueAsString(new MarathonReviewSummaryResponse("아쉬움", 1,
             List.of("응원이 좋아요"), List.of("급수 부족")));
-        when(summaries.findCached(null)).thenReturn(List.of(
-            new ReviewRecommendation.Cached(1, "부분", "경북", null, hash, partial),
-            new ReviewRecommendation.Cached(2, "전체", "경북", null, hash, full),
-            new ReviewRecommendation.Cached(3, "부정", "경북", null, hash, negative),
-            new ReviewRecommendation.Cached(4, "수정됨", "경북", null, hash, full)));
+        var targets = java.util.stream.LongStream.rangeClosed(11, 15).mapToObj(id -> {
+            var race = new com.enjoytrip.web.model.MarathonRecommendationCandidate();
+            race.setMarathonId(id);
+            race.setStartDate(com.enjoytrip.web.model.MarathonSchedule.today().plusDays(id == 15 ? -1 : 30));
+            return race;
+        }).toList();
+        var candidates = new java.util.ArrayList<>(targets);
+        candidates.add(targets.getFirst());
+        when(summaries.findCached(List.of(11L, 12L, 13L, 14L))).thenReturn(List.of(
+            new ReviewRecommendation.Cached(11, 1, 2025, hash, partial),
+            new ReviewRecommendation.Cached(12, 2, 2025, hash, full),
+            new ReviewRecommendation.Cached(13, 3, 2025, hash, negative),
+            new ReviewRecommendation.Cached(14, 4, 2025, hash, full)));
         when(summaries.findReviewTexts(List.of(1L, 2L, 3L, 4L))).thenReturn(List.of(
             new ReviewRecommendation.Content(1, "참가 후기"),
             new ReviewRecommendation.Content(2, "참가 후기"),
             new ReviewRecommendation.Content(3, "참가 후기"),
             new ReviewRecommendation.Content(4, "수정 후기")));
-        var result = reviewService.recommendFromCache(null, Set.of(ReviewTopic.WATER, ReviewTopic.SCENERY), 3);
-        assertThat(result).extracting(ReviewRecommendation::marathonId).containsExactly(2L, 1L);
+        when(summaries.findContents(4L)).thenReturn(List.of("수정 후기"));
+        when(chatClient.prompt()).thenThrow(new IllegalStateException("AI unavailable"));
+        var result = reviewService.recommendFromCache(candidates, Set.of(ReviewTopic.WATER, ReviewTopic.SCENERY), 3);
+        assertThat(result).extracting(ReviewRecommendation::marathonId).containsExactly(12L, 11L);
+        assertThat(result.getFirst().sourceId()).isEqualTo(2L);
+        assertThat(result.getFirst().sourceYear()).isEqualTo(2025);
         assertThat(result.getLast().unconfirmed()).containsExactly("풍경");
         assertThat(result.getLast().cautions()).containsExactly("주차가 어려워요");
-        verifyNoInteractions(chatClient);
+        org.mockito.Mockito.verify(chatClient).prompt();
     }
 
     @Test
@@ -97,6 +109,7 @@ class MarathonReviewSummaryServiceTest {
         when(summaries.findContents(1)).thenReturn(List.of());
         assertThat(reviewService.summarizeReviews(1))
             .isEqualTo(new MarathonReviewSummaryResponse(null, 0, List.of(), List.of()));
+        org.mockito.Mockito.verify(summaries).clearEmpty(1L);
         verifyNoInteractions(chatClient);
     }
 

@@ -15,6 +15,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.enjoytrip.web.model.MarathonSchedule;
 import com.enjoytrip.web.model.MarathonDetail;
 import com.enjoytrip.web.model.MarathonRecommendationCandidate;
 import com.enjoytrip.web.model.MarathonRecommendationCriteria;
@@ -43,20 +44,44 @@ class MarathonServiceTest {
         verify(repository).findOptions();
     }
 
+    private MarathonRecommendationCandidate upcoming(int days) {
+        var race = new MarathonRecommendationCandidate();
+        race.setStartDate(MarathonSchedule.today().plusDays(days));
+        return race;
+    }
+
+    @Test
+    void recommendsOnlyFutureRacesInRegistrationOrder() {
+        var criteria = new MarathonRecommendationCriteria("서울", null, null, null, null, null);
+        var open = upcoming(30);
+        open.setRegStartDate(MarathonSchedule.today());
+        var scheduled = upcoming(20);
+        scheduled.setRegStartDate(MarathonSchedule.today().plusDays(2));
+        var unknown = upcoming(10);
+        var closed = upcoming(15);
+        closed.setRegEndDate(MarathonSchedule.today().minusDays(1));
+        var past = upcoming(-1);
+        when(repository.findRecommendationCandidates(criteria)).thenReturn(List.of(
+            past, upcoming(0), closed, unknown, scheduled, open, new MarathonRecommendationCandidate()));
+        assertThat(service.findRecommendationCandidates(criteria)).containsExactly(open, scheduled, unknown);
+        assertThat(service.findRaceRecords(criteria, true)).containsExactly(past);
+        assertThat(service.findRaceRecords(criteria, false)).containsExactly(closed);
+    }
+
     @Test
     void findRecommendationCandidatesNormalizesAndReturnsRepositoryResults() {
-        LocalDate from = LocalDate.of(2026, 5, 1);
-        LocalDate to = LocalDate.of(2026, 5, 31);
+        LocalDate from = MarathonSchedule.today().plusDays(1);
+        LocalDate to = from.plusMonths(1);
         MarathonRecommendationCriteria expected = new MarathonRecommendationCriteria(
             "서울", from, to, "HALF", 30000, 50000);
-        List<MarathonRecommendationCandidate> candidates = List.of(new MarathonRecommendationCandidate());
+        var candidates = List.of(upcoming(1));
         when(repository.findRecommendationCandidates(expected)).thenReturn(candidates);
 
         MarathonRecommendationCriteria criteria = new MarathonRecommendationCriteria(
             " 서울 ", from, to, " half ", 30000, 50000);
         List<MarathonRecommendationCandidate> result = service.findRecommendationCandidates(criteria);
 
-        assertThat(result).isSameAs(candidates);
+        assertThat(result).containsExactlyElementsOf(candidates);
         verify(repository).findRecommendationCandidates(expected);
     }
 
@@ -64,14 +89,14 @@ class MarathonServiceTest {
     void findRecommendationCandidatesAllowsPartialConditions() {
         MarathonRecommendationCriteria expected = new MarathonRecommendationCriteria(
             null, null, null, null, 30000, null);
-        List<MarathonRecommendationCandidate> candidates = List.of(new MarathonRecommendationCandidate());
+        var candidates = List.of(upcoming(1));
         when(repository.findRecommendationCandidates(expected)).thenReturn(candidates);
 
         MarathonRecommendationCriteria criteria = new MarathonRecommendationCriteria(
             "   ", null, null, "", 30000, null);
         List<MarathonRecommendationCandidate> result = service.findRecommendationCandidates(criteria);
 
-        assertThat(result).isSameAs(candidates);
+        assertThat(result).containsExactlyElementsOf(candidates);
         verify(repository).findRecommendationCandidates(expected);
     }
 

@@ -59,9 +59,8 @@ public class MarathonChatService {
         MarathonTools tools = new MarathonTools(marathonService, reviewService, prefs);
         if (previous != null) tools.usePreviousResults(previous.ordered());
         String input = previous == null ? question : previous.withQuestion(question);
-        if (prefs != null) {
-            input = "저장된 러닝 취향 있음. 오늘은 " + MarathonSchedule.today() + " (한국 기준).\n" + input;
-        }
+        input = (prefs == null ? "" : "저장된 러닝 취향 있음. ")
+            + "오늘은 " + MarathonSchedule.today() + " (한국 기준).\n" + input;
         String answer = chat.prompt().user(input).tools(tools).call().content();
 
         MarathonRecommendationCriteria criteria = tools.getLastCriteria();

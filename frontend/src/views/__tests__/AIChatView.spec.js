@@ -85,6 +85,7 @@ describe('AIChatView', () => {
     api.marathonChatRequest.mockResolvedValue({
       answer: '풍경을 추천해요.', recommendations: [], appliedCriteria: { region: '경주' },
       reviewRecommendations: [{ marathonId: 248, name: '벚꽃 마라톤', reviewCount: 12,
+        sourceId: 147, sourceYear: 2025, status: 'REGISTRATION_UPCOMING',
         reasons: ['풍경이 아름다워요'], cautions: ['주차 혼잡'], unconfirmed: ['급수'] }],
     })
     const wrapper = mountView()
@@ -97,6 +98,9 @@ describe('AIChatView', () => {
     expect(card.text()).toContain('주차 혼잡')
     expect(card.text()).toContain('급수')
     expect(card.get('a').attributes('href')).toBe('/marathons/248')
+    expect(card.text()).toContain('2025년 후기 12건')
+    expect(card.text()).toContain('접수 예정')
+    expect(card.findAll('a')[1].attributes('href')).toBe('/marathons/147/reviews')
     wrapper.unmount()
   })
 

@@ -882,10 +882,11 @@ function clearActive() {
           >
             <div class="rg-card-top">
               <span class="rg-tag">{{ pick.unconfirmed?.length ? '일부 조건 확인' : '후기 기반 추천' }}</span>
-              <span class="rg-meta">대회 후기 {{ pick.reviewCount }}건</span>
+              <span class="rg-meta">{{ pick.sourceYear ? pick.sourceYear + '년 ' : '' }}후기 {{ pick.reviewCount }}건</span>
             </div>
             <h3>{{ index + 1 }}. {{ pick.name }}</h3>
-            <p class="rg-meta">{{ [formatShortDate(pick.startDate), pick.region].filter(Boolean).join(' · ') }}</p>
+            <p class="rg-meta">{{ [formatShortDate(pick.startDate), pick.region, pick.status && statusDisplay(pick.status).label].filter(Boolean).join(' · ') }}</p>
+            <p v-if="pick.sourceYear" class="rg-meta">지난 회차의 후기예요. 이번 대회의 코스와 운영은 달라질 수 있어요.</p>
             <p v-if="pick.reviewCount <= 2" class="rg-meta">소수의 참가 후기를 참고했어요.</p>
             <strong>추천 이유</strong>
             <ul><li v-for="reason in pick.reasons" :key="reason">{{ reason }}</li></ul>
@@ -898,7 +899,7 @@ function clearActive() {
             </p>
             <div class="rg-card-actions">
               <RouterLink class="rg-detail-link" :to="`/marathons/${pick.marathonId}`">대회 상세 보기 →</RouterLink>
-              <RouterLink class="rg-detail-link" :to="`/marathons/${pick.marathonId}/reviews`">전체 리뷰 보기 →</RouterLink>
+              <RouterLink class="rg-detail-link" :to="`/marathons/${pick.sourceId ?? pick.marathonId}/reviews`">{{ pick.sourceId ? '지난 후기 보기' : '전체 리뷰 보기' }} →</RouterLink>
             </div>
           </article>
         </div>
@@ -959,6 +960,7 @@ function clearActive() {
                 </RouterLink>
               </h3>
               <p v-if="cardMeta(item)" class="rg-meta">{{ cardMeta(item) }}</p>
+              <p v-if="!item.match && item.status" class="rg-meta">{{ statusDisplay(item.status).label }}</p>
               <div v-if="item.match" class="rg-match">
                 <strong>{{ statusDisplay(item.status).label }}</strong>
                 <p v-if="item.match.reasons?.length">{{ item.match.reasons.join(' · ') }}</p>

@@ -14,6 +14,7 @@ import com.enjoytrip.web.model.MarathonEdition;
 import com.enjoytrip.web.model.MarathonRecommendationCandidate;
 import com.enjoytrip.web.model.MarathonRecommendationCriteria;
 import com.enjoytrip.web.model.MarathonSummary;
+import com.enjoytrip.web.model.ReviewEdition;
 import com.enjoytrip.web.model.MarathonSearchArea;
 
 @Mapper
@@ -22,6 +23,7 @@ public interface MarathonDao {
     List<MarathonSummary> findOptions();
 
     List<MarathonSummary> searchByName(@Param("name") String name, @Param("words") String[] words);
+    List<ReviewEdition> searchReviewEditions(@Param("words") String[] words);
 
     List<MarathonEdition> findEditions(@Param("seriesId") String seriesId);
 

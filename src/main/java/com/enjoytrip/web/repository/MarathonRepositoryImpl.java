@@ -16,6 +16,7 @@ import com.enjoytrip.web.model.MarathonNeighbors;
 import com.enjoytrip.web.model.MarathonRecommendationCandidate;
 import com.enjoytrip.web.model.MarathonRecommendationCriteria;
 import com.enjoytrip.web.model.MarathonSummary;
+import com.enjoytrip.web.model.ReviewEdition;
 import com.enjoytrip.web.model.MarathonSearchArea;
 
 @Repository
@@ -35,6 +36,11 @@ public class MarathonRepositoryImpl implements MarathonRepository {
     @Override
     public List<MarathonSummary> searchByName(String name) {
         return dao.searchByName(name.replace(" ", ""), name.split(" "));
+    }
+
+    @Override
+    public List<ReviewEdition> searchReviewEditions(String name) {
+        return dao.searchReviewEditions(name.split(" "));
     }
 
     @Override

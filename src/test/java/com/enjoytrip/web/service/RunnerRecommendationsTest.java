@@ -45,6 +45,17 @@ class RunnerRecommendationsTest {
     }
 
     @Test
+    void registrationPriorityAppliesBeforePreferenceAndLimit() {
+        var open = race(1, "부산", "HALF");
+        open.setRegStartDate(today);
+        var scheduled = race(2, "서울", "10K");
+        scheduled.setRegStartDate(today.plusDays(2));
+        var unknown = race(3, "서울", "10K");
+        assertThat(RunnerRecommendations.rank(List.of(unknown, scheduled, open), List.of(), profile,
+            all, Set.of(), 2)).containsExactly(open, scheduled);
+    }
+
+    @Test
     void ranksCourseAndRegionMatchesAndKeepsOneCardPerRace() {
         var ten = race(1, "경기도", "10K");
         var half = race(1, "경기도", "HALF");

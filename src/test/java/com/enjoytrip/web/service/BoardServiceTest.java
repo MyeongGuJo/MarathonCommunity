@@ -32,10 +32,11 @@ class BoardServiceTest {
     private MarathonService marathonService;
 
     private BoardService service;
+    private final List<Object> changes = new java.util.ArrayList<>();
 
     @BeforeEach
     void setUp() {
-        service = new BoardService(repository, marathonService);
+        service = new BoardService(repository, marathonService, changes::add);
     }
 
 
@@ -129,5 +130,24 @@ class BoardServiceTest {
         when(repository.update(12L, 7L, null, null, "자유 글", "본문입니다.")).thenReturn(true);
         service.update(12L, member, null, "자유 글", "본문입니다.", null, null);
         verify(repository).replaceRating(12L, null);
+        assertThat(changes).containsExactly(new BoardService.ReviewChanged(3), new BoardService.ReviewChanged(3));
+    }
+
+    @Test
+    void refreshesOnlyChangedReviewTextOrAffectedRaces() {
+        Member member = new Member(7L, "runner@example.com", "러너", "서울");
+        var post = new BoardPost();
+        post.setMemberId(7L);
+        post.setMarathonId(3L);
+        post.setContent("기존 후기입니다.");
+        when(repository.findById(12L)).thenReturn(post);
+        when(repository.update(12L, 7L, 3L, "서울", "제목 변경", post.getContent())).thenReturn(true);
+        service.update(12L, member, "서울", "제목 변경", post.getContent(), 3L, null);
+        assertThat(changes).isEmpty();
+        when(repository.update(12L, 7L, 3L, "서울", "제목 변경", "변경된 후기입니다.")).thenReturn(true);
+        service.update(12L, member, "서울", "제목 변경", "변경된 후기입니다.", 3L, null);
+        when(repository.delete(12L, 7L)).thenReturn(true);
+        service.delete(12L, member);
+        assertThat(changes).containsExactly(new BoardService.ReviewChanged(3), new BoardService.ReviewChanged(3));
     }
 }

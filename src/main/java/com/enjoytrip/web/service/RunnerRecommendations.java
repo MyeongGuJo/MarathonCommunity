@@ -12,6 +12,7 @@ import com.enjoytrip.web.model.EditionRating;
 import com.enjoytrip.web.model.MarathonRecommendationCandidate;
 import com.enjoytrip.web.model.MarathonRecommendationCriteria;
 import com.enjoytrip.web.model.MarathonSearchArea;
+import com.enjoytrip.web.model.MarathonStatus;
 import com.enjoytrip.web.model.RunningPreferences;
 
 public final class RunnerRecommendations {
@@ -21,12 +22,22 @@ public final class RunnerRecommendations {
     private record Ranked(MarathonRecommendationCandidate race, int matches, double score) {}
 
     public static boolean eligible(MarathonRecommendationCandidate race) {
-        return race.getStartDate() != null && switch (race.getStatus()) {
-            case REGISTRATION_OPEN, REGISTRATION_LAST_DAY, REGISTRATION_CLOSING_SOON,
-                 REGISTRATION_UPCOMING, REGISTRATION_UNKNOWN -> true;
-            default -> false;
+        return race.getStartDate() != null && registrationRank(race.getStatus()) != Integer.MAX_VALUE;
+    }
+
+    static int registrationRank(MarathonStatus status) {
+        return switch (status) {
+            case REGISTRATION_OPEN, REGISTRATION_LAST_DAY, REGISTRATION_CLOSING_SOON -> 0;
+            case REGISTRATION_UPCOMING -> 1;
+            case REGISTRATION_UNKNOWN -> 2;
+            default -> Integer.MAX_VALUE;
         };
     }
+
+    static final Comparator<MarathonRecommendationCandidate> BY_DATE =
+            Comparator.comparing(MarathonRecommendationCandidate::getStartDate)
+                .thenComparing(MarathonRecommendationCandidate::getRegEndDate,
+                    Comparator.nullsLast(Comparator.naturalOrder()));
 
     static List<MarathonRecommendationCandidate> rank(List<MarathonRecommendationCandidate> races,
             List<EditionRating> ratings, RunningPreferences prefs, MarathonRecommendationCriteria criteria,
@@ -58,9 +69,10 @@ public final class RunnerRecommendations {
             ranked.add(new Ranked(race, matches, score));
         }
         Set<Long> seen = new HashSet<>();
-        return ranked.stream().sorted(Comparator.comparingInt(Ranked::matches).reversed()
+        return ranked.stream().sorted(Comparator.comparingInt((Ranked r) -> registrationRank(r.race().getStatus()))
+                .thenComparing(Comparator.comparingInt(Ranked::matches).reversed())
                 .thenComparing(Comparator.comparingDouble(Ranked::score).reversed())
-                .thenComparing(r -> r.race().getStartDate())
+                .thenComparing(Ranked::race, BY_DATE)
                 .thenComparing(r -> r.race().getMarathonId()))
                 .map(Ranked::race).filter(r -> seen.add(r.getMarathonId()))
                 .limit(Math.clamp(limit, 1, 10)).toList();

@@ -59,7 +59,7 @@
         <result property="price" column="price"/>
     </resultMap>
 
-    <sql id="marathonSummaryQuery">
+    <sql id="summaryColumns">
         SELECT
             m.id AS marathon_id,
             m.name,
@@ -71,6 +71,10 @@
                 NULLIF(TRIM(m.address), '')
             ) AS location,
             m.official_site AS detail_url
+    </sql>
+
+    <sql id="marathonSummaryQuery">
+        <include refid="summaryColumns"/>
         FROM marathons m
     </sql>
 
@@ -121,12 +125,31 @@
             mc.course_type ASC
     </select>
 
-    <select id="searchByName" resultMap="marathonSummaryMap">
-        <include refid="marathonSummaryQuery"/>
+    <sql id="nameFilter">
         WHERE
         <foreach collection="words" item="word" separator=" AND ">
             LOCATE(LOWER(#{word}), LOWER(REGEXP_REPLACE(m.name, '[[:space:]]+', ''))) > 0
         </foreach>
+    </sql>
+
+    <resultMap id="reviewEditionMap" type="com.enjoytrip.web.model.ReviewEdition" extends="marathonSummaryMap">
+        <result property="seriesId" column="series_id"/>
+        <result property="editionYear" column="edition_year"/>
+        <result property="hasReviews" column="has_reviews"/>
+    </resultMap>
+
+    <select id="searchReviewEditions" resultMap="reviewEditionMap">
+        <include refid="summaryColumns"/>, e.series_id, e.edition_year,
+        EXISTS (SELECT 1 FROM board_posts p WHERE p.marathon_id = m.id
+                AND p.content REGEXP '[^[:space:]]') AS has_reviews
+        FROM marathons m LEFT JOIN marathon_editions e ON e.marathon_id = m.id
+        <include refid="nameFilter"/>
+        ORDER BY m.start_date DESC, m.id DESC
+    </select>
+
+    <select id="searchByName" resultMap="marathonSummaryMap">
+        <include refid="marathonSummaryQuery"/>
+        <include refid="nameFilter"/>
         ORDER BY (LOWER(REGEXP_REPLACE(m.name, '[[:space:]]+', '')) = LOWER(#{name})) DESC,
                  (LOCATE(LOWER(#{name}), LOWER(REGEXP_REPLACE(m.name, '[[:space:]]+', ''))) > 0) DESC,
                  m.start_date DESC, m.id DESC
@@ -286,6 +309,8 @@
             JOIN marathons m ON m.id = past.marathon_id
             WHERE COALESCE(m.end_date, m.start_date) &lt; #{today}
               AND m.status_override NOT IN ('CANCELLED', 'POSTPONED')
+              AND EXISTS (SELECT 1 FROM board_posts bp JOIN marathon_review_ratings rr ON rr.post_id = bp.post_id
+                          WHERE bp.marathon_id = past.marathon_id)
               AND e.marathon_id IN
               <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
         ), scores AS (
