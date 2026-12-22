@@ -259,6 +259,7 @@ onBeforeUnmount(() => {
             <option value="date-asc">개최일 빠른순</option>
             <option value="date-desc">개최일 늦은순</option>
             <option value="deadline">접수 마감 임박순</option>
+            <option value="rating">지난해 만족도 높은순</option>
             <option value="name-asc">대회명 가나다순</option>
           </select>
         </div>

@@ -260,6 +260,17 @@ describe('HomeView refactored layout: index tabs, 4+4 spreads, dual curls, miles
     wrapper.unmount()
   })
 
+  it('orders previous year ratings ahead of unrated races, then by date', async () => {
+    const wrapper = await mountHome([
+      { marathonId: 1, name: '미평가', eventDate: '2026-06-20' },
+      { marathonId: 2, name: '가', eventDate: '2026-07-01', previousYearRating: 3.7 },
+      { marathonId: 3, name: '나', eventDate: '2026-09-01', previousYearRating: 4.5 },
+    ])
+    await wrapper.get('select[aria-label="정렬 기준"]').setValue('rating')
+    expect(wrapper.findAll('.slot-name').map(n => n.text())).toEqual(['나', '가', '미평가'])
+    wrapper.unmount()
+  })
+
   it('orders upcoming races and filters registrations by deadline', async () => {
     const wrapper = await mountHome([
       { marathonId: 1, name: '가', eventDate: '2026-08-01', regStartDate: '2026-06-01', status: 'REGISTRATION_LAST_DAY', regEndDate: '2026-06-15' },

@@ -197,6 +197,10 @@ const filteredAndSortedRaces = computed(() => {
   })
 
   return [...filtered].sort((a, b) => {
+    if (sortBy.value === 'rating') {
+      const diff = (b.previousYearRating ?? 0) - (a.previousYearRating ?? 0)
+      if (diff) return diff
+    }
     if (sortBy.value === 'deadline') {
       const deadline = (race) => (accepting(race.badge.key) && race.regEndDate) || '9999-12-31'
       const diff = deadline(a).localeCompare(deadline(b))
