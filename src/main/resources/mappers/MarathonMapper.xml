@@ -113,6 +113,14 @@
         LIMIT 10
     </select>
 
+    <select id="findEditions" resultType="com.enjoytrip.web.model.MarathonEdition">
+        SELECT m.id AS marathonId, m.name, e.edition_year AS year, m.start_date AS startDate
+        FROM marathon_editions e
+        JOIN marathons m ON m.id = e.marathon_id
+        WHERE e.series_id = #{seriesId}
+        ORDER BY e.edition_year
+    </select>
+
     <select id="findDetailById" resultMap="marathonDetailMap">
         SELECT
             m.id AS marathon_id,

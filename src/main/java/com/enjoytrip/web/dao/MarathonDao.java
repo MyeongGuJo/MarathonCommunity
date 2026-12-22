@@ -7,6 +7,7 @@ import org.apache.ibatis.annotations.Param;
 
 import com.enjoytrip.web.model.MarathonCourse;
 import com.enjoytrip.web.model.MarathonDetail;
+import com.enjoytrip.web.model.MarathonEdition;
 import com.enjoytrip.web.model.MarathonRecommendationCandidate;
 import com.enjoytrip.web.model.MarathonRecommendationCriteria;
 import com.enjoytrip.web.model.MarathonSummary;
@@ -18,6 +19,8 @@ public interface MarathonDao {
     List<MarathonSummary> findOptions();
 
     List<MarathonSummary> searchByName(@Param("name") String name, @Param("words") String[] words);
+
+    List<MarathonEdition> findEditions(@Param("seriesId") String seriesId);
 
     MarathonDetail findDetailById(@Param("marathonId") long marathonId);
 
