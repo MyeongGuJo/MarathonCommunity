@@ -7,7 +7,6 @@ import AccountView from './views/AccountView.vue'
 import MarathonDetailView from './views/MarathonDetailView.vue'
 import MarathonReviewsView from './views/MarathonReviewsView.vue'
 import AIChatView from './views/AIChatView.vue'
-import RunnerVerificationView from './views/RunnerVerificationView.vue'
 import { refreshSession, authState } from './services/api'
 
 const router = createRouter({
@@ -30,12 +29,17 @@ const router = createRouter({
     { path: '/community/posts/:postId/edit', name: 'community-edit', component: PostFormView, meta: { page: 'edit', requiresAuth: true } },
     { path: '/marathons/:id', name: 'marathon-detail', component: MarathonDetailView, meta: { page: 'race' } },
     { path: '/marathons/:id/reviews', name: 'marathon-reviews', component: MarathonReviewsView, meta: { page: 'reviews' } },
-    { path: '/runners/:memberId', name: 'runner-verifications', component: RunnerVerificationView, meta: { page: 'account' } },
+    { path: '/runners/:memberId', redirect: to => ({ name: 'runner-stamps', params: to.params }) },
+    { path: '/passport/runners/:memberId', name: 'runner-stamps', component: () => import('./views/PassportView.vue'), meta: { page: 'passport' } },
     { path: '/ai-chat', name: 'ai-chat', component: AIChatView, meta: { page: 'ai' } },
   ],
 })
 
 router.beforeEach(async (to) => {
+  if (to.name === 'runner-stamps') {
+    if (!authState.loaded) await refreshSession()
+    if (authState.member && String(authState.member.id) === to.params.memberId) return '/passport'
+  }
   if (['account', 'signup'].includes(to.name)) {
     if (!authState.loaded) await refreshSession()
     if (authState.member) return '/passport/preferences'

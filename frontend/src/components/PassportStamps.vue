@@ -93,7 +93,6 @@ async function remove(r) {
           </div>
         </div>
       </div>
-      <RouterLink :to="'/runners/'+authState.member.id">내 공개 인증 페이지 ↗</RouterLink>
     </section>
   </div>
   <StampBook v-else :owner="authState.member.id" :records="records" :fresh="fresh">

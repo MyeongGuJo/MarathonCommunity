@@ -112,9 +112,9 @@ watch(() => [props.marathonId, authState.member?.id], loadStatus, { immediate: t
       <RouterLink
         v-if="verified && authState.member"
         class="verification-link"
-        :to="`/runners/${authState.member.id}`"
+        to="/passport"
       >
-        내 인증 페이지 ↗
+        내 완주 도장 보기 ↗
       </RouterLink>
     </div>
 

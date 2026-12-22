@@ -6,8 +6,27 @@ import { useCalendar } from '../services/calendar'
 import RaceCalendar from '../components/RaceCalendar.vue'
 import PassportStamps from '../components/PassportStamps.vue'
 import PassportPreferences from '../components/PassportPreferences.vue'
+import StampBook from '../components/StampBook.vue'
+import { fetchMemberVerifications } from '../services/verificationApi'
 
 const route = useRoute()
+const publicOwner = computed(() => route.params.memberId)
+const profile = ref(null)
+const profileError = ref('')
+let request = 0
+async function loadProfile() {
+  const id = ++request
+  profile.value = null
+  profileError.value = ''
+  if (!publicOwner.value) return
+  try {
+    const result = await fetchMemberVerifications(publicOwner.value)
+    if (request === id) profile.value = result
+  } catch (e) {
+    if (request === id) profileError.value = e.message
+  }
+}
+watch(publicOwner, loadProfile, { immediate: true })
 const tabs = [
   ['/passport', '완주 도장'],
   ['/passport/manage', '도장 관리'],
@@ -34,7 +53,16 @@ watch(needsRaces, needed => {
 </script>
 
 <template>
-  <div v-if="authState.member" class="book">
+  <div v-if="publicOwner" class="book">
+    <div class="row mast">
+      <h1>{{ profile ? profile.memberName + '님의 완주 도장' : '완주 도장' }}</h1>
+      <RouterLink to="/passport">내 러닝 여권 ↗</RouterLink>
+    </div>
+    <p v-if="profileError" role="alert">{{ profileError }} <button class="btn" @click="loadProfile">다시 시도</button></p>
+    <p v-else-if="!profile" role="status">완주 도장을 불러오고 있어요.</p>
+    <StampBook v-else :key="profile.memberId" :owner="profile.memberId" :records="profile.verifications" />
+  </div>
+  <div v-else-if="authState.member" class="book">
     <div class="row mast">
       <h1>러닝 여권</h1>
       <RouterLink to="/">＋ 대회 찾기</RouterLink>

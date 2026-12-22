@@ -16,7 +16,7 @@ const router = useRouter()
 
 function openRunnerProfile() {
   if (props.memberId == null || props.memberId === '') return
-  router.push(`/runners/${props.memberId}`)
+  router.push({ name: 'runner-stamps', params: { memberId: props.memberId } })
 }
 </script>
 
@@ -25,7 +25,7 @@ function openRunnerProfile() {
     v-if="memberId != null && memberId !== ''"
     type="button"
     class="author-verification-link"
-    :title="`${authorName}님의 참여 인증 보기`"
+    :title="`${authorName}님의 완주 도장 보기`"
     @click.stop.prevent="openRunnerProfile"
   >
     {{ authorName }}
