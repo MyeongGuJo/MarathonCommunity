@@ -391,6 +391,12 @@ sudo docker exec -it marathon-db sh -c \
 
 - **HTTPS 및 인증서 갱신**: DuckDNS 도메인(`runchelin.duckdns.org`)을 OCI 공인 IP에 연결하고 Let's Encrypt 인증서를 적용했으며, systemd Timer와 Certbot을 통해 매일 인증서 갱신 여부를 확인하고 갱신 시 Nginx를 자동 Reload하도록 구성했다.
 
+### Oracle Cloude Infrastructure (OCI)를 활용한 DB 백업 시스템 구축
+
+- **DB 자동 백업**: MySQL 논리 백업을 매일 03:00(KST) 수행하고, 로컬 7일·OCI Object Storage 30일 보관 및 SHA-256 무결성 검증과 별도 DB 복원 테스트를 구성.
+- OCI object storage에 30일 원격 보관 시 OCI의 Instance Principle 자동 인증 사용
+- OCI Lifecycle Policy 활용하여 30일마다 백업 파일 원격 자동 정리
+
 ### 데이터 영속성 및 주의사항
 
 - **DB 데이터 유지** — MySQL 데이터는 `mysql_data` Named Volume에 저장됩니다. 일반적인 컨테이너 재시작이나 애플리케이션 재배포로 데이터가 삭제되지 않습니다.

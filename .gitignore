@@ -149,3 +149,11 @@ src/main/resources/static/courses/
 *.pfx
 *.ppk
 
+# Generated MySQL backup files
+ssafy_gear_*.sql.gz
+ssafy_gear_*.sql.gz.sha256
+ssafy_gear_*.sql.gz.tmp1~# Generated MySQL backup files
+ssafy_gear_*.sql.gz
+ssafy_gear_*.sql.gz.sha256
+ssafy_gear_*.sql.gz.tmp
+
