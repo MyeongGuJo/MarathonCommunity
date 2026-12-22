@@ -22,9 +22,13 @@ import com.enjoytrip.web.model.ReviewRecommendation;
 import com.enjoytrip.web.model.ReviewTopic;
 import com.enjoytrip.web.service.MarathonReviewSummaryService;
 import com.enjoytrip.web.service.MarathonService;
+import com.enjoytrip.web.model.MarathonSchedule;
+import com.enjoytrip.web.model.RunningPreferences;
+import com.enjoytrip.web.service.RunnerRecommendations.Priority;
 
 public class MarathonTools {
     private static final Logger log = LoggerFactory.getLogger(MarathonTools.class);
+    private final RunningPreferences preferences;
     private final MarathonService service;
     private final MarathonReviewSummaryService reviewService;
     // 서버가 보관한 이전 결과와 이번 요청에서 확인한 대회만 허용한다.
@@ -35,6 +39,12 @@ public class MarathonTools {
     private List<ReviewRecommendation> reviewRecommendations;
     
     public MarathonTools(MarathonService service, MarathonReviewSummaryService reviewService) {
+        this(service, reviewService, null);
+    }
+
+    public MarathonTools(MarathonService service, MarathonReviewSummaryService reviewService,
+            RunningPreferences preferences) {
+        this.preferences = preferences;
         this.service = service;
         this.reviewService = reviewService;
     }
@@ -181,4 +191,28 @@ public class MarathonTools {
         return lastCandidates;
     }
 
+
+    @Tool(description = """
+        저장된 러닝 취향이 있을 때 참가할 대회를 추천한다. 사용자 요청 조건만 인자로 전달한다.
+        오늘 이후 대회와 같은 시리즈의 지난 평가를 비교한다. match.rating은 이전 회차의 평가이며
+        ALL은 대회 전체, null은 평가 없음이다. 접수 미정은 접수 중이 아니다.
+        """)
+    public List<MarathonRecommendationCandidate> recommendForRunner(
+            @ToolParam(description = "요청한 개최 지역", required = false) String region,
+            @ToolParam(description = "시작일", required = false) LocalDate startDateFrom,
+            @ToolParam(description = "종료일", required = false) LocalDate startDateTo,
+            @ToolParam(description = "FULL, HALF, 10K, 5K, ETC", required = false) String courseType,
+            @ToolParam(description = "최소 참가비", required = false) Integer priceFrom,
+            @ToolParam(description = "최대 참가비", required = false) Integer priceTo,
+            @ToolParam(description = "이번 질문에 명시한 평가만 BEGINNER, PERSONAL_BEST, SCENERY", required = false)
+            Set<Priority> priorities,
+            @ToolParam(description = "추천 개수 기본 3개", required = false) Integer limit) {
+        if (preferences == null) return List.of();
+        lastCriteria = new MarathonRecommendationCriteria(region,
+                startDateFrom == null ? MarathonSchedule.today() : startDateFrom,
+                startDateTo, courseType, priceFrom, priceTo);
+        lastCandidates = service.personalized(lastCriteria, preferences, priorities, limit == null ? 3 : limit);
+        reviewRecommendations = null;
+        return lastCandidates;
+    }
 }

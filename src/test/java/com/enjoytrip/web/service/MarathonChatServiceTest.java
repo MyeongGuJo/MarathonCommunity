@@ -264,4 +264,34 @@ class MarathonChatServiceTest {
         candidate.setPrice(price);
         return candidate;
     }
+
+    @Test
+    void keepsRankedCardsWhenAiIsUnavailable() {
+        var prefs = com.enjoytrip.web.model.RunningPreferences.from(java.util.Map.of("goal", "FINISH"));
+        var race = candidate(123L, 32L, "봄 대회", "경기", "10K", 20000);
+        when(marathonService.personalized(any(), org.mockito.ArgumentMatchers.eq(prefs),
+                org.mockito.ArgumentMatchers.eq(java.util.Set.of()), org.mockito.ArgumentMatchers.eq(3)))
+                .thenReturn(List.of(race));
+        when(chatClient.prompt()).thenThrow(new IllegalStateException("offline"));
+        var response = chatService.personalized(prefs);
+        assertThat(response.recommendations()).containsExactly(race);
+        assertThat(response.answer()).contains("AI 설명을 불러오지 못해");
+    }
+
+    @Test
+    void personalizedChatPassesExplicitConditionsToTheRankingService() {
+        var prefs = com.enjoytrip.web.model.RunningPreferences.from(java.util.Map.of("courseType", "5K"));
+        var criteria = new MarathonRecommendationCriteria("부산", com.enjoytrip.web.model.MarathonSchedule.today(),
+                null, "HALF", null, 50000);
+        var race = candidate(1L, 2L, "부산 대회", "부산", "HALF", 30000);
+        var focus = java.util.Set.of(RunnerRecommendations.Priority.PERSONAL_BEST);
+        when(marathonService.personalized(criteria, prefs, focus, 3)).thenReturn(List.of(race));
+        stubChatCall(tools -> {
+            tools.recommendForRunner("부산", null, null, "HALF", null, 50000, focus, null);
+            return "부산 하프";
+        });
+        var result = chatService.answer("부산 하프 5만원 이하 기록 도전", null, prefs);
+        assertThat(result.recommendations()).containsExactly(race);
+        assertThat(result.appliedCriteria()).isEqualTo(criteria);
+    }
 }

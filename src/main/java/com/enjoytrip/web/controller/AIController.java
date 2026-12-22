@@ -18,6 +18,9 @@ import com.enjoytrip.web.model.MarathonChatResponse;
 import com.enjoytrip.web.model.MarathonChatContext;
 import com.enjoytrip.web.model.MarathonReviewSummaryResponse;
 import com.enjoytrip.web.service.MarathonChatService;
+import com.enjoytrip.web.service.MemberService;
+import com.enjoytrip.web.model.RunningPreferences;
+import org.springframework.http.HttpStatus;
 import com.enjoytrip.web.service.MarathonReviewSummaryService;
 import com.enjoytrip.web.service.TravelChatService;
 
@@ -25,16 +28,18 @@ import com.enjoytrip.web.service.TravelChatService;
 @RequestMapping("/ai")
 public class AIController {
     public record ChatRequest(String message) {}
-    public record MarathonChatRequest(String message, String conversationId) {}
+    public record MarathonChatRequest(String message, String conversationId, Boolean personalized) {}
     private static final String CONVERSATIONS = AIController.class.getName() + ".conversations";
     private static final int MAX_CONVERSATIONS = 16;
     public record ChatResponse(String answer) {}
+    private final MemberService members;
     private final TravelChatService travelChat;
     private final MarathonChatService marathonChat;
     private final MarathonReviewSummaryService reviewSummary;
 
     public AIController(TravelChatService travelChat, MarathonChatService marathonChat,
-        MarathonReviewSummaryService reviewSummary) {
+        MarathonReviewSummaryService reviewSummary, MemberService members) {
+        this.members = members;
         this.travelChat = travelChat;
         this.marathonChat = marathonChat;
         this.reviewSummary = reviewSummary;
@@ -53,9 +58,25 @@ public class AIController {
             previous = conversations.get(request.conversationId());
         }
         String id = previous == null ? UUID.randomUUID().toString() : request.conversationId();
-        var response = previous == null ? marathonChat.answer(request.message())
-            : marathonChat.answer(request.message(), previous);
-        var context = MarathonChatContext.next(previous, request.message(), response);
+        RunningPreferences prefs = null;
+        if (session.getAttribute("memberId") instanceof Long memberId) {
+            var account = members.account(memberId);
+            if (account != null && java.util.Objects.equals(session.getAttribute("version"), account.version())) {
+                prefs = members.preferences(memberId);
+            }
+        }
+        MarathonChatResponse response;
+        if (Boolean.TRUE.equals(request.personalized())) {
+            if (prefs == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "로그인 후 러닝 취향을 먼저 설정해 주세요.");
+            response = marathonChat.personalized(prefs);
+        } else if (prefs != null) {
+            response = marathonChat.answer(request.message(), previous, prefs);
+        } else {
+            response = previous == null ? marathonChat.answer(request.message())
+                    : marathonChat.answer(request.message(), previous);
+        }
+        var context = MarathonChatContext.next(previous, Boolean.TRUE.equals(request.personalized()) ? "내 취향으로 추천해줘" : request.message(), response);
         synchronized (conversations) {
             conversations.put(id, context);
             if (conversations.size() > MAX_CONVERSATIONS) conversations.pollFirstEntry();
