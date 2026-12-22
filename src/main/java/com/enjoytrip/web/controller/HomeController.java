@@ -11,6 +11,7 @@ public class HomeController {
 
     @GetMapping({
         "/", "/home", "/account", "/ai-chat", "/picks",
+        "/passport", "/passport/**", "/runners/**", "/signup",
         "/community", "/community/**",
         "/marathons", "/marathons/**"
     })

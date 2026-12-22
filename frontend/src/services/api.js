@@ -67,6 +67,17 @@ export async function marathonPicksRequest(filters, signal) {
   return responseData(response)
 }
 
+export async function calendarRequest(id, remove = false) {
+  if (id != null && !authState.csrf) await refreshSession()
+  const path = '/api/members/me/bookmarks' + (id == null ? '' : '/' + encodeURIComponent(id))
+  const response = await fetch(path, {
+    method: id == null ? 'GET' : remove ? 'DELETE' : 'PUT',
+    headers: id == null ? {} : { 'X-CSRF-Token': authState.csrf },
+    cache: 'no-store',
+  })
+  return responseData(response)
+}
+
 export async function runningPreferencesRequest() {
   const response = await fetch('/api/members/preferences', {
     credentials: 'same-origin',

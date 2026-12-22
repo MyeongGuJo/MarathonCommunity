@@ -42,6 +42,7 @@ async function logout() {
   try {
     await memberRequest('logout')
     await refreshSession()
+    if (currentPage.value === 'passport') await router.replace('/')
     if (route.path.startsWith('/community/write') || route.path.startsWith('/community/free/write') || route.path.endsWith('/edit')) {
       await router.replace('/community')
     }
@@ -56,6 +57,7 @@ async function logout() {
     <header>
       <RouterLink to="/" class="logo">RUNCHELIN</RouterLink>
       <nav aria-label="주요 메뉴">
+        <RouterLink to="/passport" :class="{ active: currentPage === 'passport' }">러닝 여권</RouterLink>
         <RouterLink to="/" :class="{ active: activeNav === 'home' }">홈</RouterLink>
         <RouterLink to="/picks" :class="{ active: currentPage === 'picks' }">맞춤 추천</RouterLink>
         <RouterLink to="/ai-chat" :class="{ active: activeNav === 'ai' }">런슐랭 가이드</RouterLink>

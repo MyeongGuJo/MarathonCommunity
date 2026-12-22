@@ -16,6 +16,8 @@ const router = createRouter({
     return { top: 0 }
   },
   routes: [
+    { path: '/passport', redirect: '/passport/calendar' },
+    { path: '/passport/calendar', component: () => import('./views/PassportView.vue'), meta: { page: 'passport', requiresAuth: true } },
     { path: '/picks', name: 'picks', component: () => import('./views/PicksView.vue'), meta: { page: 'picks' } },
     { path: '/', name: 'home', component: HomeView, meta: { page: 'home' } },
     { path: '/home', redirect: '/' },

@@ -5,6 +5,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import MarathonCourseMap from '../components/MarathonCourseMap.vue'
 import EditionReviewCard from '../components/EditionReviewCard.vue'
 import MarathonReviewSummary from '../components/MarathonReviewSummary.vue'
+import CalendarButton from '../components/CalendarButton.vue'
 import MarathonVerificationBox from '../components/MarathonVerificationBox.vue'
 import VerifiedBadge from '../components/VerifiedBadge.vue'
 import AuthorVerificationLink from '../components/AuthorVerificationLink.vue'
@@ -432,6 +433,7 @@ onBeforeUnmount(() => {
       </div>
 
       <h1 id="race-title">{{ displayTitle }}</h1>
+      <CalendarButton :id="marathon.marathonId" />
       <nav v-if="editionTimeline.length > 1" class="edition-timeline" aria-label="연도별 대회 상세">
         <template v-for="(edition, index) in editionTimeline" :key="edition.marathonId">
           <span v-if="index" class="year-line" aria-hidden="true"></span>
