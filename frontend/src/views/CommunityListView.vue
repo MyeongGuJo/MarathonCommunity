@@ -119,7 +119,9 @@ onMounted(loadPosts)
       <CoastIllustration />
     </div>
     <div>
-      <span class="label">{{ isFreeBoard ? '자유게시판 · ' : '이달의 기고 · ' }}{{ featuredPost.authorName }}</span>
+      <span class="label">
+        {{ isFreeBoard ? '자유게시판 · ' : '이달의 기고 · ' }}{{ featuredPost.authorName }} · 댓글 {{ (featuredPost.commentCount ?? 0).toLocaleString('ko-KR') }}
+      </span>
       <h2>{{ featuredPost.title }}</h2>
       <p>{{ summarize(featuredPost.content, 95) }}</p>
     </div>
@@ -180,7 +182,14 @@ onMounted(loadPosts)
       :to="`/community/posts/${post.postId}`"
     >
       <div>
-        <strong>{{ post.title }}</strong>
+        <strong>
+          {{ post.title }}
+          <span
+            class="comment-count"
+            :class="{ empty: !(post.commentCount > 0) }"
+            :aria-label="`댓글 ${post.commentCount ?? 0}개`"
+          >[{{ (post.commentCount ?? 0).toLocaleString('ko-KR') }}]</span>
+        </strong>
         <small>
           {{ !isFreeBoard && post.region ? post.region + ' · ' : '' }}{{ post.authorName }} · {{ formatDate(post.createdAt) }}
           <template v-if="!isFreeBoard && post.marathonSummary"> · {{ post.marathonSummary.name }}</template>
@@ -213,5 +222,19 @@ onMounted(loadPosts)
 
 .list-summary {
   margin-bottom: 10px;
+}
+
+.comment-count {
+  margin-left: 6px;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--red);
+}
+
+.comment-count.empty {
+  color: var(--muted);
+  font-weight: 600;
 }
 </style>

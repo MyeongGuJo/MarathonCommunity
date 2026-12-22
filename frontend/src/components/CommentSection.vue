@@ -10,7 +10,7 @@ const props = defineProps({
   closed: Boolean,
   startWriting: Boolean,
 })
-const emit = defineEmits(['count', 'cancel'])
+const emit = defineEmits(['count', 'commentCount', 'cancel'])
 const path = '/' + props.postId + '/comments'
 const result = ref({ comments: [], page: 1, totalPages: 0 })
 const loading = ref(false)
@@ -50,6 +50,7 @@ async function load(page = 1) {
     }
     result.value = data
     emit('count', data.totalCount)
+    if (data.commentCount != null) emit('commentCount', data.commentCount)
   } catch (err) {
     if (sequence === current) error.value = err.message
   } finally {
@@ -94,7 +95,7 @@ watch(() => authState.member?.id, () => {
 <template>
   <section class="discussion" :class="{ replies: parentId }" :aria-label="parentId ? '답글' : '댓글'">
     <template v-if="!parentId">
-      <h3>댓글 {{ result.totalCount }}</h3>
+      <h3>댓글 {{ result.commentCount ?? result.totalCount }}</h3>
       <CommentForm v-if="authState.member" v-show="!editing" :key="revision" :busy="busy"
         label="댓글 등록" @save="save($event)" />
       <RouterLink v-else to="/account">로그인 후 댓글을 남겨 보세요.</RouterLink>
@@ -136,7 +137,9 @@ watch(() => authState.member?.id, () => {
         </template>
         <CommentSection v-if="!parentId && expanded === item.commentId"
           :post-id="postId" :parent-id="item.commentId" :closed="item.deleted"
-          :start-writing="!item.replyCount" @cancel="expanded = null" @count="item.replyCount = $event" />
+          :start-writing="!item.replyCount" @cancel="expanded = null"
+          @count="item.replyCount = $event"
+          @comment-count="result.commentCount = $event" />
       </div>
     </div>
     <div v-if="result.totalPages > 1" class="pager">

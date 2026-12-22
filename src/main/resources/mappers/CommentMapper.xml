@@ -19,6 +19,11 @@
         SELECT COUNT(*) FROM board_comments c <include refid="scope"/>
     </select>
 
+    <select id="countActiveByPostId" resultType="long">
+        SELECT COUNT(*) FROM board_comments
+        WHERE post_id = #{postId} AND deleted_at IS NULL
+    </select>
+
     <select id="list" resultType="BoardComment">
         SELECT <include refid="columns"/> FROM board_comments c
         <include refid="scope"/>

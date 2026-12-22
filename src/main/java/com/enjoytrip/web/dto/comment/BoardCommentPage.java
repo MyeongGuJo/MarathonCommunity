@@ -8,13 +8,19 @@ public class BoardCommentPage {
     private int size;
     private long totalCount;
     private int totalPages;
+    private long commentCount;
 
     public BoardCommentPage(List<CommentResponse> comments, int page, int size, long totalCount, int totalPages) {
+        this(comments, page, size, totalCount, totalPages, totalCount);
+    }
+
+    public BoardCommentPage(List<CommentResponse> comments, int page, int size, long totalCount, int totalPages, long commentCount) {
         this.comments = comments;
         this.page = page;
         this.size = size;
         this.totalCount = totalCount;
         this.totalPages = totalPages;
+        this.commentCount = commentCount;
     }
 
     public List<CommentResponse> getComments() {
@@ -46,5 +52,11 @@ public class BoardCommentPage {
     }
     public void setTotalPages(int totalPages) {
         this.totalPages = totalPages;
+    }
+    public long getCommentCount() {
+        return commentCount;
+    }
+    public void setCommentCount(long commentCount) {
+        this.commentCount = commentCount;
     }
 }

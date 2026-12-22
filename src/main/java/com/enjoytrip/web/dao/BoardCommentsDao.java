@@ -9,6 +9,8 @@ import com.enjoytrip.web.model.BoardComment;
 public interface BoardCommentsDao {
     long count(@Param("postId") long postId, @Param("parent") Long parent);
 
+    long countActiveByPostId(@Param("postId") long postId);
+
     List<BoardComment> list(@Param("postId") long postId, @Param("parent") Long parent,
                             @Param("offset") long offset, @Param("limit") int limit);
 
