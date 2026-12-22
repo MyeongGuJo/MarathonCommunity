@@ -65,18 +65,19 @@ function choose(key, value) {
 </template>
 
 <style scoped>
-.preferences { display: grid; gap: 16px; margin: 18px 0 12px; }
+.preferences { display: grid; gap: 24px; margin: 26px 0 16px; }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 legend, .pair label { font: 700 14px var(--serif); padding: 0; }
-legend { margin-bottom: 8px; }
+legend { margin-bottom: 11px; }
+.pair select { margin-top: 10px; }
 small { margin-left: 5px; font: 12px var(--sans); color: var(--muted); }
 .pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
 select { width: 100%; background: transparent; border: 0; border-bottom: 1px solid #a18b69; padding: 9px 0; color: var(--ink); font: 14px var(--sans); }
-.choices, .goals { display: flex; gap: 6px; flex-wrap: wrap; }
+.choices, .goals { display: flex; gap: 9px; flex-wrap: wrap; }
 button { border: 1px solid #b09b7a; min-height: 40px; flex: 1 0 auto; padding: 6px 9px; font: 700 14px var(--sans); border-radius: 3px; }
 button:hover { border-color: var(--red); }
 button[aria-pressed="true"] { background: var(--pine); color: var(--paper-bright); border-color: var(--pine); }
-.goals { display: grid; gap: 5px; }
+.goals { display: grid; gap: 10px; }
 .goals button { display: flex; align-items: center; justify-content: space-between; gap: 5px; flex-wrap: wrap; padding: 9px 12px; }
 .goals b { font-family: var(--serif); }
 .goals span { font-size: 12px; font-weight: 400; }

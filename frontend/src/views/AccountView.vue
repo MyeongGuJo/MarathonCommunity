@@ -116,6 +116,7 @@ async function submit(skip = false) {
         <button class="btn primary" type="submit" :disabled="busy">
           {{ busy ? '저장 중…' : authState.member ? '러닝 취향 저장' : '가입 완료하기' }}
         </button>
+        <p v-if="successMessage" class="form-success" role="status">{{ successMessage }}</p>
         <div v-if="authState.member" class="switcher">
           <button type="button" :disabled="busy" @click="preferences = {}; successMessage = ''">선택 초기화</button>
           <RouterLink to="/">홈으로 ↗</RouterLink>
@@ -126,7 +127,6 @@ async function submit(skip = false) {
         </div>
       </template>
       <p v-if="errorMessage" class="form-error" role="alert">{{ errorMessage }}</p>
-      <p v-if="successMessage" class="form-success" role="status">{{ successMessage }}</p>
     </form>
 
     <form v-else @submit.prevent="submit()">
@@ -170,7 +170,6 @@ async function submit(skip = false) {
       </div>
 
       <p v-if="errorMessage" class="form-error" role="alert">{{ errorMessage }}</p>
-      <p v-if="successMessage" class="form-success" role="status">{{ successMessage }}</p>
 
       <button class="btn primary" type="submit" :disabled="busy">
         {{ busy ? '처리 중...' : isSignup ? '다음 · 러닝 취향 고르기 →' : actionLabel }}
@@ -190,5 +189,17 @@ async function submit(skip = false) {
 <style scoped>
 .taste h1 { margin-bottom: 6px; }
 .taste .hint { font-size: 13px; color: var(--muted); margin: 0; overflow-wrap: anywhere; }
-.taste .form-success { color: var(--pine); font-weight: bold; }
+.taste .primary { margin: 18px 0 0; }
+.taste .form-success {
+  margin: 14px 0 0;
+  text-align: center;
+  color: var(--pine);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.taste .switcher {
+  margin-top: 24px;
+  gap: 12px 32px;
+}
 </style>
