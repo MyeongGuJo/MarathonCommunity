@@ -5,6 +5,9 @@ import { RouterLink, useRoute } from 'vue-router'
 import MarathonCourseMap from '../components/MarathonCourseMap.vue'
 import EditionReviewCard from '../components/EditionReviewCard.vue'
 import MarathonReviewSummary from '../components/MarathonReviewSummary.vue'
+import MarathonVerificationBox from '../components/MarathonVerificationBox.vue'
+import VerifiedBadge from '../components/VerifiedBadge.vue'
+import AuthorVerificationLink from '../components/AuthorVerificationLink.vue'
 import { marathonDetailRequest, marathonReviewsRequest } from '../services/api'
 import {
   fetchPublishedCourseGeoJson,
@@ -503,6 +506,11 @@ onBeforeUnmount(() => {
         </a>
       </p>
 
+      <MarathonVerificationBox
+        :marathon-id="marathon.marathonId"
+        :marathon-name="marathon.name"
+      />
+
       <div class="buttons">
         <RouterLink
           v-if="target"
@@ -602,8 +610,11 @@ onBeforeUnmount(() => {
             :to="`/community/posts/${review.postId}`"
           >
             <div>
-              <strong>{{ review.title }}</strong>
-              <small>{{ review.region }} · {{ review.authorName }}</small>
+              <strong>
+                {{ review.title }}
+                <VerifiedBadge v-if="review.verifiedParticipation" />
+              </strong>
+              <small>{{ review.region }} · <AuthorVerificationLink :member-id="review.memberId" :author-name="review.authorName" /></small>
             </div>
             ↗
           </RouterLink>

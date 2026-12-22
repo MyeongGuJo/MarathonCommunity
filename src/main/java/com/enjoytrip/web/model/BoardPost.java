@@ -17,6 +17,7 @@ public class BoardPost {
     private String content;
     private int viewCount;
     private int commentCount;
+    private boolean verifiedParticipation;
     private Timestamp createdAt;
     private Timestamp updatedAt;
 
@@ -101,6 +102,14 @@ public class BoardPost {
 
     public void setCommentCount(int commentCount) {
         this.commentCount = commentCount;
+    }
+
+    public boolean isVerifiedParticipation() {
+        return verifiedParticipation;
+    }
+
+    public void setVerifiedParticipation(boolean verifiedParticipation) {
+        this.verifiedParticipation = verifiedParticipation;
     }
 
     public Timestamp getCreatedAt() {

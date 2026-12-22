@@ -1,6 +1,8 @@
 <script setup>
 import { courseNames, ratingFields } from '../services/reviewRating'
 import CommentSection from '../components/CommentSection.vue'
+import VerifiedBadge from '../components/VerifiedBadge.vue'
+import AuthorVerificationLink from '../components/AuthorVerificationLink.vue'
 import { computed, inject, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { authState, communityRequest } from '../services/api'
@@ -97,9 +99,12 @@ onMounted(loadPost)
     </RouterLink>
     <span v-else class="label">{{ post.marathonId == null ? '자유게시판' : `${post.region} · 러너 여행기` }}</span>
 
-    <h1>{{ post.title }}</h1>
+    <h1>
+      {{ post.title }}
+      <VerifiedBadge v-if="post.verifiedParticipation" />
+    </h1>
     <small>
-      {{ post.authorName }} · <template v-if="post.region">{{ post.region }} · </template>{{ formatDateTime(post.createdAt) }} · 조회 {{ post.viewCount }}
+      <AuthorVerificationLink :member-id="post.memberId" :author-name="post.authorName" /> · <template v-if="post.region">{{ post.region }} · </template>{{ formatDateTime(post.createdAt) }} · 조회 {{ post.viewCount }}
     </small>
 
     <div v-if="post.marathonId != null && post.marathonSummary" class="note marathon-note">

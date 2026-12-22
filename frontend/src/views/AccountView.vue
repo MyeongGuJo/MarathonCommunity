@@ -108,6 +108,7 @@ async function submit(skip = false) {
       <span class="caption">{{ authState.member ? 'Runner’s Passport' : '02 / Running Preferences' }}</span>
       <h1 id="account-title">러닝 취향</h1>
       <p class="hint">{{ authState.member?.name || form.name }}님, 어떤 대회를 달리고 싶으세요?</p>
+      <RouterLink v-if="authState.member" class="btn" :to="`/runners/${authState.member.id}`">내 참여 인증 관리 ↗</RouterLink>
       <p v-if="loading" role="status">저장한 취향을 불러오고 있어요.</p>
       <button v-else-if="loadFailed" type="button" class="btn" @click="loadPreferences">다시 시도</button>
       <template v-else>

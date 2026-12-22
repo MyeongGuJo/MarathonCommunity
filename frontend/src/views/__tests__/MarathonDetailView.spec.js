@@ -5,7 +5,12 @@ import MarathonDetailView from '../MarathonDetailView.vue'
 import MarathonReviewsView from '../MarathonReviewsView.vue'
 import { marathonReviewsRequest, marathonReviewSummaryRequest } from '../../services/api'
 
+vi.mock('../../services/verificationApi', () => ({
+  fetchMyMarathonVerification: async () => ({ verified: false }),
+}))
+
 vi.mock('../../services/api', () => ({
+  authState: { member: null },
   marathonDetailRequest: async (id) => ({
     marathonId: Number(id), name: id + ' 대회', editionYear: Number(id), courses: [],
     editions: id === '2028' ? [] : [

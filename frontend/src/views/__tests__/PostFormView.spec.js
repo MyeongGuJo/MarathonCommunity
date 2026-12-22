@@ -9,7 +9,12 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ replace: vi.fn() }),
   RouterLink: { template: '<a><slot /></a>' },
 }))
+vi.mock('../../services/verificationApi', () => ({
+  fetchMyMarathonVerification: async () => ({ verified: false }),
+}))
+
 vi.mock('../../services/api', () => ({
+  authState: { member: null },
   marathonOptionsRequest: async () => [{ marathonId: 5, name: '대회', status: 'FINISHED' }, { marathonId: 6, name: '미래', status: 'REGISTRATION_OPEN' }],
   communityRequest: vi.fn(async () => ({ postId: 11 })),
 }))

@@ -206,3 +206,22 @@ CREATE TABLE IF NOT EXISTS ai_chat_turn (
     INDEX (room_id, id),
     FOREIGN KEY (room_id) REFERENCES ai_chat_room(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS marathon_verifications (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    member_id BIGINT NOT NULL,
+    marathon_id BIGINT NOT NULL,
+    course_type VARCHAR(20) NULL,
+    finish_time VARCHAR(20) NULL,
+    bib_number_hash CHAR(64) CHARACTER SET ascii NULL,
+    image_hash CHAR(64) CHARACTER SET ascii NOT NULL,
+    verified_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_marathon_verifications_member_marathon (member_id, marathon_id),
+    UNIQUE KEY uk_marathon_verifications_marathon_bib (marathon_id, bib_number_hash),
+    UNIQUE KEY uk_marathon_verifications_image_hash (image_hash),
+    INDEX idx_marathon_verifications_member (member_id, verified_at),
+    CONSTRAINT fk_marathon_verifications_member
+        FOREIGN KEY (member_id) REFERENCES members(id) ON DELETE CASCADE,
+    CONSTRAINT fk_marathon_verifications_marathon
+        FOREIGN KEY (marathon_id) REFERENCES marathons(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
