@@ -363,7 +363,8 @@ async function loadMarathon() {
     if (seq !== detailSeq) return
     publishedCatalog.value = catalog
     marathon.value = data
-    selectedCourseId.value = data.courses?.[0]?.courseId ?? null
+    const requested = data.courses?.find(course => String(course.courseId) === route.query?.courseId)
+    selectedCourseId.value = requested?.courseId ?? data.courses?.[0]?.courseId ?? null
     document.title = `${data.name} · 런슐랭`
     if (finished.value) loadMarathonReviews(data.marathonId)
   } catch (error) {

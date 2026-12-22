@@ -15,6 +15,7 @@ const router = createRouter({
     return { top: 0 }
   },
   routes: [
+    { path: '/picks', name: 'picks', component: () => import('./views/PicksView.vue'), meta: { page: 'picks' } },
     { path: '/', name: 'home', component: HomeView, meta: { page: 'home' } },
     { path: '/home', redirect: '/' },
     { path: '/account', name: 'account', component: AccountView, meta: { page: 'account' } },

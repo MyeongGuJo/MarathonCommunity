@@ -146,7 +146,8 @@ select:focus-visible {
 }
 
 .atlas-shell > header nav {
-  gap: 34px;
+  gap: clamp(12px, 2vw, 34px);
+  flex-wrap: wrap;
   font-weight: 600;
 }
 
@@ -196,7 +197,7 @@ select:focus-visible {
   min-height: 540px;
 }
 
-[data-page='home'] .atlas-shell > main {
+:is([data-page='home'], [data-page='picks']) .atlas-shell > main {
   padding: 0;
   background: transparent;
   box-shadow: none;
@@ -814,7 +815,7 @@ form.row button {
   .atlas-shell > header nav {
     order: 3;
     width: 100%;
-    gap: 20px;
+    gap: 4px 14px;
     font-size: 14px;
   }
 

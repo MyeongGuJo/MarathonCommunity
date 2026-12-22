@@ -1,10 +1,9 @@
 <script setup>
+import { regions } from '../services/runningRegions'
 import { courseNames, ratingFields } from '../services/reviewRating'
 
 defineProps({ disabled: Boolean, preferences: { type: Object, required: true } })
 const emit = defineEmits(['choose'])
-const regions = ['수도권', '서울', '경기', '인천', '강원', '대전', '세종', '충북', '충남',
-  '광주', '전북', '전남', '대구', '경북', '부산', '울산', '경남', '제주']
 const goals = [
   ['FINISH', '완주하기', '내 페이스로 끝까지'],
   ['RECORD', '기록 도전', '나의 최고 기록에 도전'],

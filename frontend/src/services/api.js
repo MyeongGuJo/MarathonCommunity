@@ -52,6 +52,12 @@ export async function memberRequest(path, values = {}) {
   return data
 }
 
+export async function marathonPicksRequest(filters, signal) {
+  const params = new URLSearchParams(filters)
+  const response = await fetch('/api/marathons/picks?' + params, { signal, cache: 'no-store' })
+  return responseData(response)
+}
+
 export async function runningPreferencesRequest() {
   const response = await fetch('/api/members/preferences', {
     credentials: 'same-origin',
