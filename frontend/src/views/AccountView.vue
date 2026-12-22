@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import RunningPreferences from '../components/RunningPreferences.vue'
-import { authState, memberRequest, runningPreferencesRequest } from '../services/api'
+import { memberRequest } from '../services/api'
 
 const route = useRoute()
 const router = useRouter()
@@ -11,48 +11,19 @@ const isSignup = computed(() => route.path === '/signup')
 const actionLabel = computed(() => (isSignup.value ? '회원가입' : '로그인'))
 const busy = ref(false)
 const errorMessage = ref('')
-const successMessage = ref('')
 const form = ref({ name: '', email: '', password: '' })
 
 const tasteStep = ref(false)
 const preferences = ref({})
-const loading = ref(false)
-const loadFailed = ref(false)
-let loadId = 0
-
-async function loadPreferences() {
-  const id = ++loadId
-  loading.value = true
-  loadFailed.value = false
+watch(isSignup, () => {
   errorMessage.value = ''
-  try {
-    const data = await runningPreferencesRequest()
-    if (id === loadId) preferences.value = data
-  } catch (error) {
-    if (id === loadId) {
-      loadFailed.value = true
-      errorMessage.value = error.message
-    }
-  } finally {
-    if (id === loadId) loading.value = false
-  }
-}
-
-watch([isSignup, () => authState.member?.id], () => {
-  loadId++
-  loading.value = false
-  loadFailed.value = false
-  errorMessage.value = ''
-  successMessage.value = ''
   tasteStep.value = false
   preferences.value = {}
   form.value = { name: '', email: '', password: '' }
-  if (authState.member && !busy.value) loadPreferences()
 }, { immediate: true })
 
 function choose(key, value) {
   preferences.value[key] = value
-  successMessage.value = ''
 }
 
 function preferenceValues() {
@@ -60,20 +31,14 @@ function preferenceValues() {
 }
 
 async function submit(skip = false) {
-  if (busy.value || loading.value || loadFailed.value) return
+  if (busy.value) return
   errorMessage.value = ''
-  successMessage.value = ''
-  if (!authState.member && isSignup.value && !tasteStep.value) {
+  if (isSignup.value && !tasteStep.value) {
     tasteStep.value = true
     return
   }
   busy.value = true
   try {
-    if (authState.member) {
-      await memberRequest('preferences', preferenceValues())
-      successMessage.value = '러닝 취향을 저장했어요.'
-      return
-    }
     if (isSignup.value) {
       await memberRequest('signup', {
         ...form.value,
@@ -104,29 +69,19 @@ async function submit(skip = false) {
       <span>RUNNER’S PASSPORT</span>
     </div>
 
-    <form v-if="authState.member || tasteStep" class="taste" @submit.prevent="submit()">
-      <span class="caption">{{ authState.member ? 'Runner’s Passport' : '02 / Running Preferences' }}</span>
+    <form v-if="tasteStep" class="taste" @submit.prevent="submit()">
+      <span class="caption">02 / Running Preferences</span>
       <h1 id="account-title">러닝 취향</h1>
-      <p class="hint">{{ authState.member?.name || form.name }}님, 어떤 대회를 달리고 싶으세요?</p>
-      <RouterLink v-if="authState.member" class="btn" :to="`/runners/${authState.member.id}`">내 참여 인증 관리 ↗</RouterLink>
-      <p v-if="loading" role="status">저장한 취향을 불러오고 있어요.</p>
-      <button v-else-if="loadFailed" type="button" class="btn" @click="loadPreferences">다시 시도</button>
-      <template v-else>
-        <RunningPreferences :preferences="preferences" :disabled="busy" @choose="choose" />
-        <p class="hint">{{ authState.member ? '선택한 항목을 다시 누르면 해제돼요.' : '모두 선택 사항이에요. 가입 후 상단 이름을 눌러 바꿀 수 있어요.' }}</p>
-        <button class="btn primary" type="submit" :disabled="busy">
-          {{ busy ? '저장 중…' : authState.member ? '러닝 취향 저장' : '가입 완료하기' }}
-        </button>
-        <p v-if="successMessage" class="form-success" role="status">{{ successMessage }}</p>
-        <div v-if="authState.member" class="switcher">
-          <button type="button" :disabled="busy" @click="preferences = {}; successMessage = ''">선택 초기화</button>
-          <RouterLink to="/">홈으로 ↗</RouterLink>
-        </div>
-        <div v-else class="switcher">
-          <button type="button" :disabled="busy" @click="tasteStep = false">← 이전</button>
-          <button type="button" :disabled="busy" @click="submit(true)">건너뛰고 가입</button>
-        </div>
-      </template>
+      <p class="hint">{{ form.name }}님, 어떤 대회를 달리고 싶으세요?</p>
+      <RunningPreferences :preferences="preferences" :disabled="busy" @choose="choose" />
+      <p class="hint">모두 선택 사항이에요. 가입 후 러닝 여권에서 바꿀 수 있어요.</p>
+      <button class="btn primary" type="submit" :disabled="busy">
+        {{ busy ? '저장 중…' : '가입 완료하기' }}
+      </button>
+      <div class="switcher">
+        <button type="button" :disabled="busy" @click="tasteStep = false">← 이전</button>
+        <button type="button" :disabled="busy" @click="submit(true)">건너뛰고 가입</button>
+      </div>
       <p v-if="errorMessage" class="form-error" role="alert">{{ errorMessage }}</p>
     </form>
 
@@ -191,13 +146,6 @@ async function submit(skip = false) {
 .taste h1 { margin-bottom: 6px; }
 .taste .hint { font-size: 13px; color: var(--muted); margin: 0; overflow-wrap: anywhere; }
 .taste .primary { margin: 18px 0 0; }
-.taste .form-success {
-  margin: 14px 0 0;
-  text-align: center;
-  color: var(--pine);
-  font-size: 14px;
-  font-weight: 700;
-}
 
 .taste .switcher {
   margin-top: 24px;

@@ -695,9 +695,9 @@ function clearActive() {
                 <button type="button" class="btn primary" :disabled="pending" @click="sendQuestion(personalQuestion)">
                   내 취향으로 추천받기 ↗
                 </button>
-                <RouterLink to="/account">취향 수정</RouterLink>
+                <RouterLink to="/passport/preferences">취향 수정</RouterLink>
               </template>
-              <RouterLink v-else to="/account">
+              <RouterLink v-else to="/passport/preferences">
                 {{ profileFailed ? '러닝 취향 확인하기' : '러닝 취향 설정하고 추천받기' }} ↗
               </RouterLink>
             </div>

@@ -16,7 +16,7 @@ const router = createRouter({
     return { top: 0 }
   },
   routes: [
-    { path: '/passport/:tab(calendar|manage)?', component: () => import('./views/PassportView.vue'), meta: { page: 'passport', requiresAuth: true } },
+    { path: '/passport/:tab(calendar|manage|preferences)?', component: () => import('./views/PassportView.vue'), meta: { page: 'passport', requiresAuth: true } },
     { path: '/picks', name: 'picks', component: () => import('./views/PicksView.vue'), meta: { page: 'picks' } },
     { path: '/', name: 'home', component: HomeView, meta: { page: 'home' } },
     { path: '/home', redirect: '/' },
@@ -36,6 +36,10 @@ const router = createRouter({
 })
 
 router.beforeEach(async (to) => {
+  if (['account', 'signup'].includes(to.name)) {
+    if (!authState.loaded) await refreshSession()
+    if (authState.member) return '/passport/preferences'
+  }
   if (!to.meta.requiresAuth) return true
   if (!authState.loaded) await refreshSession()
   if (!authState.member) return { path: '/account', query: { redirect: to.fullPath } }

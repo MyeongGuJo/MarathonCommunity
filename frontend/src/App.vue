@@ -66,7 +66,7 @@ async function logout() {
       </nav>
       <div class="member-bar">
         <template v-if="authState.member">
-          <RouterLink class="member-name" to="/account" title="내 러닝 취향 수정">{{ authState.member.name }}님 ↗</RouterLink>
+          <RouterLink class="member-name" to="/passport/preferences" title="내 러닝 취향 수정">{{ authState.member.name }}님 ↗</RouterLink>
           <button type="button" class="member-logout" @click="logout">로그아웃</button>
         </template>
         <RouterLink v-else id="member" to="/account">로그인 / 회원가입</RouterLink>

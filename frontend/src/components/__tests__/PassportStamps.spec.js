@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import PassportStamps from '../PassportStamps.vue'
 import { fetchMyVerifications } from '../../services/verificationApi'
 
-const route = vi.hoisted(() => ({ path: '/passport', query: {} }))
+const route = vi.hoisted(() => ({ params: {}, query: {} }))
 vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({}) }))
 vi.mock('../../services/api', () => ({ authState: { member: { id: 1 } } }))
 vi.mock('../../services/verificationApi', () => ({ fetchMyVerifications: vi.fn() }))
@@ -20,7 +20,7 @@ it('shows existing certifications and offers only finished unverified races, sav
   await flushPromises()
   expect(book.get('.stamp').text()).toContain('01:30:00')
   book.unmount()
-  route.path = '/passport/manage'
+  route.params.tab = 'manage'
   route.query.race = '3'
   const manage = mount(PassportStamps, options)
   await flushPromises()

@@ -5,15 +5,18 @@ import { authState, marathonOptionsRequest } from '../services/api'
 import { useCalendar } from '../services/calendar'
 import RaceCalendar from '../components/RaceCalendar.vue'
 import PassportStamps from '../components/PassportStamps.vue'
+import PassportPreferences from '../components/PassportPreferences.vue'
 
 const route = useRoute()
 const tabs = [
   ['/passport', '완주 도장'],
   ['/passport/manage', '도장 관리'],
   ['/passport/calendar', '캘박'],
+  ['/passport/preferences', '러닝 취향'],
 ]
-const page = computed(() => tabs.findIndex(([path]) => route.path === path))
-const { ids, ready, pending, error, update } = useCalendar()
+const page = computed(() => tabs.findIndex(([path]) => route.path.replace(/\/$/, '') === path))
+const needsRaces = computed(() => ['manage', 'calendar'].includes(route.params.tab))
+const { ids, ready, pending, error, update } = useCalendar(needsRaces)
 const races = ref([])
 const loaded = ref(false)
 const failure = ref('')
@@ -26,8 +29,8 @@ async function load() {
     failure.value = e.message
   }
 }
-watch(() => route.path, () => {
-  if (!loaded.value) load()
+watch(needsRaces, needed => {
+  if (needed && !loaded.value) load()
 }, { immediate: true })
 </script>
 
@@ -40,11 +43,12 @@ watch(() => route.path, () => {
     <nav aria-label="여권 목차">
       <RouterLink v-for="[path, label] in tabs" :key="path" :to="path">{{ label }}</RouterLink>
     </nav>
-    <div v-if="error || failure" class="notice" role="alert">
+    <PassportPreferences v-if="route.params.tab === 'preferences'" />
+    <div v-else-if="needsRaces && (error || failure)" class="notice" role="alert">
       {{ error || failure }}
       <button class="btn" @click="error ? update() : load()">다시 시도</button>
     </div>
-    <div v-else-if="!ready || !loaded" class="notice" role="status">여권을 펼치고 있어요…</div>
+    <div v-else-if="needsRaces && (!ready || !loaded)" class="notice" role="status">여권을 펼치고 있어요…</div>
     <RaceCalendar v-else-if="route.params.tab === 'calendar'" :races="races.filter(r => ids.includes(r.marathonId))"
       :pending="pending" @remove="update" />
     <PassportStamps v-else :races="races" :ids="ids" />

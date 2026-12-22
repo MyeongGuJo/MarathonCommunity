@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import PassportPreferences from '../../components/PassportPreferences.vue'
 import AccountView from '../AccountView.vue'
 import { authState, memberRequest, runningPreferencesRequest } from '../../services/api'
 
@@ -65,10 +66,10 @@ it('allows skipping even after making a choice', async () => {
 })
 
 it('loads saved choices, supports clearing and does not send null strings', async () => {
-  route.path = '/account'
+  route.path = '/passport/preferences'
   authState.member = { id: 7, name: '모모' }
   runningPreferencesRequest.mockResolvedValue({ goal: 'TRAVEL', preferredRegion: null, scenery: true })
-  const wrapper = mount(AccountView)
+  const wrapper = mount(PassportPreferences)
   await flushPromises()
   expect(wrapper.findAll('[aria-pressed=true]')).toHaveLength(2)
   await wrapper.get('form').trigger('submit')
@@ -82,10 +83,10 @@ it('loads saved choices, supports clearing and does not send null strings', asyn
 })
 
 it('prevents accidental overwrite on load failure and retries', async () => {
-  route.path = '/account'
+  route.path = '/passport/preferences'
   authState.member = { id: 7, name: '모모' }
   runningPreferencesRequest.mockRejectedValueOnce(new Error('연결 오류')).mockResolvedValueOnce({})
-  const wrapper = mount(AccountView)
+  const wrapper = mount(PassportPreferences)
   await flushPromises()
   expect(wrapper.get('[role=alert]').text()).toBe('연결 오류')
   expect(wrapper.find('[type=submit]').exists()).toBe(false)

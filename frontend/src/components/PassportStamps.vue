@@ -17,7 +17,7 @@ const query = ref('')
 const selected = ref(null)
 const fresh = ref(null)
 const page = ref(0)
-const managing = computed(() => route.path === '/passport/manage')
+const managing = computed(() => route.params.tab === 'manage')
 const candidates = computed(() => {
   const done = new Set(records.value.map(r => r.marathonId))
   const saved = new Set(props.ids)

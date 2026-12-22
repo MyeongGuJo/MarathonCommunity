@@ -100,7 +100,7 @@ function source({ year, courseType, ratingCount }) {
         <small>KOREA · RUNNER’S GUIDE</small>
         <div><h1>RUNCHELIN</h1><strong>달리는 여행자를 위한 안내서</strong></div>
         <div class="illustration"><CoastIllustration /></div>
-        <RouterLink to="/account">내 러닝 취향 설정 ↗</RouterLink>
+        <RouterLink to="/passport/preferences">내 러닝 취향 설정 ↗</RouterLink>
       </div>
     </aside>
     <section class="sheet">

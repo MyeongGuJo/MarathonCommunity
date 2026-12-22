@@ -1,7 +1,7 @@
 import { ref, watch } from 'vue'
 import { authState, calendarRequest } from './api'
 
-export function useCalendar() {
+export function useCalendar(enabled = ref(true)) {
   const ids = ref([])
   const pending = ref(false)
   const error = ref('')
@@ -28,12 +28,12 @@ export function useCalendar() {
     }
   }
 
-  watch(() => authState.member?.id, member => {
+  watch([() => authState.member?.id, enabled], ([member, active]) => {
     version++
     ids.value = []
     ready.value = pending.value = false
     error.value = ''
-    if (member) update()
+    if (member && active) update()
   }, { immediate: true })
 
   return { ids, ready, pending, error, update }
