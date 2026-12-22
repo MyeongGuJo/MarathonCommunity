@@ -228,3 +228,24 @@ it('게시글 전체 활성 댓글 수(commentCount)를 제목에 표시하고 �
 
   expect(wrapper.get('h3').text()).toBe('댓글 3')
 })
+
+it('비회원에게는 입력창형 로그인 유도 영역을 노출한다', async () => {
+  authState.member = null
+  communityRequest.mockResolvedValueOnce({ ...page(root), totalCount: 1, commentCount: 1 })
+  wrapper = mount(CommentSection, {
+    props: { postId: 1 },
+    global: {
+      stubs: {
+        RouterLink: {
+          props: ['to'],
+          template: '<a :href="to"><slot /></a>',
+        },
+      },
+    },
+  })
+  await flushPromises()
+  const prompt = wrapper.get('a.login-prompt')
+  expect(prompt.attributes('href')).toBe('/account')
+  expect(prompt.text()).toContain('로그인 후 댓글을 남겨 보세요.')
+  expect(prompt.get('.login-prompt-btn').text()).toBe('로그인 ↗')
+})

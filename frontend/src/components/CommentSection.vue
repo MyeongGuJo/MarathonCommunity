@@ -98,7 +98,18 @@ watch(() => authState.member?.id, () => {
       <h3>댓글 {{ result.commentCount ?? result.totalCount }}</h3>
       <CommentForm v-if="authState.member" v-show="!editing" :key="revision" :busy="busy"
         label="댓글 등록" @save="save($event)" />
-      <RouterLink v-else to="/account">로그인 후 댓글을 남겨 보세요.</RouterLink>
+      <RouterLink v-else to="/account" class="login-prompt">
+        <span class="login-prompt-writing">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path fill="currentColor" d="M3 17 16 4l4 4L7 21l-5 1zm14-14 1-1a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3l-1 1z"/>
+          </svg>
+          <span class="login-prompt-placeholder">로그인 후 댓글을 남겨 보세요.</span>
+        </span>
+        <span class="login-prompt-controls">
+          <small>클릭하면 로그인 페이지로 이동합니다</small>
+          <span class="login-prompt-btn">로그인 ↗</span>
+        </span>
+      </RouterLink>
     </template>
     <div v-if="error" role="alert">{{ error }} <button @click="load(result.page)">다시 조회</button></div>
     <small v-else-if="loading" role="status">불러오는 중…</small>
@@ -165,6 +176,48 @@ watch(() => authState.member?.id, () => {
   font-size: 22px;
 }
 .discussion h3::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.login-prompt {
+  display: block;
+  margin: 12px 0 18px;
+  border: 1px solid #ab9876;
+  background: var(--paper-bright);
+  padding: 12px 16px 10px;
+  color: var(--ink);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.login-prompt:hover {
+  color: var(--ink);
+  border-color: var(--red);
+  box-shadow: 0 2px 8px rgba(146, 46, 36, 0.08);
+}
+.login-prompt-writing {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px dashed var(--line);
+  padding-bottom: 8px;
+}
+.login-prompt-writing svg { flex: none; color: var(--pine); }
+.login-prompt-placeholder { font: 16px/1.6 var(--serif); color: var(--muted); }
+.login-prompt:hover .login-prompt-placeholder { color: var(--ink); }
+.login-prompt-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+}
+.login-prompt-btn {
+  padding: 7px 16px;
+  background: var(--ink);
+  color: var(--paper-bright);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
+}
+.login-prompt:hover .login-prompt-btn { background: var(--red); }
+.login-prompt + .entry { border-top: 1px solid var(--line); }
 .entry { padding: 8px 0; }
 .entry + .entry { border-top: 1px solid var(--line); }
 .comment-content { min-width: 0; overflow-wrap: anywhere; }
@@ -194,6 +247,8 @@ button { font-size: 13px; font-weight: 700; padding: 5px 0; }
 .endmark::before, .endmark::after { content: ''; height: 1px; background: currentColor; flex: 1; }
 [role=alert] { color: var(--red); }
 @media (max-width: 540px) {
+  .login-prompt { padding: 10px; }
+  .login-prompt-btn { padding: 7px 12px; }
   .replies { padding-inline: 9px; }
   .replies > .entry { grid-template-columns: 20px minmax(0,1fr); }
   .replies > button { margin-left: 20px; }
