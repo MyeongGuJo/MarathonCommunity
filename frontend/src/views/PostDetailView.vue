@@ -1,4 +1,5 @@
 <script setup>
+import { courseNames, ratingFields } from '../services/reviewRating'
 import CommentSection from '../components/CommentSection.vue'
 import { computed, inject, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
@@ -128,6 +129,11 @@ onMounted(loadPost)
       <p>대회 데이터 상태를 확인해 주세요.</p>
     </div>
 
+    <aside v-if="post.rating" class="note">
+      <strong>{{ courseNames[post.rating.courseType] || '대회' }} 참가자 평가 · 5점 만점</strong>
+      <div v-for="field in ratingFields" :key="field.key">{{ field.label }} {{ post.rating[field.key] }}점</div>
+      <p v-if="post.rating.tip">미리 알아두기 · {{ post.rating.tip }}</p>
+    </aside>
     <p class="post-body">{{ post.content }}</p>
 
     <div class="buttons">

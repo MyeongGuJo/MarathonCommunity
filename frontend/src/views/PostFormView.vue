@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { communityRequest, marathonOptionsRequest } from '../services/api'
+import { courseNames, ratingFields } from '../services/reviewRating'
 
 const route = useRoute()
 const router = useRouter()
@@ -21,6 +22,11 @@ const initialMarathonId =
     : null
 
 const form = ref({ region: '서울', marathonId: initialMarathonId, title: '', content: '' })
+const rating = ref(null)
+function toggleRating(enabled) {
+  rating.value = enabled ? { courseType: null, beginner: null, personalBest: null, scenery: null, tip: '' } : null
+}
+
 const marathonOptions = ref([])
 const marathonLoading = ref(true)
 const marathonError = ref('')
@@ -53,6 +59,7 @@ async function loadMarathons() {
 
 async function loadPost() {
   const post = await communityRequest(`/${route.params.postId}?increaseView=false`)
+  rating.value = post.rating ?? null
   form.value = {
     region: post.region || '',
     marathonId: post.marathonId ?? null,
@@ -84,8 +91,11 @@ async function submit() {
   try {
     const payload = {
       ...form.value,
+      rating: !isFreeBoard.value && rating.value
+        ? { ...rating.value, tip: rating.value.tip?.trim() || null }
+        : null,
       region: isFreeBoard.value ? null : form.value.region,
-      marathonId: form.value.marathonId == null || form.value.marathonId === '' ? null : Number(form.value.marathonId),
+      marathonId: isFreeBoard.value || form.value.marathonId == null || form.value.marathonId === '' ? null : Number(form.value.marathonId),
     }
     if (isEdit.value) {
       await communityRequest(`/${route.params.postId}`, { method: 'PUT', body: payload })
@@ -126,6 +136,7 @@ async function submit() {
         <select
           id="postMarathon"
           v-model="form.marathonId"
+          @change="rating = null"
           :disabled="marathonLoading || marathonOptions.length === 0"
           :required="requiresMarathon"
         >
@@ -167,6 +178,34 @@ async function submit() {
           </RouterLink>
         </div>
       </div>
+
+      <fieldset v-if="!isFreeBoard && form.marathonId" class="rating-box">
+        <legend>참가자 평가</legend>
+        <label class="rating-toggle">
+          <input type="checkbox" :checked="!!rating" @change="toggleRating($event.target.checked)" />
+          코스와 만족도 남기기 (선택)
+        </label>
+        <template v-if="rating">
+          <label>참가 코스
+            <select v-model="rating.courseType">
+              <option :value="null">코스 미선택</option>
+              <option v-for="(name, type) in courseNames" :key="type" :value="type">{{ name }}</option>
+            </select>
+          </label>
+          <small>1점은 매우 아쉬움, 5점은 매우 만족이에요.</small>
+          <div v-for="field in ratingFields" :key="field.key" class="rating-row" role="group" :aria-label="field.label">
+            <span>{{ field.label }}</span>
+            <label v-for="score in 5" :key="score">
+              <input v-model="rating[field.key]" type="radio" :name="field.key" :value="score"
+                :aria-label="field.label + ' ' + score + '점'" required />
+              <span>{{ score }}</span>
+            </label>
+          </div>
+          <label>다음 러너에게 한마디 (선택)
+            <input v-model="rating.tip" maxlength="150" placeholder="급수대, 언덕 등 미리 알면 좋은 팁을 남겨주세요" />
+          </label>
+        </template>
+      </fieldset>
 
       <label for="postTitle">
         제목
@@ -247,4 +286,16 @@ label > select,
 label > textarea {
   margin-top: 6px;
 }
+.rating-box { min-width: 0; margin: 16px 0; padding: 14px; border: 1px solid #bda987; }
+.rating-box legend { color: var(--red); font-weight: 700; }
+.rating-box .rating-toggle { display: flex; align-items: center; gap: 8px; margin: 0; }
+.rating-toggle input { width: auto; }
+.rating-row { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin: 10px 0; font-size: 14px; }
+.rating-row > span { flex: 1; min-width: 110px; }
+.rating-row label { position: relative; margin: 0; cursor: pointer; }
+.rating-row input { margin: 0; width: 100%; height: 100%; position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.rating-row label span { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid #ad997b; border-radius: 50%; }
+.rating-row input:checked + span { background: #244d42; color: #fff6df; }
+.rating-row input:focus-visible + span { outline: 2px solid var(--red); outline-offset: 2px; }
+@media (max-width: 450px) { .rating-row > span { flex-basis: 100%; } }
 </style>
