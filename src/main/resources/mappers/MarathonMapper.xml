@@ -220,7 +220,7 @@
         <if test="area.locality != null">
             , <include refid="localityRank"/> AS locality_rank
         </if>
-        FROM marathons AS m JOIN marathon_courses AS mc ON mc.marathon_id = m.id
+        FROM marathons AS m LEFT JOIN marathon_courses AS mc ON mc.marathon_id = m.id
         <where>
             m.status_override NOT IN ('CANCELLED', 'POSTPONED')
             <if test="!area.regions.isEmpty()">
@@ -275,5 +275,32 @@
                MAX(CASE WHEN latest = 1 THEN excerpt END) AS excerpt,
                MAX(CASE WHEN tip_rank = 1 THEN tip END) AS tip
         FROM ranked GROUP BY scope_key
+    </select>
+    <!-- Each upcoming race uses its most recent finished edition, even when a year was skipped. -->
+    <select id="previousRatings" resultType="com.enjoytrip.web.model.EditionRating">
+        WITH previous_editions AS (
+            SELECT e.marathon_id, past.marathon_id AS source_id, past.edition_year,
+                   ROW_NUMBER() OVER (PARTITION BY e.marathon_id ORDER BY past.edition_year DESC) AS recency
+            FROM marathon_editions e
+            JOIN marathon_editions past ON past.series_id = e.series_id AND past.edition_year &lt; e.edition_year
+            JOIN marathons m ON m.id = past.marathon_id
+            WHERE COALESCE(m.end_date, m.start_date) &lt; #{today}
+              AND m.status_override NOT IN ('CANCELLED', 'POSTPONED')
+              AND e.marathon_id IN
+              <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ), scores AS (
+            SELECT e.marathon_id, e.source_id, e.edition_year, r.course_type, r.beginner, r.personal_best, r.scenery
+            FROM previous_editions e JOIN board_posts p ON p.marathon_id = e.source_id
+            JOIN marathon_review_ratings r ON r.post_id = p.post_id
+            WHERE e.recency = 1
+        ), grouped_scores AS (
+            SELECT *, 'ALL' AS scope_key FROM scores
+            UNION ALL
+            SELECT *, course_type AS scope_key FROM scores WHERE course_type IS NOT NULL
+        )
+        SELECT marathon_id, source_id, edition_year AS year, scope_key AS course_type, COUNT(*) AS rating_count,
+               ROUND(AVG(beginner), 1) AS beginner, ROUND(AVG(personal_best), 1) AS personal_best,
+               ROUND(AVG(scenery), 1) AS scenery
+        FROM grouped_scores GROUP BY marathon_id, source_id, edition_year, scope_key
     </select>
 </mapper>

@@ -1,6 +1,8 @@
 package com.enjoytrip.web.repository;
 
 import java.util.List;
+import java.time.LocalDate;
+import com.enjoytrip.web.model.EditionRating;
 
 import com.enjoytrip.web.model.MarathonSchedule;
 import com.enjoytrip.web.model.MarathonDetail;
@@ -25,4 +27,6 @@ public interface MarathonRepository {
     List<MarathonEdition> findEditionsByMarathonId(long marathonId);
 
     MarathonSchedule findScheduleById(long marathonId);
+
+    List<EditionRating> previousRatings(List<Long> ids, LocalDate today);
 }

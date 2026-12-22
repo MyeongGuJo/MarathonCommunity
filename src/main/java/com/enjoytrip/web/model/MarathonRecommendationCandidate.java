@@ -93,4 +93,10 @@ public class MarathonRecommendationCandidate implements MarathonSchedule {
 
     @Override
     public LocalDate raceStart() { return startDate; }
+
+    private Match match;
+    public Match getMatch() { return match; }
+    public void setMatch(Match match) { this.match = match; }
+
+    public record Match(java.util.List<String> reasons, EditionRating rating) {}
 }

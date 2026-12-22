@@ -1,6 +1,8 @@
 package com.enjoytrip.web.dao;
 
 import java.util.List;
+import java.time.LocalDate;
+import com.enjoytrip.web.model.EditionRating;
 
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -35,4 +37,6 @@ public interface MarathonDao {
         @Param("criteria") MarathonRecommendationCriteria criteria, @Param("area") MarathonSearchArea area);
 
     List<ReviewStats> findReviewStats(@Param("marathonId") long marathonId);
+
+    List<EditionRating> previousRatings(@Param("ids") List<Long> ids, @Param("today") LocalDate today);
 }

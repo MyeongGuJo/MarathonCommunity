@@ -63,6 +63,21 @@ class ReviewMapperIntegrationTest {
             assertThat(all.tip()).isEqualTo("water");
             assertThat(races.findOptions().stream().filter(r -> r.getMarathonId() == 535L)
                     .findFirst().orElseThrow().getPreviousYearRating()).isEqualTo(4.0);
+            var criteria = new com.enjoytrip.web.model.MarathonRecommendationCriteria(
+                    null, java.time.LocalDate.of(2027, 1, 1), null, "10K", null, null);
+            var candidates = new MarathonRepositoryImpl(races).findRecommendationCandidates(criteria);
+            assertThat(candidates).anyMatch(r -> r.getMarathonId() == 530 && "10K".equals(r.getCourseType()));
+            assertThat(candidates).noneMatch(r -> r.getMarathonId() == 535);
+            var anyCourse = new com.enjoytrip.web.model.MarathonRecommendationCriteria(
+                    null, java.time.LocalDate.of(2027, 1, 1), null, null, null, null);
+            assertThat(new MarathonRepositoryImpl(races).findRecommendationCandidates(anyCourse))
+                    .anyMatch(r -> r.getMarathonId() == 535 && r.getCourseType() == null);
+            var history = races.previousRatings(java.util.List.of(535L), java.time.LocalDate.of(2026, 12, 22));
+            assertThat(history).hasSize(2);
+            assertThat(history).allMatch(row -> row.marathonId() == 535 && row.sourceId() == 257
+                    && row.year() == 2026 && row.ratingCount() == 1 && row.personalBest() == 4.0);
+            assertThat(history).extracting(row -> row.courseType()).containsExactlyInAnyOrder("ALL", "10K");
+            assertThat(races.previousRatings(java.util.List.of(535L), java.time.LocalDate.of(2026, 1, 1))).isEmpty();
             board.saveRating(post.getPostId(), new ReviewRating(null, 1, 2, 3, null));
             assertThat(races.findReviewStats(257)).hasSize(1);
             board.deleteRating(post.getPostId());

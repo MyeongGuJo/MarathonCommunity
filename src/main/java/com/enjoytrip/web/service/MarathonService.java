@@ -8,6 +8,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.enjoytrip.web.model.MarathonDetail;
+import com.enjoytrip.web.model.MarathonSchedule;
+import com.enjoytrip.web.model.RunningPreferences;
 import com.enjoytrip.web.model.MarathonEdition;
 import com.enjoytrip.web.model.MarathonRecommendationCandidate;
 import com.enjoytrip.web.model.MarathonRecommendationCriteria;
@@ -81,5 +83,15 @@ public class MarathonService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "마라톤 대회를 찾을 수 없습니다.");
         }
         return repository.findEditionsByMarathonId(marathonId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<MarathonRecommendationCandidate> personalized(MarathonRecommendationCriteria criteria,
+            RunningPreferences prefs, java.util.Set<RunnerRecommendations.Priority> priorities, int limit) {
+        var candidates = repository.findRecommendationCandidates(criteria).stream()
+                .filter(RunnerRecommendations::eligible).toList();
+        var ids = candidates.stream().map(MarathonRecommendationCandidate::getMarathonId).distinct().toList();
+        var ratings = repository.previousRatings(ids, MarathonSchedule.today());
+        return RunnerRecommendations.rank(candidates, ratings, prefs, criteria, priorities, limit);
     }
 }

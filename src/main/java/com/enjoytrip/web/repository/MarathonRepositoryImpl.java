@@ -1,6 +1,8 @@
 package com.enjoytrip.web.repository;
 
 import java.util.List;
+import java.time.LocalDate;
+import com.enjoytrip.web.model.EditionRating;
 
 import org.springframework.stereotype.Repository;
 
@@ -86,5 +88,10 @@ public class MarathonRepositoryImpl implements MarathonRepository {
     @Override
     public MarathonSchedule findScheduleById(long marathonId) {
         return dao.findDetailById(marathonId);
+    }
+
+    @Override
+    public List<EditionRating> previousRatings(List<Long> ids, LocalDate today) {
+        return ids.isEmpty() ? List.of() : dao.previousRatings(ids, today);
     }
 }
