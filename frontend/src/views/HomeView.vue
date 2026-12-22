@@ -1,4 +1,5 @@
 <script setup>
+import { accepting, raceStatus, useTodayKst } from '../services/raceStatus'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import BookPageContent from '../components/BookPageContent.vue'
@@ -69,8 +70,8 @@ const searchQuery = ref('')
 const selectedRegion = ref('전체')
 const selectedYearMonth = ref('전체')
 const selectedCourses = ref([])
-const selectedSchedule = ref('all') // 'all' | 'upcoming' | 'past'
-const sortBy = ref('date-asc') // 'date-asc' | 'date-desc' | 'name-asc'
+const selectedSchedule = ref('upcoming')
+const sortBy = ref('date-asc')
 
 // Pagination & page turn state
 const currentPage = ref(1)
@@ -111,15 +112,7 @@ function extractYearMonth(eventDate) {
   return match ? match[1] : ''
 }
 
-function getTodayKstDateString() {
-  const formatter = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Seoul',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  })
-  return formatter.format(new Date())
-}
+const kst = useTodayKst()
 
 function prefersReducedMotion() {
   return (
@@ -138,15 +131,15 @@ function clearTurnTimer() {
 
 const featuredRace = computed(() => {
   if (!races.value.length) return null
-  const today = getTodayKstDateString()
+  const today = kst.value
   const upcoming = races.value
-    .filter((race) => race.eventDate && race.eventDate >= today)
+    .filter((race) => !race.cancelled && race.eventDate && race.eventDate >= today)
     .sort((a, b) => a.eventDate.localeCompare(b.eventDate))
-  return upcoming[0] || races.value[0]
+  return upcoming[0] || null
 })
 
 const coverSeasonLabel = computed(() => {
-  const year = extractYear(featuredRace.value?.eventDate) || String(new Date().getFullYear())
+  const year = extractYear(featuredRace.value?.eventDate) || kst.value.slice(0, 4)
   return `KOREA · ${year}`
 })
 
@@ -168,15 +161,19 @@ const yearMonthOptions = computed(() => {
 
 // Full data pipeline:
 // races -> name search -> region -> year-month -> distance (OR) -> schedule (KST) -> immutable sort
+const racesWithStatus = computed(() => races.value.map((race) => ({
+  ...race, status: raceStatus(race, kst.value),
+})))
+
 const filteredAndSortedRaces = computed(() => {
   const query = normalizeSearchText(searchQuery.value)
   const region = selectedRegion.value
   const yearMonth = selectedYearMonth.value
   const courses = selectedCourses.value
   const schedule = selectedSchedule.value
-  const todayKst = schedule !== 'all' ? getTodayKstDateString() : ''
+  const todayKst = kst.value
 
-  const filtered = races.value.filter((race) => {
+  const filtered = racesWithStatus.value.filter((race) => {
     if (query && !normalizeSearchText(race.name).includes(query)) return false
 
     if (region !== '전체' && extractRegion(race.location) !== region) return false
@@ -191,17 +188,20 @@ const filteredAndSortedRaces = computed(() => {
       if (!courses.some((selected) => raceCourses.includes(selected))) return false
     }
 
-    if (schedule !== 'all') {
-      const dateStr = typeof race.eventDate === 'string' ? race.eventDate.slice(0, 10) : ''
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false
-      if (schedule === 'upcoming' && dateStr < todayKst) return false
-      if (schedule === 'past' && dateStr >= todayKst) return false
-    }
-
+    const { key } = race.status
+    if (schedule === 'upcoming') return !race.cancelled && race.eventDate >= todayKst
+    if (schedule === 'past') return key === 'ended'
+    if (schedule === 'waiting') return key === 'upcoming'
+    if (schedule === 'open') return accepting(key)
     return true
   })
 
   return [...filtered].sort((a, b) => {
+    if (sortBy.value === 'deadline') {
+      const deadline = (race) => (accepting(race.status.key) && race.regEndDate) || '9999-12-31'
+      const diff = deadline(a).localeCompare(deadline(b))
+      if (diff) return diff
+    }
     const dateA =
       typeof a.eventDate === 'string' && /^\d{4}-\d{2}-\d{2}/.test(a.eventDate)
         ? a.eventDate.slice(0, 10)
@@ -341,7 +341,7 @@ function resetAllFilters() {
   selectedRegion.value = '전체'
   selectedYearMonth.value = '전체'
   selectedCourses.value = []
-  selectedSchedule.value = 'all'
+  selectedSchedule.value = 'upcoming'
   sortBy.value = 'date-asc'
   resetToFirstPageImmediately()
 }

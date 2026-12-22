@@ -28,7 +28,7 @@ const props = defineProps({
   },
   selectedSchedule: {
     type: String,
-    default: 'all',
+    default: 'upcoming',
   },
   sortBy: {
     type: String,
@@ -60,7 +60,7 @@ const courseDropdownRef = ref(null)
 const isAllCourses = computed(() => props.selectedCourses.length === 0)
 
 const courseButtonLabel = computed(() => {
-  if (props.selectedCourses.length === 0) return '전체 코스'
+  if (props.selectedCourses.length === 0) return '코스'
   if (props.selectedCourses.length === 1) {
     const found = COURSE_OPTIONS.find((opt) => opt.value === props.selectedCourses[0])
     return found ? found.shortLabel : props.selectedCourses[0]
@@ -74,7 +74,7 @@ const hasActiveFilters = computed(
     props.selectedRegion !== '전체' ||
     props.selectedYearMonth !== '전체' ||
     props.selectedCourses.length > 0 ||
-    props.selectedSchedule !== 'all' ||
+    props.selectedSchedule !== 'upcoming' ||
     props.sortBy !== 'date-asc',
 )
 
@@ -165,7 +165,7 @@ onBeforeUnmount(() => {
             aria-label="지역 필터"
             @change="emit('update:selectedRegion', $event.target.value)"
           >
-            <option value="전체">전체 지역</option>
+            <option value="전체">지역</option>
             <option v-for="region in regionOptions" :key="region" :value="region">
               {{ region }}
             </option>
@@ -183,7 +183,7 @@ onBeforeUnmount(() => {
             aria-label="개최 연월 필터"
             @change="emit('update:selectedYearMonth', $event.target.value)"
           >
-            <option value="전체">전체 월</option>
+            <option value="전체">월</option>
             <option v-for="ym in yearMonthOptions" :key="ym.value" :value="ym.value">
               {{ ym.label }}
             </option>
@@ -232,7 +232,7 @@ onBeforeUnmount(() => {
         <!-- Schedule filter tab -->
         <div
           class="index-tab index-tab-select tab-schedule"
-          :class="{ 'is-active': selectedSchedule !== 'all' }"
+          :class="{ 'is-active': selectedSchedule !== 'upcoming' }"
         >
           <select
             class="tab-select"
@@ -242,7 +242,9 @@ onBeforeUnmount(() => {
           >
             <option value="all">전체 일정</option>
             <option value="upcoming">개최 예정</option>
-            <option value="past">종료된 대회</option>
+            <option value="open">접수 가능한 대회</option>
+            <option value="waiting">접수 예정</option>
+            <option value="past">대회 종료</option>
           </select>
         </div>
 
@@ -256,6 +258,7 @@ onBeforeUnmount(() => {
           >
             <option value="date-asc">개최일 빠른순</option>
             <option value="date-desc">개최일 늦은순</option>
+            <option value="deadline">접수 마감 임박순</option>
             <option value="name-asc">대회명 가나다순</option>
           </select>
         </div>
@@ -265,10 +268,10 @@ onBeforeUnmount(() => {
           type="button"
           class="index-tab index-tab-reset"
           :class="{ 'has-filters': hasActiveFilters }"
-          aria-label="검색 조건 초기화"
+          title="초기화" aria-label="검색 조건 초기화"
           @click="emit('reset')"
         >
-          초기화
+          ↺
         </button>
       </div>
     </div>
@@ -518,8 +521,9 @@ onBeforeUnmount(() => {
 /* Reset Tab */
 .index-tab-reset {
   height: 38px;
-  padding: 0 9px;
-  font-size: 11.5px;
+  width: 32px;
+  padding: 0;
+  font-size: 18px;
   font-weight: 700;
   color: #5c5140;
   white-space: nowrap;
@@ -550,6 +554,7 @@ onBeforeUnmount(() => {
     gap: 5px;
   }
 
+  .index-tab-reset { height: 35px; }
   .index-tab {
     border-bottom: 1.5px solid #9e8a68;
     border-radius: 7px;
@@ -562,8 +567,7 @@ onBeforeUnmount(() => {
 
   .index-tab-select,
   .index-tab-course,
-  .index-tab-sort,
-  .index-tab-reset {
+  .index-tab-sort {
     height: 35px;
     flex: 1 1 auto;
     min-width: 82px;

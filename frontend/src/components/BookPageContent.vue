@@ -198,6 +198,7 @@ function formatCourseLabels(courseTypes) {
         <div class="slot-info">
           <strong class="slot-name" :title="race.name">{{ race.name }}</strong>
           <small class="slot-meta">
+            <span v-if="race.status" class="slot-status" :class="race.status.key">{{ race.status.label }}</span>
             <span class="meta-region">{{ extractRegion(race.location) || race.location || '지역 미정' }}</span>
             <template v-if="formatCourseLabels(race.courseTypes).length > 0">
               <span class="meta-dot" aria-hidden="true">·</span>
@@ -450,6 +451,18 @@ a.race-slot:hover {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.slot-status {
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted, #705d46);
+  border-right: 1px solid #b8a686;
+  padding-right: 6px;
+}
+.slot-status.open, .slot-status.race { color: #285447; }
+.slot-status.urgent, .slot-status.cancelled { color: var(--red); }
+.slot-status.upcoming { color: #795114; }
 
 .slot-meta {
   display: flex;

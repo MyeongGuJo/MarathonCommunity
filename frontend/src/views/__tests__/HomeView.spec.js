@@ -19,7 +19,7 @@ const CoastIllustrationStub = {
 }
 
 const EXPECTED_FIXED_REGIONS = [
-  '전체 지역',
+  '지역',
   '서울',
   '경기',
   '인천',
@@ -260,6 +260,23 @@ describe('HomeView refactored layout: index tabs, 4+4 spreads, dual curls, miles
     wrapper.unmount()
   })
 
+  it('orders upcoming races and filters registrations by deadline', async () => {
+    const wrapper = await mountHome([
+      { marathonId: 1, name: '가', eventDate: '2026-08-01', regStartDate: '2026-06-01', regEndDate: '2026-06-15' },
+      { marathonId: 2, name: '나', eventDate: '2026-07-01', regStartDate: '2026-06-01', regEndDate: '2026-06-18' },
+      { marathonId: 3, name: '다', eventDate: '2026-09-01', regStartDate: '2026-07-01' },
+    ])
+    const names = () => wrapper.findAll('.slot-name').map((n) => n.text())
+    expect(names()).toEqual(['나', '가', '다'])
+    const schedule = wrapper.find('select[aria-label="대회 일정 필터"]')
+    await schedule.setValue('open')
+    await wrapper.find('select[aria-label="정렬 기준"]').setValue('deadline')
+    expect(names()).toEqual(['가', '나'])
+    await schedule.setValue('waiting')
+    expect(names()).toEqual(['다'])
+    wrapper.unmount()
+  })
+
   it('supports combined search, distance OR, KST schedule, sort, and reset cleanly', async () => {
     const wrapper = await mountHome([
       { marathonId: 1, name: '2026 서울 마라톤', eventDate: '2026-06-15', location: '서울', courseTypes: ['FULL', 'HALF'] },
@@ -267,6 +284,10 @@ describe('HomeView refactored layout: index tabs, 4+4 spreads, dual curls, miles
       { marathonId: 3, name: '날짜 미정 대회', eventDate: null, location: '서울', courseTypes: [] },
     ])
 
+    const schedule = wrapper.find('select[aria-label="대회 일정 필터"]')
+    expect(schedule.element.value).toBe('upcoming')
+    expect(wrapper.find('.slot-status').text()).toBe('대회 당일')
+    await schedule.setValue('all')
     // Search ignores whitespace and case
     await wrapper.find('.search-input').setValue('서울마라톤')
     expect(wrapper.find('.page-count').text()).toBe('(1)')
@@ -281,16 +302,17 @@ describe('HomeView refactored layout: index tabs, 4+4 spreads, dual curls, miles
     expect(wrapper.find('.page-count').text()).toBe('(1)')
     expect(wrapper.find('.slot-name').text()).toBe('Busan Night Run')
 
-    // Reset tab restores everything
+    // Reset restores the default schedule
     await wrapper.find('.index-tab-reset').trigger('click')
-    expect(wrapper.find('.page-count').text()).toBe('(3)')
+    expect(schedule.element.value).toBe('upcoming')
 
     // Schedule upcoming includes KST today (2026-06-15) and excludes past & null
     await wrapper.find('select[aria-label="대회 일정 필터"]').setValue('upcoming')
     expect(wrapper.findAll('.slot-name').map((n) => n.text())).toEqual(['2026 서울 마라톤'])
 
-    // Reset again & verify missing date stays last in date-desc
+    // Include all dates to check missing dates sort last
     await wrapper.find('.index-tab-reset').trigger('click')
+    await schedule.setValue('all')
     await wrapper.find('select[aria-label="정렬 기준"]').setValue('date-desc')
     expect(wrapper.findAll('.slot-name').map((n) => n.text())).toEqual([
       '2026 서울 마라톤',
