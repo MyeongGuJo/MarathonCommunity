@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.enjoytrip.web.model.MarathonDetail;
+import com.enjoytrip.web.model.MarathonEdition;
 import com.enjoytrip.web.model.MarathonRecommendationCandidate;
 import com.enjoytrip.web.model.MarathonRecommendationCriteria;
 import com.enjoytrip.web.model.MarathonSummary;
@@ -67,5 +68,13 @@ public class MarathonService {
             throw new IllegalArgumentException("조회 조건이 없습니다. 반드시 조회 조건을 입력해주세요.");
         }
         return repository.findRecommendationCandidates(marathonRecommendationCriteria);
+    }
+
+    @Transactional(readOnly = true)
+    public List<MarathonEdition> findEditions(long marathonId) {
+        if (marathonId <= 0 || !repository.existsById(marathonId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "마라톤 대회를 찾을 수 없습니다.");
+        }
+        return repository.findEditionsByMarathonId(marathonId);
     }
 }

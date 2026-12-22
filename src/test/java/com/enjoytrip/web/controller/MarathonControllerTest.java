@@ -185,4 +185,17 @@ class MarathonControllerTest {
 
         verifyNoInteractions(boardService);
     }
+
+    @Test
+    void historyIncludesEarlierEditionsAndAnUndatedFutureRace() throws Exception {
+        when(marathonService.findEditions(3L)).thenReturn(List.of(
+                new MarathonEdition(1L, "2024 대회", 2024, LocalDate.of(2024, 3, 17)),
+                new MarathonEdition(3L, "2027 대회", 2027, null)));
+        mockMvc.perform(get("/api/marathons/3/editions"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].year").value(2024))
+                .andExpect(jsonPath("$[1].marathonId").value(3))
+                .andExpect(jsonPath("$[1].year").value(2027))
+                .andExpect(jsonPath("$[1].startDate").doesNotExist());
+    }
 }

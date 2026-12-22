@@ -22,6 +22,8 @@ public interface MarathonDao {
 
     List<MarathonEdition> findEditions(@Param("seriesId") String seriesId);
 
+    List<MarathonEdition> findEditionsByMarathonId(@Param("marathonId") long marathonId);
+
     MarathonDetail findDetailById(@Param("marathonId") long marathonId);
 
     List<MarathonCourse> findCoursesByMarathonId(@Param("marathonId") long marathonId);

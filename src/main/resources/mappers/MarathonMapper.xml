@@ -115,10 +115,20 @@
         LIMIT 10
     </select>
 
-    <select id="findEditions" resultType="com.enjoytrip.web.model.MarathonEdition">
+    <sql id="editionQuery">
         SELECT m.id AS marathonId, m.name, e.edition_year AS year, m.start_date AS startDate
         FROM marathon_editions e
         JOIN marathons m ON m.id = e.marathon_id
+    </sql>
+
+    <select id="findEditionsByMarathonId" resultType="com.enjoytrip.web.model.MarathonEdition">
+        <include refid="editionQuery"/>
+        WHERE e.series_id = (SELECT series_id FROM marathon_editions WHERE marathon_id = #{marathonId})
+        ORDER BY e.edition_year
+    </select>
+
+    <select id="findEditions" resultType="com.enjoytrip.web.model.MarathonEdition">
+        <include refid="editionQuery"/>
         WHERE e.series_id = #{seriesId}
         ORDER BY e.edition_year
     </select>

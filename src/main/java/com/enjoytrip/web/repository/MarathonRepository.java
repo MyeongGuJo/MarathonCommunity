@@ -3,6 +3,7 @@ package com.enjoytrip.web.repository;
 import java.util.List;
 
 import com.enjoytrip.web.model.MarathonDetail;
+import com.enjoytrip.web.model.MarathonEdition;
 import com.enjoytrip.web.model.MarathonRecommendationCandidate;
 import com.enjoytrip.web.model.MarathonRecommendationCriteria;
 import com.enjoytrip.web.model.MarathonSummary;
@@ -19,4 +20,6 @@ public interface MarathonRepository {
 
     List<MarathonRecommendationCandidate> findRecommendationCandidates(
         MarathonRecommendationCriteria marathonRecommendationCriteria);
+
+    List<MarathonEdition> findEditionsByMarathonId(long marathonId);
 }

@@ -12,6 +12,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.enjoytrip.web.model.BoardPage;
 import com.enjoytrip.web.model.MarathonDetail;
+import com.enjoytrip.web.model.MarathonEdition;
 import com.enjoytrip.web.model.MarathonSummary;
 import com.enjoytrip.web.service.BoardService;
 import com.enjoytrip.web.service.MarathonService;
@@ -57,5 +58,10 @@ public class MarathonController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "마라톤 대회를 찾을 수 없습니다.");
         }
         return boardService.findMarathonReviews(id, page);
+    }
+
+    @GetMapping("/{id}/editions")
+    public List<MarathonEdition> editions(@PathVariable("id") long id) {
+        return marathonService.findEditions(id);
     }
 }
