@@ -58,7 +58,7 @@ async function logout() {
       <nav aria-label="주요 메뉴">
         <RouterLink to="/" :class="{ active: activeNav === 'home' }">홈</RouterLink>
         <RouterLink to="/picks" :class="{ active: currentPage === 'picks' }">맞춤 추천</RouterLink>
-        <RouterLink to="/ai-chat" :class="{ active: activeNav === 'ai' }">AI 대회 추천</RouterLink>
+        <RouterLink to="/ai-chat" :class="{ active: activeNav === 'ai' }">런슐랭 가이드</RouterLink>
         <RouterLink to="/community" :class="{ active: activeNav === 'community' }">여행기</RouterLink>
         <RouterLink to="/community/free" :class="{ active: activeNav === 'free' }">자유게시판</RouterLink>
       </nav>

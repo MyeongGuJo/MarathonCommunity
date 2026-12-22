@@ -111,7 +111,7 @@ function formatCourseLabels(courseTypes) {
         :is="isStatic ? 'div' : RouterLink"
         :to="isStatic ? undefined : featuredRace ? `/marathons/${featuredRace.marathonId}` : '/ai-chat'"
         class="illustration cover-illustration"
-        :aria-label="featuredRace ? `${featuredRace.name} 보기` : 'AI 대회 추천 보기'"
+        :aria-label="featuredRace ? `${featuredRace.name} 보기` : '런슐랭 가이드 보기'"
       >
         <CoastIllustration />
       </component>
