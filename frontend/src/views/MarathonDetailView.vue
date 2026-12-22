@@ -17,7 +17,7 @@ import { reviewTarget, reviewWriteRoute } from '../services/reviewRating'
 const route = useRoute()
 
 const marathon = ref(null)
-const editionTabs = computed(() => {
+const editionTimeline = computed(() => {
   const race = marathon.value
   if (!race?.editionYear) return []
   const editions = race.editions ?? [
@@ -27,6 +27,14 @@ const editionTabs = computed(() => {
   ]
   return editions.filter(Boolean).sort((a, b) => a.year - b.year)
 })
+function revealCurrentYear(node) {
+  if (!node) return
+  const timeline = node.parentElement
+  if (timeline.scrollWidth > timeline.clientWidth) {
+    timeline.scrollLeft = node.offsetLeft - (timeline.clientWidth - node.offsetWidth) / 2
+  }
+}
+
 const finished = computed(() => marathon.value?.status === 'FINISHED')
 const target = computed(() => reviewTarget(marathon.value))
 const selectedCourseId = ref(null)
@@ -420,14 +428,16 @@ onBeforeUnmount(() => {
       </div>
 
       <h1 id="race-title">{{ displayTitle }}</h1>
-      <nav v-if="editionTabs.length > 1" class="edition-tabs" aria-label="연도별 대회 상세">
-        <template v-for="edition in editionTabs" :key="edition.marathonId">
-          <span v-if="edition.year === marathon.editionYear" aria-current="page">
-            {{ edition.year }}년
+      <nav v-if="editionTimeline.length > 1" class="edition-timeline" aria-label="연도별 대회 상세">
+        <template v-for="(edition, index) in editionTimeline" :key="edition.marathonId">
+          <span v-if="index" class="year-line" aria-hidden="true"></span>
+          <span v-if="edition.year === marathon.editionYear" class="year" aria-current="page"
+            :aria-label="`${edition.year}년`" :ref="revealCurrentYear">
+            {{ edition.year }}
           </span>
-          <RouterLink v-else :to="`/marathons/${edition.marathonId}`"
+          <RouterLink v-else class="year" :to="`/marathons/${edition.marathonId}`"
             :aria-label="`${edition.year}년 대회 상세`">
-            {{ edition.year }}년
+            {{ edition.year }}
           </RouterLink>
         </template>
       </nav>
@@ -608,45 +618,72 @@ onBeforeUnmount(() => {
   margin-bottom: 16px;
 }
 
-.edition-tabs {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(64px, 100%), 1fr));
-  gap: 1px;
-  margin: 14px 0 18px;
-  border: 1px solid #ac936c;
-  border-radius: 6px 6px 2px 2px;
-  background: #ac936c;
-  overflow: hidden;
+.edition-timeline {
+  position: relative;
+  display: flex;
+  margin: 10px 0 12px;
+  overflow-x: auto;
+  scrollbar-width: thin;
 }
 
-.edition-tabs > * {
-  display: grid;
-  place-items: center;
-  min-height: 44px;
-  color: var(--ink);
-  background: linear-gradient(var(--paper-bright), var(--paper-soft));
-  font: 700 15px/1.2 var(--serif);
-  font-variant-numeric: tabular-nums;
+.year-line {
+  flex: 1 0 0;
+  height: 1px;
+  margin-top: 12px;
+  background: #ac926a;
+}
+
+.year {
+  position: relative;
+  flex: 0 0 clamp(48px, 12vw, 58px);
+  min-height: 46px;
+  padding-top: 22px;
+  text-align: center;
+  color: #554836;
+  font: 16px/1.3 Georgia, var(--serif);
+  font-variant-numeric: lining-nums tabular-nums;
   text-decoration: none;
 }
 
-.edition-tabs a:hover,
-.edition-tabs a:focus-visible {
-  color: var(--red-deep);
-  background: var(--paper-bright);
-  box-shadow: inset 0 -3px var(--red);
+.year::before {
+  content: '';
+  position: absolute;
+  top: 12px;
+  inset-inline: 0;
+  height: 1px;
+  background: #ac926a;
 }
 
-.edition-tabs a:focus-visible {
-  outline: 2px solid var(--pine);
-  outline-offset: -3px;
+.year:first-child::before { left: 50%; }
+.year:last-child::before { right: 50%; }
+
+.year::after {
+  content: '';
+  position: absolute;
+  box-sizing: border-box;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 9px;
+  height: 9px;
+  border: 1px solid #8d7350;
+  border-radius: 50%;
+  background: var(--paper);
 }
 
-.edition-tabs [aria-current] {
-  color: var(--paper-bright);
-  background: linear-gradient(#a4382b, var(--red-deep));
-  box-shadow: inset 0 0 0 1px #702217;
+.year[aria-current], a.year:hover, a.year:focus-visible { color: var(--red); }
+.year[aria-current] { font-weight: 700; }
+.year[aria-current]::after {
+  background: var(--red);
+  border-color: var(--red);
+  box-shadow: 0 0 0 3px var(--paper), 0 0 0 4px var(--red);
 }
+
+a.year:hover::after, a.year:focus-visible::after {
+  background: var(--red);
+  border-color: var(--red);
+}
+a.year:focus-visible { outline-offset: -2px; }
 
 .race-badge.open, .race-badge.race { color: #285447; border-color: currentColor; }
 .race-badge.unknown, .race-badge.closed { color: #705d46; border-color: currentColor; }
