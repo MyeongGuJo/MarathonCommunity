@@ -387,6 +387,10 @@ sudo docker exec -it marathon-db sh -c \
 
 접속 후 일반적인 SQL 문으로 데이터를 조회하고, `exit`으로 종료합니다.
 
+### HTTPS 보안 연결
+
+- **HTTPS 및 인증서 갱신**: DuckDNS 도메인(`runchelin.duckdns.org`)을 OCI 공인 IP에 연결하고 Let's Encrypt 인증서를 적용했으며, systemd Timer와 Certbot을 통해 매일 인증서 갱신 여부를 확인하고 갱신 시 Nginx를 자동 Reload하도록 구성했다.
+
 ### 데이터 영속성 및 주의사항
 
 - **DB 데이터 유지** — MySQL 데이터는 `mysql_data` Named Volume에 저장됩니다. 일반적인 컨테이너 재시작이나 애플리케이션 재배포로 데이터가 삭제되지 않습니다.
