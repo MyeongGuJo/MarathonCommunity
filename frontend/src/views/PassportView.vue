@@ -56,7 +56,7 @@ watch(needsRaces, needed => {
   <div v-if="publicOwner" class="book">
     <div class="row mast">
       <h1>{{ profile ? profile.memberName + '님의 완주 도장' : '완주 도장' }}</h1>
-      <RouterLink to="/passport">내 러닝 여권 ↗</RouterLink>
+      <RouterLink to="/passport">내 러너 여권 ↗</RouterLink>
     </div>
     <p v-if="profileError" role="alert">{{ profileError }} <button class="btn" @click="loadProfile">다시 시도</button></p>
     <p v-else-if="!profile" role="status">완주 도장을 불러오고 있어요.</p>
@@ -64,7 +64,7 @@ watch(needsRaces, needed => {
   </div>
   <div v-else-if="authState.member" class="book">
     <div class="row mast">
-      <h1>러닝 여권</h1>
+      <h1>러너 여권</h1>
       <RouterLink to="/">＋ 대회 찾기</RouterLink>
     </div>
     <nav aria-label="여권 목차">

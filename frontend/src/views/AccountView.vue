@@ -74,7 +74,7 @@ async function submit(skip = false) {
       <h1 id="account-title">러닝 취향</h1>
       <p class="hint">{{ form.name }}님, 어떤 대회를 달리고 싶으세요?</p>
       <RunningPreferences :preferences="preferences" :disabled="busy" @choose="choose" />
-      <p class="hint">모두 선택 사항이에요. 가입 후 러닝 여권에서 바꿀 수 있어요.</p>
+      <p class="hint">모두 선택 사항이에요. 가입 후 러너 여권에서 바꿀 수 있어요.</p>
       <button class="btn primary" type="submit" :disabled="busy">
         {{ busy ? '저장 중…' : '가입 완료하기' }}
       </button>

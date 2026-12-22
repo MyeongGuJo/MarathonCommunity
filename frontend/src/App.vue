@@ -60,12 +60,12 @@ async function logout() {
     <header>
       <RouterLink to="/" class="logo">RUNCHELIN</RouterLink>
       <nav aria-label="주요 메뉴">
-        <RouterLink to="/passport" :class="{ active: currentPage === 'passport' }">러닝 여권</RouterLink>
         <RouterLink to="/" :class="{ active: activeNav === 'home' }">홈</RouterLink>
         <RouterLink to="/picks" :class="{ active: currentPage === 'picks' }">맞춤 추천</RouterLink>
         <RouterLink to="/ai-chat" :class="{ active: activeNav === 'ai' }">런슐랭 가이드</RouterLink>
         <RouterLink to="/community" :class="{ active: activeNav === 'community' }">여행기</RouterLink>
         <RouterLink to="/community/free" :class="{ active: activeNav === 'free' }">자유게시판</RouterLink>
+        <RouterLink to="/passport" :class="{ active: currentPage === 'passport' }">러너 여권</RouterLink>
       </nav>
       <div class="member-bar">
         <template v-if="authState.member">
