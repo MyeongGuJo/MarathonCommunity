@@ -12,16 +12,34 @@ const month = ref((initial?.eventDate || today.value).slice(0, 7))
 const selected = ref('')
 const start = computed(() => new Date(month.value + '-01T00:00:00Z'))
 const length = computed(() => new Date(Date.UTC(start.value.getUTCFullYear(), start.value.getUTCMonth()+1, 0)).getUTCDate())
-const months = computed(() => [...new Set(props.races.map(r => r.eventDate?.slice(0,7)).filter(Boolean))].sort())
-const monthly = computed(() => props.races.filter(r => r.eventDate?.startsWith(month.value))
-  .sort((a,b) => a.eventDate.localeCompare(b.eventDate)))
-const shown = computed(() => monthly.value.filter(r => !selected.value || r.eventDate === selected.value))
+const types = [
+  { key: 'eventDate', label: '대회일', symbol: '●' },
+  { key: 'regStartDate', label: '접수 시작', symbol: '▲' },
+  { key: 'regEndDate', label: '접수 마감', symbol: '■' },
+  { key: 'freeCancellationDate', label: '무료 취소 마감', symbol: '◆' },
+]
+const entries = computed(() => props.races.flatMap(race => {
+  const dates = new Map()
+  for (const type of types) {
+    const date = race[type.key]
+    if (!date || (type.key !== 'eventDate' && ['CANCELLED','POSTPONED'].includes(race.status))) continue
+    if (!dates.has(date)) dates.set(date, { date, race, events: [] })
+    dates.get(date).events.push(type)
+  }
+  return [...dates.values()]
+}).sort((a,b) => a.date.localeCompare(b.date)))
+const months = computed(() => [...new Set(entries.value.map(e => e.date.slice(0,7)))])
+const monthly = computed(() => entries.value.filter(e => e.date.startsWith(month.value)))
+const shown = computed(() => monthly.value.filter(e => !selected.value || e.date === selected.value))
 const undated = computed(() => props.races.filter(r => !r.eventDate))
+const days = computed(() => Array.from({ length: length.value }, (_, i) => {
+  const date = day(i+1)
+  const items = monthly.value.filter(e => e.date === date)
+  const marks = types.filter(type => items.some(e => e.events.includes(type)))
+  return { date, count: items.length, marks }
+}))
 function day(d) {
   return month.value + '-' + String(d).padStart(2,'0')
-}
-function count(d) {
-  return monthly.value.filter(r => r.eventDate === day(d)).length
 }
 function jump(value) {
   selected.value = ''
@@ -50,30 +68,48 @@ function countdown(date) {
       <div class="grid">
         <span v-for="w in '일월화수목금토'" :key="w">{{ w }}</span>
         <i v-for="n in start.getUTCDay()" :key="'blank'+n" />
-        <button v-for="d in length" :key="d" :class="{ marked: count(d), today: day(d) === today }"
-          :aria-label="day(d) + ' 저장 ' + count(d) + '건'" :aria-pressed="selected === day(d)"
-          @click="selected = selected === day(d) ? '' : day(d)">
-          {{ d }}<sup v-if="count(d)>1">{{ count(d) }}</sup>
+        <button v-for="({date, count, marks}, i) in days" :key="date" :class="{ marked: count, today: date === today }"
+          :aria-label="date + ' 저장 ' + count + '건'" :aria-pressed="selected === date"
+          :title="marks.map(t => t.label).join(' · ')"
+          @click="selected = selected === date ? '' : date">
+          {{ i+1 }}
+          <span class="marks" aria-hidden="true">
+            <i v-for="t in marks" :key="t.key" :class="t.key">{{ t.symbol }}</i>
+          </span>
+          <small v-if="count > 1">{{ count }}건</small>
         </button>
       </div>
-      <div class="row legend">● 저장한 대회 날짜　◌ 오늘 <button @click="jump(today.slice(0,7))">이번 달</button></div>
+      <div class="legend">
+        <span v-for="t in types" :key="t.key"><i :class="t.key">{{ t.symbol }}</i> {{ t.label }}</span>
+        <span>◌ 오늘</span>
+        <button @click="jump(today.slice(0,7))">이번 달</button>
+      </div>
+      <small class="hint">무료 취소 마감은 기한이 명시된 경우에만 표시해요. 마감 시각과 조건은 대회 공지를 확인해 주세요.</small>
     </section>
     <section class="leaf">
       <div class="folio">저장한 대회 · 총 {{ races.length }}개</div>
-      <h2>{{ selected ? Number(selected.slice(-2))+'일' : Number(month.slice(-2))+'월' }} 대회 {{ shown.length }}개</h2>
+      <h2>{{ selected ? Number(selected.slice(-2))+'일' : Number(month.slice(-2))+'월' }} 일정 {{ shown.length }}건</h2>
       <button v-if="selected" @click="selected = ''">한 달 전체 보기</button>
-      <p v-if="!shown.length">저장한 대회가 없어요. <RouterLink to="/">대회 찾기 ↗</RouterLink></p>
-      <div v-for="r in [...shown, ...undated]" :key="r.marathonId" class="row entry">
+      <p v-if="!shown.length">이 기간에는 일정이 없어요. <RouterLink to="/">대회 찾기 ↗</RouterLink></p>
+      <div v-for="{race:r,date,events} in shown" :key="date+'-'+r.marathonId" class="row entry">
         <RouterLink :to="'/marathons/'+r.marathonId">
+          <div class="when">{{ date }}{{ countdown(date) }}</div>
+          <span v-for="t in events" :key="t.key" class="tag"><i :class="t.key">{{ t.symbol }}</i> {{ t.label }}</span>
           <strong>{{ r.name }}</strong>
-          <small>{{ r.eventDate || '날짜 미정' }} · {{ statusDisplay(r.status).label }}{{ countdown(r.eventDate) }}</small>
-          <small>{{ r.location }}</small>
+          <small>{{ statusDisplay(r.status).label }} · {{ r.location || '장소 미정' }}</small>
         </RouterLink>
         <div class="tools">
           <RouterLink v-if="r.status === 'FINISHED'" :to="{ path: '/passport/manage', query: { race: r.marathonId } }">도장 관리</RouterLink>
           <button class="btn" :disabled="pending" :aria-label="r.name+' 저장 해제'" @click="$emit('remove',r.marathonId)">해제</button>
         </div>
       </div>
+      <template v-if="!selected && undated.length">
+        <h3>대회일 미정</h3>
+        <div v-for="r in undated" :key="r.marathonId" class="row entry">
+          <RouterLink :to="'/marathons/'+r.marathonId">{{ r.name }}</RouterLink>
+          <button class="btn" :disabled="pending" @click="$emit('remove',r.marathonId)">해제</button>
+        </div>
+      </template>
       <div class="months">
         <button v-for="m in months.filter(m => m !== month)" :key="m" @click="jump(m)">{{ m }} ↗</button>
       </div>
@@ -85,10 +121,22 @@ function countdown(date) {
 button { cursor: pointer; }
 button:not(.btn) { border: none; background: transparent; color: inherit; font: inherit; padding: 6px; }
 .month { font: bold 32px Georgia; margin: 16px 0; }
-.grid { display: grid; grid-template-columns: repeat(7,1fr); text-align: center; gap: 4px; font: 17px Georgia; }
-.grid span { font: 13px sans-serif; padding: 10px 0; color: var(--muted); }
-.grid button { height: 42px; border-radius: 24px; }
-.grid .marked { color: white; background: var(--red); }
+.grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); text-align: center; gap: 4px; font: 17px Georgia; }
+.grid > span { font: 13px sans-serif; padding: 10px 0; color: var(--muted); }
+.grid button { display: flex; flex-direction: column; align-items: center; height: 60px; border-radius: 8px; padding: 5px 0; }
+.grid .marked { background: var(--paper-soft); font-weight: bold; }
+.grid .marks { display: flex; font: 9px/13px sans-serif; }
+.grid small { font: bold 11px/15px var(--sans); color: var(--red); }
+i { font-style: normal; }
+.eventDate { color: var(--red); }
+.regStartDate { color: var(--pine); }
+.regEndDate { color: #37486a; }
+.freeCancellationDate { color: #87510b; }
+.legend { display: flex; gap: 6px 12px; align-items: center; flex-wrap: wrap; }
+.hint { display: block; color: var(--muted); margin-top: 10px; }
+.when { font: bold 14px Georgia,var(--sans); margin-bottom: 6px; }
+.tag { font-size: 13px; margin-right: 8px; }
+.entry strong { display: block; }
 .grid .today { border: 1px dashed currentColor; }
 .grid button:hover, .grid button[aria-pressed=true] { outline: 2px solid var(--ink); }
 .legend, .months { margin-top: 24px; color: var(--red); font-size: 14px; }
