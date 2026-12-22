@@ -14,7 +14,6 @@ const tabs = [
   ['/passport/calendar', '캘박'],
   ['/passport/preferences', '러닝 취향'],
 ]
-const page = computed(() => tabs.findIndex(([path]) => route.path.replace(/\/$/, '') === path))
 const needsRaces = computed(() => ['manage', 'calendar'].includes(route.params.tab))
 const { ids, ready, pending, error, update } = useCalendar(needsRaces)
 const races = ref([])
@@ -43,6 +42,7 @@ watch(needsRaces, needed => {
     <nav aria-label="여권 목차">
       <RouterLink v-for="[path, label] in tabs" :key="path" :to="path">{{ label }}</RouterLink>
     </nav>
+    <div :class="{ 'atlas-book': route.params.tab }">
     <PassportPreferences v-if="route.params.tab === 'preferences'" />
     <div v-else-if="needsRaces && (error || failure)" class="notice" role="alert">
       {{ error || failure }}
@@ -52,10 +52,6 @@ watch(needsRaces, needed => {
     <RaceCalendar v-else-if="route.params.tab === 'calendar'" :races="races.filter(r => ids.includes(r.marathonId))"
       :pending="pending" @remove="update" />
     <PassportStamps v-else :races="races" :ids="ids" />
-    <div class="row turns">
-      <RouterLink v-if="page > 0" :to="tabs[page-1][0]">← {{ tabs[page-1][1] }}</RouterLink><span v-else />
-      <span>{{ page * 2 + 1 }} – {{ page * 2 + 2 }} / {{ tabs.length * 2 }}</span>
-      <RouterLink v-if="page + 1 < tabs.length" :to="tabs[page+1][0]">{{ tabs[page+1][1] }} →</RouterLink><span v-else />
     </div>
   </div>
 </template>
@@ -64,12 +60,17 @@ watch(needsRaces, needed => {
 .book { color: var(--ink); }
 .mast { margin-bottom: 18px; }
 .mast h1 { margin: 0; font-size: 30px; }
-.mast a, .turns a { font-weight: bold; color: var(--red); }
+.mast a { font-weight: bold; color: var(--red); }
 nav { display: flex; background: var(--red-deep); border-radius: 10px 10px 0 0; gap: 4px; padding: 8px 8px 0; }
 nav a { text-align: center; font-weight: bold; padding: 12px 3%; background: #deceaf; border-radius: 6px 6px 0 0; }
 nav a[aria-current] { color: var(--red); background: var(--paper); box-shadow: inset 0 3px #be9456; }
 .notice { padding: 50px 4%; }
-.turns { border-top: 1px solid var(--line); padding: 16px 3% 0; font-size: 14px; }
+.book > .atlas-book { height: calc(var(--page-height) + 10px); overflow: auto; }
+.book > .atlas-book :deep(.leaves) { min-height: var(--page-height); }
+@media(min-width:801px) {
+  .book > .atlas-book :deep(.leaves) { height: var(--page-height); }
+  .book > .atlas-book :deep(.leaf) { overflow-y: auto; }
+}
 .book :deep(.leaves) { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
 .book :deep(.leaf) { min-width: 0; padding: 28px 6%; background: linear-gradient(270deg,#5834181c,transparent 5%); }
 .book :deep(.leaf + .leaf) { border-left: 1px dashed var(--line); background: linear-gradient(90deg,#5834181c,transparent 5%); }

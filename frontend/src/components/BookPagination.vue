@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 
 const props = defineProps({
+  label: { type: String, default: '대회 목록 페이지네이션' },
   currentPage: {
     type: Number,
     required: true,
@@ -67,7 +68,7 @@ function handleNextHover(isHovering) {
   <nav
     v-if="totalPages > 1"
     class="course-pagination"
-    aria-label="대회 목록 페이지네이션"
+    :aria-label="label"
     :aria-busy="disabled ? 'true' : 'false'"
   >
     <button
