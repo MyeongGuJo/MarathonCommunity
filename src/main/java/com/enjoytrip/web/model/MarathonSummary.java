@@ -61,4 +61,24 @@ public class MarathonSummary {
     public void setCourseTypes(List<String> courseTypes) {
         this.courseTypes = courseTypes == null ? new ArrayList<>() : courseTypes;
     }
+
+    private boolean cancelled;
+    public boolean isCancelled() { return cancelled; }
+    public void setCancelled(boolean cancelled) { this.cancelled = cancelled; }
+
+    private boolean soldOut;
+    public boolean isSoldOut() { return soldOut; }
+    public void setSoldOut(boolean soldOut) { this.soldOut = soldOut; }
+
+    private LocalDate endDate;
+    public LocalDate getEndDate() { return endDate; }
+    public void setEndDate(LocalDate endDate) { this.endDate = endDate; }
+
+    private LocalDate regStartDate;
+    public LocalDate getRegStartDate() { return regStartDate; }
+    public void setRegStartDate(LocalDate regStartDate) { this.regStartDate = regStartDate; }
+
+    private LocalDate regEndDate;
+    public LocalDate getRegEndDate() { return regEndDate; }
+    public void setRegEndDate(LocalDate regEndDate) { this.regEndDate = regEndDate; }
 }

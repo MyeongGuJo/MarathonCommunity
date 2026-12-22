@@ -211,4 +211,12 @@ public class MarathonDetail {
     public void setCourses(List<MarathonCourse> courses) {
         this.courses = courses;
     }
+
+    private boolean cancelled;
+    public boolean isCancelled() { return cancelled; }
+    public void setCancelled(boolean cancelled) { this.cancelled = cancelled; }
+
+    private boolean soldOut;
+    public boolean isSoldOut() { return soldOut; }
+    public void setSoldOut(boolean soldOut) { this.soldOut = soldOut; }
 }

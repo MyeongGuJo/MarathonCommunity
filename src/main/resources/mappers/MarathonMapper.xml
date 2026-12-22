@@ -15,6 +15,11 @@
     </resultMap>
 
     <resultMap id="marathonOptionMap" type="com.enjoytrip.web.model.MarathonSummary" extends="marathonSummaryMap">
+        <result property="cancelled" column="cancelled"/>
+        <result property="soldOut" column="sold_out"/>
+        <result property="endDate" column="end_date"/>
+        <result property="regStartDate" column="reg_start_date"/>
+        <result property="regEndDate" column="reg_end_date"/>
         <collection property="courseTypes" ofType="string" javaType="java.util.ArrayList">
             <result column="course_type"/>
         </collection>
@@ -22,6 +27,8 @@
 
     <resultMap id="marathonDetailMap" type="com.enjoytrip.web.model.MarathonDetail">
         <id property="marathonId" column="marathon_id"/>
+        <result property="cancelled" column="cancelled"/>
+        <result property="soldOut" column="sold_out"/>
         <result property="seriesId" column="series_id"/>
         <result property="editionYear" column="edition_year"/>
         <result property="externalId" column="external_id"/>
@@ -67,6 +74,11 @@
         FROM marathons m
     </sql>
 
+    <sql id="statusFlags">
+        COALESCE(JSON_UNQUOTE(JSON_EXTRACT(m.extra_info, '$.cancelled')) = 'true', 0) AS cancelled,
+        COALESCE(JSON_UNQUOTE(JSON_EXTRACT(m.extra_info, '$.soldOut')) = 'true', 0) AS sold_out
+    </sql>
+
     <select id="findOptions" resultMap="marathonOptionMap">
         SELECT
             m.id AS marathon_id,
@@ -78,6 +90,8 @@
                 NULLIF(TRIM(m.address), '')
             ) AS location,
             m.official_site AS detail_url,
+            m.end_date, m.reg_start_date, m.reg_end_date,
+            <include refid="statusFlags"/>,
             mc.course_type
         FROM marathons m
         LEFT JOIN (
@@ -156,6 +170,7 @@
             NULLIF(TRIM(m.address), '') AS address,
             m.latitude,
             m.longitude,
+            <include refid="statusFlags"/>,
             m.extra_info
         FROM marathons m
         LEFT JOIN marathon_editions e ON e.marathon_id = m.id
