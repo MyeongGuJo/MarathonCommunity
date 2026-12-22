@@ -127,3 +127,19 @@ course_type ENUM('FULL', 'HALF', '10K', '5K', 'ETC') NOT NULL DEFAULT 'ETC',
 price INT,
 FOREIGN KEY (marathon_id) REFERENCES marathons(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 시리즈에 연결하지 않은 대회는 기존 marathons 행만 유지한다.
+CREATE TABLE IF NOT EXISTS marathon_series (
+    series_id VARCHAR(100) PRIMARY KEY,
+    name VARCHAR(200) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS marathon_editions (
+    marathon_id BIGINT PRIMARY KEY,
+    series_id VARCHAR(100) NOT NULL,
+    edition_year SMALLINT NOT NULL,
+    CONSTRAINT chk_edition_year CHECK (edition_year BETWEEN 1900 AND 9999),
+    UNIQUE KEY uk_series_year (series_id, edition_year),
+    FOREIGN KEY (series_id) REFERENCES marathon_series(series_id),
+    FOREIGN KEY (marathon_id) REFERENCES marathons(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
