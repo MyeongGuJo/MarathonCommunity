@@ -4,6 +4,8 @@ import AIChatView from '../AIChatView.vue'
 import * as api from '../../services/api'
 
 vi.mock('../../services/api', () => ({
+  authState: { member: null },
+  runningPreferencesRequest: vi.fn(),
   marathonChatRequest: vi.fn(),
 }))
 
@@ -400,4 +402,30 @@ describe('AIChatView', () => {
     expect(remounted.findAll('.rg-bookmark-tab')).toHaveLength(1)
     expect(remounted.find('.rg-status-pill').text()).toBe('새 대화')
   })
+})
+
+it('uses the signed-in profile and identifies the actual source of a course rating', async () => {
+  api.authState.member = { id: 42 }
+  api.runningPreferencesRequest.mockResolvedValue({ courseType: '10K', scenery: true })
+  api.marathonChatRequest.mockResolvedValue({
+    answer: '이전 대회의 풍경 평가를 확인했어요.',
+    recommendations: [{
+      marathonId: 535, name: '내년 대회', courseType: '10K', status: 'REGISTRATION_UPCOMING',
+      match: { reasons: ['경관 평가 우선'], rating: {
+        sourceId: 257, year: 2026, courseType: '10K', ratingCount: 3,
+        beginner: 4, personalBest: 4.3, scenery: 4.7,
+      } },
+    }],
+  })
+  const wrapper = mountView()
+  await flushPromises()
+  await wrapper.get('.rg-personal button').trigger('click')
+  await flushPromises()
+  expect(api.marathonChatRequest).toHaveBeenCalledWith(expect.any(String), undefined, true)
+  expect(wrapper.get('.rg-match a').attributes('href')).toBe('/marathons/257/reviews')
+  expect(wrapper.get('.rg-match').text()).toContain('2026년 10K')
+  expect(wrapper.text()).toContain('4.7')
+  expect(wrapper.text()).toContain('접수 예정')
+  wrapper.unmount()
+  api.authState.member = null
 })

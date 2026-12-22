@@ -71,7 +71,7 @@ async function logout() {
     </header>
 
     <main>
-      <RouterView />
+      <RouterView :key="currentPage === 'ai' ? authState.member?.id || 'guest' : undefined" />
     </main>
 
     <footer>

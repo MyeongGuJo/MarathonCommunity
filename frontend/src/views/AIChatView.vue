@@ -1,13 +1,27 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import { marathonChatRequest } from '../services/api'
+import { authState, marathonChatRequest, runningPreferencesRequest } from '../services/api'
+import { statusDisplay } from '../services/raceStatus'
+import { courseNames, ratingFields } from '../services/reviewRating'
 import { renderMarkdown } from '../services/markdown'
 
 const MAX_LENGTH = 500
 const MAX_BOOKMARKS = 8
 const PAGE_TITLE = '런슐랭 가이드'
-const STORAGE_KEY = 'runchelin:ai-chat:v2'
+const memberId = authState.member?.id
+const STORAGE_KEY = 'runchelin:ai-chat:v2' + (memberId ? '-' + memberId : '')
+const profile = ref(null)
+const profileFailed = ref(false)
+const personalQuestion = '내 러닝 취향과 지난 대회 평가로 추천해줘'
+const profileLabel = computed(() => {
+  const p = profile.value
+  if (!p) return ''
+  const experience = { NEW: '러닝 입문', UNDER_YEAR: '1년 미만', ONE_TO_THREE: '1~3년', THREE_PLUS: '3년 이상' }[p.experience]
+  const goal = { FINISH: '완주하기', RECORD: '기록 도전', TRAVEL: '달리는 여행' }[p.goal]
+  return [experience, p.preferredRegion || '전국', courseNames[p.courseType], goal,
+    ...ratingFields.filter(f => p[f.key]).map(f => f.label)].filter(Boolean).join(' · ')
+})
 const LEGACY_STORAGE_KEY = 'runchelin:ai-chat:v1'
 
 const exampleQuestions = [
@@ -131,6 +145,7 @@ const resultTitle = computed(() => {
   if (comparing.value) return '대회 비교'
   if (showingPicks.value) return '후기 기반 추천'
   if (showingReviews.value) return 'AI 리뷰 요약'
+  if (recommendations.value[0]?.match) return '내 취향 추천'
   if (recommendations.value.length || appliedCriteria.value) return '추천 대회'
   return lastExchange.value ? '대화 이어가기' : '가이드 이용법'
 })
@@ -159,6 +174,7 @@ const resultSubtitle = computed(() => {
   if (comparing.value) return '개최 정보 · 종목별 참가비 · 러너 후기'
   if (showingPicks.value) return formatAppliedCriteria(appliedCriteria.value) || '참가 후기가 분석된 대회 기준'
   if (showingReviews.value) return '러너들이 남긴 참가 후기'
+  if (recommendations.value[0]?.match) return '선호 지역·거리와 지난 회차 평가를 반영했어요.'
   if (appliedCriteria.value) {
     return formatAppliedCriteria(appliedCriteria.value) || '요청하신 조건에 맞는 대회'
   }
@@ -168,8 +184,8 @@ const resultSubtitle = computed(() => {
 
 function cardTag(item, index) {
   const prefix = index === 0 ? '가이드 추천' : ''
-  if (isCourseMode.value) {
-    const label = item.courseName || formatCourseType(item.courseType) || '코스'
+  if (isCourseMode.value || item.match) {
+    const label = item.courseName || formatCourseType(item.courseType) || '종목 미정'
     return prefix ? `${prefix} · ${label}` : label
   }
   return prefix || '추천 대회'
@@ -185,7 +201,7 @@ function cardMeta(item) {
 
 function shouldShowCardPrice(item) {
   if (item.price === null || item.price === undefined) return false
-  return isCourseMode.value || hasPriceFilter.value
+  return !!item.match || isCourseMode.value || hasPriceFilter.value
 }
 
 function makeBookmarkTitle(exchange, fallbackQuestion) {
@@ -318,6 +334,7 @@ function restoreConversation() {
     }
 
     // Migrate legacy v1 session data if present
+    if (memberId) return
     const rawV1 = window.sessionStorage.getItem(LEGACY_STORAGE_KEY)
     if (!rawV1) return
     const legacy = JSON.parse(rawV1)
@@ -370,6 +387,11 @@ watch([bookmarks, activeBookmarkId, question], persistConversation, { deep: true
 
 onMounted(async () => {
   document.title = PAGE_TITLE
+  if (memberId) {
+    runningPreferencesRequest().then(data => {
+      profile.value = Object.keys(data).length ? data : null
+    }).catch(() => { profileFailed.value = true })
+  }
   if (messages.value.length > 0) {
     await scrollChatToBottom()
   }
@@ -430,7 +452,9 @@ async function sendQuestion(rawText) {
   await scrollChatToBottom()
 
   try {
-    const data = await marathonChatRequest(trimmed, lastExchange.value?.conversationId)
+    const data = memberId && trimmed === personalQuestion
+      ? await marathonChatRequest(trimmed, lastExchange.value?.conversationId, true)
+      : await marathonChatRequest(trimmed, lastExchange.value?.conversationId)
     messages.value.push({
       id: nextMessageId++,
       role: 'assistant',
@@ -604,6 +628,21 @@ function resetConversation() {
             어떤 대회가 궁금하세요? 원하는 조건을 알려주시거나 비교할 대회 이름을 적어 주세요.
           </p>
 
+          <div v-if="memberId" class="rg-personal">
+            <template v-if="profile">
+              <p>{{ profileLabel }}</p>
+              <button type="button" class="btn primary" :disabled="pending" @click="sendQuestion(personalQuestion)">
+                내 취향으로 추천받기 ↗
+              </button>
+              <RouterLink to="/account">취향 수정</RouterLink>
+            </template>
+            <RouterLink v-else to="/account">
+              {{ profileFailed ? '러닝 취향 확인하기' : '러닝 취향 설정하고 추천받기' }} ↗
+            </RouterLink>
+          </div>
+          <div v-else class="rg-personal">
+            <RouterLink :to="{ path: '/account', query: { redirect: '/ai-chat' } }">로그인하고 내 취향으로 추천받기 ↗</RouterLink>
+          </div>
           <div class="chips rg-examples" aria-label="예시 질문">
             <button
               v-for="example in exampleQuestions"
@@ -859,6 +898,23 @@ function resetConversation() {
                 </RouterLink>
               </h3>
               <p v-if="cardMeta(item)" class="rg-meta">{{ cardMeta(item) }}</p>
+              <div v-if="item.match" class="rg-match">
+                <strong>{{ statusDisplay(item.status).label }}</strong>
+                <p v-if="item.match.reasons?.length">{{ item.match.reasons.join(' · ') }}</p>
+                <template v-if="item.match.rating">
+                  <RouterLink :to="`/marathons/${item.match.rating.sourceId}/reviews`">
+                    {{ item.match.rating.year }}년 {{ courseNames[item.match.rating.courseType] || '대회 전체' }}
+                    평가 {{ item.match.rating.ratingCount }}건 ↗
+                  </RouterLink>
+                  <div class="rg-scores">
+                    <span v-for="field in ratingFields" :key="field.key">
+                      {{ field.label.replace(' 만족도', '') }} <b>{{ Number(item.match.rating[field.key]).toFixed(1) }}</b>
+                    </span>
+                    <small>5점 만점</small>
+                  </div>
+                </template>
+                <p v-else>지난 회차 평점이 없어 대회 정보만 반영했어요.</p>
+              </div>
               <div class="rg-card-actions">
                 <RouterLink
                   class="rg-detail-link"
@@ -930,6 +986,19 @@ function resetConversation() {
 </template>
 
 <style scoped>
+.rg-personal, .rg-match {
+  margin: 14px 0;
+  padding: 12px 0;
+  border-block: 1px solid var(--line);
+  font-size: 14px;
+}
+.rg-personal p, .rg-match p { margin: 0 0 8px; }
+.rg-personal .btn { margin-right: 16px; }
+.rg-personal a, .rg-match a { color: var(--red); font-weight: 700; }
+.rg-match strong { display: block; margin-bottom: 4px; color: var(--pine); }
+.rg-scores { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; }
+.rg-scores b { color: var(--pine); }
+
 .rg-bookmarks {
   display: flex;
   align-items: center;
