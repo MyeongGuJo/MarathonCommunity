@@ -1,4 +1,5 @@
 <script setup>
+import { raceStatus, useTodayKst } from '../services/raceStatus'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import MarathonCourseMap from '../components/MarathonCourseMap.vue'
@@ -32,13 +33,8 @@ const reviewsLoading = ref(false)
 const reviewsError = ref('')
 let reviewRequestSeq = 0
 
-function todayIsoDate() {
-  const now = new Date()
-  const year = now.getFullYear()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
+const today = useTodayKst()
+const status = computed(() => raceStatus(marathon.value || {}, today.value))
 
 function parseIsoDate(value) {
   if (!value || typeof value !== 'string') return null
@@ -79,6 +75,7 @@ function isExternalHttpUrl(value) {
 }
 
 const raceYear = computed(() => {
+  if (marathon.value?.editionYear) return String(marathon.value.editionYear)
   const start = marathon.value?.startDate
   if (!start || typeof start !== 'string') return ''
   const match = start.match(/^(\d{4})/)
@@ -98,12 +95,6 @@ const displayTitle = computed(() => {
     return name.slice(raceYear.value.length + 1).trim()
   }
   return name
-})
-
-const isRaceEnded = computed(() => {
-  const referenceDate = marathon.value?.endDate || marathon.value?.startDate
-  if (!referenceDate) return false
-  return referenceDate < todayIsoDate()
 })
 
 const runningMeta = computed(() => {
@@ -140,28 +131,12 @@ const registrationInfo = computed(() => {
   if (!item) return { label: '', period: '', statusClass: '' }
   const start = item.regStartDate
   const end = item.regEndDate
-  const today = todayIsoDate()
-
-  if (!start && !end) {
-    return {
-      label: isRaceEnded.value ? '접수 마감' : '접수 일정 미등록',
-      period: '',
-      statusClass: isRaceEnded.value ? 'closed' : 'unknown',
-    }
-  }
-
   let period = ''
   if (start && end) period = `${formatShortDate(start)} ~ ${formatShortDate(end)}`
   else if (start) period = `${formatShortDate(start)}부터`
   else period = `${formatShortDate(end)}까지`
 
-  if (isRaceEnded.value || (end && today > end)) {
-    return { label: '접수 마감', period, statusClass: 'closed' }
-  }
-  if (start && today < start) {
-    return { label: '접수 예정', period, statusClass: 'upcoming' }
-  }
-  return { label: '접수 중', period, statusClass: 'open' }
+  return { label: status.value.registration, period, statusClass: status.value.key }
 })
 
 const hostSummary = computed(() => {
@@ -336,7 +311,10 @@ async function loadMarathonReviews(marathonId) {
   }
 }
 
+let detailSeq = 0
 async function loadMarathon() {
+  const seq = ++detailSeq
+  reviewRequestSeq++
   const rawId = String(route.params.id || '').trim()
   loading.value = true
   notFound.value = false
@@ -359,12 +337,14 @@ async function loadMarathon() {
       marathonDetailRequest(rawId),
       loadPublishedCourseCatalog(),
     ])
+    if (seq !== detailSeq) return
     publishedCatalog.value = catalog
     marathon.value = data
     selectedCourseId.value = data.courses?.[0]?.courseId ?? null
     document.title = `${data.name} · 런슐랭`
     loadMarathonReviews(data.marathonId)
   } catch (error) {
+    if (seq !== detailSeq) return
     if (error.status === 404) {
       notFound.value = true
       document.title = '대회를 찾을 수 없습니다 · 런슐랭'
@@ -373,13 +353,15 @@ async function loadMarathon() {
       document.title = '대회 조회 오류 · 런슐랭'
     }
   } finally {
-    loading.value = false
+    if (seq === detailSeq) loading.value = false
   }
 }
 
 watch(() => route.params.id, loadMarathon, { immediate: true })
 
 onBeforeUnmount(() => {
+  detailSeq++
+  reviewRequestSeq++
   document.title = previousTitle
 })
 </script>
@@ -419,10 +401,18 @@ onBeforeUnmount(() => {
     <section aria-labelledby="race-title">
       <div class="row">
         <div class="kicker">{{ raceDateKicker }}</div>
-        <span v-if="isRaceEnded" class="ended-badge">대회 종료</span>
+        <span class="race-badge" :class="status.key">{{ status.label }}</span>
       </div>
 
       <h1 id="race-title">{{ displayTitle }}</h1>
+      <nav v-if="marathon.previousEdition || marathon.nextEdition" class="edition-links" aria-label="다른 연도 대회">
+        <RouterLink v-if="marathon.previousEdition" :to="`/marathons/${marathon.previousEdition.marathonId}`">
+          ← {{ marathon.previousEdition.year }}년 대회 상세
+        </RouterLink>
+        <RouterLink v-if="marathon.nextEdition" :to="`/marathons/${marathon.nextEdition.marathonId}`">
+          {{ marathon.nextEdition.year }}년 대회 상세 →
+        </RouterLink>
+      </nav>
       <p v-if="marathon.description" class="race-desc">{{ marathon.description }}</p>
 
       <div class="line">
@@ -580,7 +570,17 @@ onBeforeUnmount(() => {
   margin-bottom: 16px;
 }
 
-.ended-badge {
+.edition-links {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+  font-size: 13px;
+  color: var(--red);
+}
+.race-badge.open, .race-badge.race { color: #285447; border-color: currentColor; }
+.race-badge.unknown, .race-badge.closed { color: #705d46; border-color: currentColor; }
+.race-badge {
   border: 1px solid var(--red);
   color: var(--red);
   padding: 3px 9px;
