@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { statusDisplay, useTodayKst } from '../services/raceStatus'
 
@@ -32,6 +32,24 @@ const months = computed(() => [...new Set(entries.value.map(e => e.date.slice(0,
 const monthly = computed(() => entries.value.filter(e => e.date.startsWith(month.value)))
 const shown = computed(() => monthly.value.filter(e => !selected.value || e.date === selected.value))
 const undated = computed(() => props.races.filter(r => !r.eventDate))
+const hovered = ref(null)
+const focused = ref(null)
+const activeRace = computed(() => hovered.value ?? focused.value)
+const related = computed(() => new Map(entries.value
+  .filter(e => e.race.marathonId === activeRace.value)
+  .map(e => [e.date, e.events])))
+
+function highlight(race) {
+  return {
+    mouseenter: () => { hovered.value = race.marathonId },
+    mouseleave: () => { hovered.value = null },
+    focusin: () => { focused.value = race.marathonId },
+    focusout: () => { focused.value = null },
+  }
+}
+watch([month, selected, () => props.races], () => {
+  hovered.value = focused.value = null
+})
 const days = computed(() => Array.from({ length: length.value }, (_, i) => {
   const date = day(i+1)
   const items = monthly.value.filter(e => e.date === date)
@@ -68,13 +86,14 @@ function countdown(date) {
       <div class="grid">
         <span v-for="w in '일월화수목금토'" :key="w">{{ w }}</span>
         <i v-for="n in start.getUTCDay()" :key="'blank'+n" />
-        <button v-for="({date, count, marks}, i) in days" :key="date" :class="{ marked: count, today: date === today }"
+        <button v-for="({date, count, marks}, i) in days" :key="date"
+          :class="{ marked: count, today: date === today, related: related.has(date) }"
           :aria-label="date + ' 저장 ' + count + '건'" :aria-pressed="selected === date"
           :title="marks.map(t => t.label).join(' · ')"
           @click="selected = selected === date ? '' : date">
           {{ i+1 }}
           <span class="marks" aria-hidden="true">
-            <i v-for="t in marks" :key="t.key" :class="t.key">{{ t.symbol }}</i>
+            <i v-for="t in marks" :key="t.key" :class="[t.key, { muted: related.has(date) && !related.get(date).includes(t) }]">{{ t.symbol }}</i>
           </span>
           <small v-if="count > 1">{{ count }}건</small>
         </button>
@@ -86,38 +105,48 @@ function countdown(date) {
       </div>
       <small class="hint">무료 취소 마감은 기한이 명시된 경우에만 표시해요. 마감 시각과 조건은 대회 공지를 확인해 주세요.</small>
     </section>
-    <section class="leaf">
+    <section class="leaf agenda">
       <div class="folio">저장한 대회 · 총 {{ races.length }}개</div>
       <h2>{{ selected ? Number(selected.slice(-2))+'일' : Number(month.slice(-2))+'월' }} 일정 {{ shown.length }}건</h2>
       <button v-if="selected" @click="selected = ''">한 달 전체 보기</button>
-      <p v-if="!shown.length">이 기간에는 일정이 없어요. <RouterLink to="/">대회 찾기 ↗</RouterLink></p>
-      <div v-for="{race:r,date,events} in shown" :key="date+'-'+r.marathonId" class="row entry">
-        <RouterLink :to="'/marathons/'+r.marathonId">
-          <div class="when">{{ date }}{{ countdown(date) }}</div>
-          <span v-for="t in events" :key="t.key" class="tag"><i :class="t.key">{{ t.symbol }}</i> {{ t.label }}</span>
-          <strong>{{ r.name }}</strong>
-          <small>{{ statusDisplay(r.status).label }} · {{ r.location || '장소 미정' }}</small>
-        </RouterLink>
-        <div class="tools">
-          <RouterLink v-if="r.status === 'FINISHED'" :to="{ path: '/passport/manage', query: { race: r.marathonId } }">도장 관리</RouterLink>
-          <button class="btn" :disabled="pending" :aria-label="r.name+' 저장 해제'" @click="$emit('remove',r.marathonId)">해제</button>
+      <div :key="selected || month" class="schedule-list" role="region" aria-label="저장한 대회 일정">
+        <p v-if="!shown.length">이 기간에는 일정이 없어요. <RouterLink to="/">대회 찾기 ↗</RouterLink></p>
+        <div v-for="{race:r,date,events} in shown" :key="date+'-'+r.marathonId" class="row entry"
+          :class="{ related: activeRace === r.marathonId }" v-on="highlight(r)">
+          <RouterLink :to="'/marathons/'+r.marathonId">
+            <div class="when">{{ date }}{{ countdown(date) }}</div>
+            <span v-for="t in events" :key="t.key" class="tag"><i :class="t.key">{{ t.symbol }}</i> {{ t.label }}</span>
+            <strong>{{ r.name }}</strong>
+            <small>{{ statusDisplay(r.status).label }} · {{ r.location || '장소 미정' }}</small>
+          </RouterLink>
+          <div class="tools">
+            <RouterLink v-if="r.status === 'FINISHED'" :to="{ path: '/passport/manage', query: { race: r.marathonId } }">도장 관리</RouterLink>
+            <button class="btn" :disabled="pending" :aria-label="r.name+' 저장 해제'" @click="$emit('remove',r.marathonId)">해제</button>
+          </div>
         </div>
-      </div>
-      <template v-if="!selected && undated.length">
-        <h3>대회일 미정</h3>
-        <div v-for="r in undated" :key="r.marathonId" class="row entry">
-          <RouterLink :to="'/marathons/'+r.marathonId">{{ r.name }}</RouterLink>
-          <button class="btn" :disabled="pending" @click="$emit('remove',r.marathonId)">해제</button>
+        <template v-if="!selected && undated.length">
+          <h3>대회일 미정</h3>
+          <div v-for="r in undated" :key="r.marathonId" class="row entry"
+            :class="{ related: activeRace === r.marathonId }" v-on="highlight(r)">
+            <RouterLink :to="'/marathons/'+r.marathonId">{{ r.name }}</RouterLink>
+            <button class="btn" :disabled="pending" @click="$emit('remove',r.marathonId)">해제</button>
+          </div>
+        </template>
+        <div class="months">
+          <button v-for="m in months.filter(m => m !== month)" :key="m" @click="jump(m)">{{ m }} ↗</button>
         </div>
-      </template>
-      <div class="months">
-        <button v-for="m in months.filter(m => m !== month)" :key="m" @click="jump(m)">{{ m }} ↗</button>
       </div>
     </section>
   </div>
 </template>
 
 <style scoped>
+.agenda { display: flex; flex-direction: column; min-height: 0; }
+.schedule-list { min-height: 0; overflow-y: auto; padding: 3px 8px 3px 3px; scrollbar-width: thin; }
+.agenda .schedule-list .entry { padding-inline: 10px; }
+.entry.related { background: #e6d8b8; box-shadow: inset 3px 0 var(--red); }
+.grid .related { background: #e6d8b8; box-shadow: inset 0 0 0 2px var(--red); }
+.marks .muted { opacity: .32; }
 button { cursor: pointer; }
 button:not(.btn) { border: none; background: transparent; color: inherit; font: inherit; padding: 6px; }
 .month { font: bold 32px Georgia; margin: 16px 0; }
@@ -141,5 +170,5 @@ i { font-style: normal; }
 .grid button:hover, .grid button[aria-pressed=true] { outline: 2px solid var(--ink); }
 .legend, .months { margin-top: 24px; color: var(--red); font-size: 14px; }
 .tools { display: grid; gap: 6px; flex-shrink: 0; color: var(--red); font-size: 14px; }
-h2 { margin: 24px 0 12px; }
+.agenda h2 { margin: 14px 0 12px; }
 </style>
