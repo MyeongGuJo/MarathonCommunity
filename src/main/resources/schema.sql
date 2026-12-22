@@ -186,3 +186,23 @@ CREATE TABLE IF NOT EXISTS marathon_review_ratings (
     tip VARCHAR(150),
     FOREIGN KEY (post_id) REFERENCES board_posts(post_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS ai_chat_room (
+    id CHAR(36) PRIMARY KEY,
+    member_id BIGINT NOT NULL,
+    title VARCHAR(80) NOT NULL,
+    context_json LONGTEXT NOT NULL,
+    response_json LONGTEXT NOT NULL,
+    updated_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    INDEX (member_id, updated_at),
+    FOREIGN KEY (member_id) REFERENCES members(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS ai_chat_turn (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    room_id CHAR(36) NOT NULL,
+    question TEXT NOT NULL,
+    answer LONGTEXT NOT NULL,
+    INDEX (room_id, id),
+    FOREIGN KEY (room_id) REFERENCES ai_chat_room(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

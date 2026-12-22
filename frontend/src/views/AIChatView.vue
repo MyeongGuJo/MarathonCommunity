@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import { authState, marathonChatRequest, runningPreferencesRequest } from '../services/api'
+import { authState, chatHistoryRequest, marathonChatRequest, runningPreferencesRequest } from '../services/api'
 import { statusDisplay } from '../services/raceStatus'
 import { courseNames, ratingFields } from '../services/reviewRating'
 import { renderMarkdown } from '../services/markdown'
@@ -10,7 +10,7 @@ const MAX_LENGTH = 500
 const MAX_BOOKMARKS = 8
 const PAGE_TITLE = '런슐랭 가이드'
 const memberId = authState.member?.id
-const STORAGE_KEY = 'runchelin:ai-chat:v2' + (memberId ? '-' + memberId : '')
+const STORAGE_KEY = 'runchelin:ai-chat:v2'
 const profile = ref(null)
 const profileFailed = ref(false)
 const personalQuestion = '내 러닝 취향과 지난 대회 평가로 추천해줘'
@@ -257,7 +257,7 @@ function syncActiveBookmarkSnapshot() {
         recommendations: [...lastExchange.value.recommendations],
       }
     : null
-  target.title = makeBookmarkTitle(target.lastExchange, target.messages[0]?.text)
+  if (!memberId) target.title = makeBookmarkTitle(target.lastExchange, target.messages[0]?.text)
 }
 
 function ensureActiveBookmark(firstQuestion) {
@@ -265,10 +265,10 @@ function ensureActiveBookmark(firstQuestion) {
     syncActiveBookmarkSnapshot()
     return
   }
-  const id = `bm-${Date.now()}-${nextBookmarkSeq++}`
+  const id = memberId ? lastExchange.value.conversationId : `bm-${Date.now()}-${nextBookmarkSeq++}`
   const created = {
     id,
-    title: makeBookmarkTitle(lastExchange.value, firstQuestion),
+    title: memberId ? [...firstQuestion].slice(0, 20).join("") : makeBookmarkTitle(lastExchange.value, firstQuestion),
     messages: messages.value.map((msg) => ({ ...msg })),
     lastExchange: lastExchange.value
       ? {
@@ -277,7 +277,8 @@ function ensureActiveBookmark(firstQuestion) {
         }
       : null,
   }
-  bookmarks.value = [created, ...bookmarks.value].slice(0, MAX_BOOKMARKS)
+  bookmarks.value = [created, ...bookmarks.value]
+  if (!memberId) bookmarks.value = bookmarks.value.slice(0, MAX_BOOKMARKS)
   activeBookmarkId.value = id
 }
 
@@ -363,6 +364,7 @@ function restoreConversation() {
 }
 
 function persistConversation() {
+  if (authState.member) return
   try {
     if (bookmarks.value.length === 0 && !question.value) {
       window.sessionStorage.removeItem(STORAGE_KEY)
@@ -381,13 +383,63 @@ function persistConversation() {
   }
 }
 
-restoreConversation()
+const menu = ref(null)
+const closed = ref([])
+const tabs = computed(() => {
+  const visible = bookmarks.value.filter(item => !closed.value.includes(item.id))
+  const active = visible.find(item => item.id === activeBookmarkId.value)
+  return active && visible.indexOf(active) >= 3 ? [active, ...visible.slice(0, 2)] : visible.slice(0, 3)
+})
 
-watch([bookmarks, activeBookmarkId, question], persistConversation, { deep: true })
+function groupLabel(time) {
+  if (!time) return '이번 세션'
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  if (time >= today.getTime()) return '오늘'
+  today.setDate(today.getDate() - 1)
+  if (time >= today.getTime()) return '어제'
+  return new Date(time).toLocaleDateString('ko-KR')
+}
 
+async function editRoom(item, remove) {
+  if (pending.value) return
+  const title = remove ? null : window.prompt('책갈피 이름을 입력하세요 (최대 80자)', item.title)?.trim()
+  if (remove ? !window.confirm('이 대화를 영구 삭제할까요?') : !title || title === item.title) return
+  if (title?.length > 80) return window.alert('80자 이하로 입력해 주세요.')
+  pending.value = true
+  try {
+    await chatHistoryRequest(item.id, remove ? 'DELETE' : 'POST', title)
+    if (remove) {
+      bookmarks.value = bookmarks.value.filter(room => room.id !== item.id)
+      if (activeBookmarkId.value === item.id) clearActive()
+    } else item.title = title
+  } catch {
+    window.alert('책갈피를 변경하지 못했어요. 다시 시도해 주세요.')
+  } finally {
+    pending.value = false
+  }
+}
+
+if (!memberId) {
+  restoreConversation()
+  watch([bookmarks, activeBookmarkId, question], persistConversation, { deep: true })
+}
 onMounted(async () => {
   document.title = PAGE_TITLE
   const comparison = window.history.state?.pickComparison
+  if (memberId) {
+    pending.value = true
+    try {
+      bookmarks.value = await chatHistoryRequest()
+    } catch {
+      errorMessage.value = '책갈피를 불러오지 못했어요. 새로고침해 주세요.'
+    } finally {
+      pending.value = false
+    }
+    const resume = bookmarks.value.find(item => item.id === authState.resumeChat)
+    authState.resumeChat = null
+    if (!comparison && bookmarks.value.length) await selectBookmark(resume?.id ?? bookmarks.value[0].id)
+  }
   if (comparison) {
     window.history.replaceState({ ...window.history.state, pickComparison: null }, '')
     resetConversation()
@@ -481,6 +533,11 @@ async function sendQuestion(rawText, comparisonIds) {
       reviewRecommendations: data.reviewRecommendations ?? null,
     }
     ensureActiveBookmark(trimmed)
+    const room = bookmarks.value.find(item => item.id === activeBookmarkId.value)
+    if (memberId) {
+      room.updatedAt = Date.now()
+      bookmarks.value = [room, ...bookmarks.value.filter(item => item !== room)]
+    }
     await scrollChatToBottom()
   } catch (error) {
     messages.value = messages.value.filter((msg) => msg.id !== userMessageId)
@@ -511,10 +568,27 @@ function retryLastQuestion() {
 }
 
 async function selectBookmark(id) {
+  if (menu.value) menu.value.open = false
   if (pending.value || activeBookmarkId.value === id) return
   const target = bookmarks.value.find((item) => item.id === id)
   if (!target) return
   failedComparison = null
+  if (memberId) {
+    pending.value = true
+    try {
+      const { turns, response } = await chatHistoryRequest(id)
+      target.messages = sanitizeMessages(turns.flatMap(turn => [
+        { role: 'user', text: turn.question }, { role: 'assistant', text: turn.answer },
+      ]))
+      target.lastExchange = sanitizeExchange({ ...response, question: turns.at(-1)?.question })
+    } catch {
+      errorMessage.value = '대화를 불러오지 못했어요. 다시 시도해 주세요.'
+      return
+    } finally {
+      pending.value = false
+    }
+  }
+  closed.value = closed.value.filter(value => value !== id)
   activeBookmarkId.value = target.id
   errorMessage.value = ''
   lastFailedQuestion.value = ''
@@ -525,19 +599,17 @@ async function selectBookmark(id) {
 
 function removeBookmark(id) {
   if (pending.value) return
-  bookmarks.value = bookmarks.value.filter((item) => item.id !== id)
-  if (activeBookmarkId.value === id) {
-    activeBookmarkId.value = null
-    messages.value = []
-    lastExchange.value = null
-    errorMessage.value = ''
-    lastFailedQuestion.value = ''
-  }
+  closed.value.push(id)
+  if (activeBookmarkId.value === id) clearActive()
 }
 
 function resetConversation() {
-  failedComparison = null
   if (pending.value) return
+  clearActive()
+}
+
+function clearActive() {
+  failedComparison = null
   activeBookmarkId.value = null
   messages.value = []
   lastExchange.value = null
@@ -567,7 +639,7 @@ function resetConversation() {
       <span class="rg-bookmarks-label">책갈피</span>
       <div class="rg-bookmark-list" role="tablist" aria-label="저장된 대화">
         <div
-          v-for="bookmark in bookmarks"
+          v-for="bookmark in tabs"
           :key="bookmark.id"
           class="rg-bookmark-tab"
           :class="{ 'is-active': bookmark.id === activeBookmarkId }"
@@ -610,6 +682,26 @@ function resetConversation() {
           + 새 대화
         </button>
       </div>
+      <RouterLink v-if="!memberId" class="rg-login" to="/account?redirect=/ai-chat">
+        로그인하면 대화가 자동 저장돼요 ↗
+      </RouterLink>
+      <details ref="menu" class="rg-history" @keydown.esc="menu.open = false"
+        @focusout="e => { if (e.relatedTarget && !menu.contains(e.relatedTarget)) menu.open = false }">
+        <summary>책갈피 모음 ({{ bookmarks.length }}) ▾</summary>
+        <div class="rg-library">
+          <p v-if="!bookmarks.length">아직 대화가 없어요.</p>
+          <template v-for="(item, i) in bookmarks" :key="item.id">
+            <strong v-if="!i || groupLabel(item.updatedAt) !== groupLabel(bookmarks[i-1].updatedAt)">
+              {{ groupLabel(item.updatedAt) }}
+            </strong>
+            <div class="rg-entry">
+              <button :disabled="pending" :title="item.title" @click="selectBookmark(item.id)">{{ item.title }}</button>
+              <button v-if="memberId" :disabled="pending" @click="editRoom(item, false)">수정</button>
+              <button v-if="memberId" :disabled="pending" @click="editRoom(item, true)">삭제</button>
+            </div>
+          </template>
+        </div>
+      </details>
     </nav>
 
     <div class="spread rg-spread">
@@ -1014,6 +1106,27 @@ function resetConversation() {
 .rg-scores { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; }
 .rg-scores b { color: var(--pine); }
 
+.rg-history, .rg-login {
+  margin-left:auto;
+  color:var(--red);
+  font-size:12px;
+}
+.rg-history { position:relative; }
+.rg-history summary { cursor:pointer; list-style:none; font-weight:800; }
+.rg-library {
+  position:absolute; z-index:10; right:0; top:calc(100% + 10px);
+  width:min(330px, 82vw); max-height:45vh; overflow:auto;
+  padding:14px; background:#fcf5e4; border:1px solid var(--line);
+  box-shadow:0 6px 18px #40200c22;
+}
+.rg-library strong { display:block; margin:8px 0 4px; }
+.rg-entry { display:flex; gap:8px; border-bottom:1px solid var(--line); }
+.rg-entry button { background:none; border:none; padding:9px 0; cursor:pointer; color:inherit; font:inherit; }
+.rg-entry button:first-child {
+  flex:1; text-align:left; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:#23463c;
+}
+.rg-entry button:hover { text-decoration:underline; }
+
 .rg-bookmarks {
   display: flex;
   align-items: center;
@@ -1058,6 +1171,13 @@ function resetConversation() {
   gap: 6px;
   padding: 5px 8px;
   font-weight: 700;
+}
+
+.rg-bookmark-title {
+  max-width: min(14ch, 45vw);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .rg-bookmark-tab.is-active .rg-bookmark-btn:hover,

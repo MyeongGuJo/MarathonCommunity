@@ -18,6 +18,8 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.List;
+import com.enjoytrip.web.service.ChatHistory;
 import java.util.Objects;
 
 @RestController
@@ -29,12 +31,13 @@ public class MemberController {
 
     private final MemberService members;
     private final ResetDelivery resetDelivery;
+    private final ChatHistory history;
 
     // 생성자 주입
     public MemberController(
         MemberService members,
-        ResetDelivery resetDelivery
-    ) {
+        ResetDelivery resetDelivery, ChatHistory history) {
+        this.history = history;
         this.members = members;
         this.resetDelivery = resetDelivery;
     }
@@ -106,9 +109,16 @@ public class MemberController {
         HttpServletRequest request,
         MemberAccount account
     ) {
+        List<ChatHistory.Guest> guests = List.of();
         HttpSession oldSession = request.getSession(false);
 
         if (oldSession != null) {
+            if (oldSession.getAttribute("memberId") == null &&
+                oldSession.getAttribute(AIController.CONVERSATIONS) instanceof Map<?,?> chats) {
+                synchronized (chats) {
+                    guests = chats.values().stream().map(ChatHistory.Guest.class::cast).toList();
+                }
+            }
             oldSession.invalidate();
         }
 
@@ -119,6 +129,47 @@ public class MemberController {
         session.setAttribute("version", account.version());
 
         csrf(session);
+        if (!guests.isEmpty()) {
+            session.setAttribute("pendingChats", guests);
+            try {
+                migrateChats(session, account.member().id());
+            } catch (RuntimeException ex) {
+                log.warn("책갈피 이전 실패. 목록 조회 시 재시도합니다.", ex);
+            }
+        }
+    }
+
+    private void migrateChats(HttpSession session, long member) {
+        synchronized (org.springframework.web.util.WebUtils.getSessionMutex(session)) {
+            if (session.getAttribute("pendingChats") instanceof List<?> guests) {
+                history.migrate(member, guests.stream().map(ChatHistory.Guest.class::cast).toList());
+                session.removeAttribute("pendingChats");
+            }
+        }
+    }
+
+    @GetMapping("/chats")
+    public ResponseEntity<?> chats(HttpServletRequest request) {
+        long member = requireMember(request).member().id();
+        migrateChats(request.getSession(false), member);
+        return response(HttpStatus.OK, history.list(member));
+    }
+
+    @GetMapping("/chats/{id}")
+    public ResponseEntity<?> chat(@PathVariable String id, HttpServletRequest request) {
+        return response(HttpStatus.OK, history.detail(requireMember(request).member().id(), id));
+    }
+
+    @PostMapping("/chats/{id}")
+    public void renameChat(@PathVariable String id, @RequestParam String title, HttpServletRequest request) {
+        validateCsrf(request);
+        history.rename(requireMember(request).member().id(), id, title);
+    }
+
+    @DeleteMapping("/chats/{id}")
+    public void deleteChat(@PathVariable String id, HttpServletRequest request) {
+        validateCsrf(request);
+        history.delete(requireMember(request).member().id(), id);
     }
 
     // 현재 세션 정보

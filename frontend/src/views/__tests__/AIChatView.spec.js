@@ -6,6 +6,7 @@ import * as api from '../../services/api'
 vi.mock('../../services/api', () => ({
   authState: { member: null },
   runningPreferencesRequest: vi.fn(),
+  chatHistoryRequest: vi.fn().mockResolvedValue([]),
   marathonChatRequest: vi.fn(),
 }))
 
@@ -421,9 +422,11 @@ describe('AIChatView', () => {
 })
 
 it('uses the signed-in profile and identifies the actual source of a course rating', async () => {
+  api.chatHistoryRequest.mockResolvedValue([])
   api.authState.member = { id: 42 }
   api.runningPreferencesRequest.mockResolvedValue({ courseType: '10K', scenery: true })
   api.marathonChatRequest.mockResolvedValue({
+    conversationId: 'test-room',
     answer: '이전 대회의 풍경 평가를 확인했어요.',
     recommendations: [{
       marathonId: 535, name: '내년 대회', courseType: '10K', status: 'REGISTRATION_UPCOMING',
@@ -444,4 +447,28 @@ it('uses the signed-in profile and identifies the actual source of a course rati
   expect(wrapper.text()).toContain('접수 예정')
   wrapper.unmount()
   api.authState.member = null
+})
+
+it('opens saved history, closes the tab without deletion and reopens it', async () => {
+  api.authState.member = { id: 42 }
+  api.runningPreferencesRequest.mockResolvedValue({})
+  api.chatHistoryRequest.mockResolvedValueOnce([{ id: 'r1', title: '서울', updatedAt: Date.now() }])
+    .mockResolvedValue({
+      turns: [{ question: '어디서 뛰지?', answer: '저장된 답변' }],
+      response: { conversationId: 'r1', answer: '저장된 답변', recommendations: [] },
+    })
+  const wrapper = mountView()
+  try {
+    await flushPromises()
+    expect(wrapper.text()).toContain('저장된 답변')
+    await wrapper.get('.rg-bookmark-close').trigger('click')
+    expect(wrapper.find('.rg-bookmark-tab').exists()).toBe(false)
+    await wrapper.get('.rg-entry button').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('저장된 답변')
+    expect(api.chatHistoryRequest).toHaveBeenLastCalledWith('r1')
+  } finally {
+    wrapper.unmount()
+    api.authState.member = null
+  }
 })

@@ -5,6 +5,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.util.Map;
+import java.util.List;
+import com.enjoytrip.web.service.ChatHistory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpSession;
@@ -19,10 +21,11 @@ class MemberPreferencesTest {
     private final MemberAccount user = new MemberAccount(7L, "test@example.com", "러너", "서울", "unused", 1L);
     private final MockHttpSession session = new MockHttpSession();
     private MockMvc mvc;
+    private final ChatHistory history = mock(ChatHistory.class);
 
     @BeforeEach
     void setup() {
-        mvc = MockMvcBuilders.standaloneSetup(new MemberController(service, null)).build();
+        mvc = MockMvcBuilders.standaloneSetup(new MemberController(service, null, history)).build();
         session.setAttribute("csrf", "token");
         session.setAttribute("memberId", 7L);
         session.setAttribute("version", 1L);
@@ -70,5 +73,18 @@ class MemberPreferencesTest {
         when(service.preferences(7L)).thenReturn(prefs);
         mvc.perform(get("/api/members/preferences").session(session).param("memberId", "42"))
                 .andExpect(jsonPath("$.goal").value("TRAVEL")).andExpect(jsonPath("$.scenery").value(true));
+    }
+
+    @Test
+    void loginTransfersGuestChatsOnce() throws Exception {
+        session.removeAttribute("memberId");
+        var guest = new ChatHistory.Guest(null, null, List.of(new ChatHistory.Turn("질문", "답변")));
+        session.setAttribute(AIController.CONVERSATIONS, Map.of("room", guest));
+        when(service.login(user.email(), "password123")).thenReturn(user);
+        var result = mvc.perform(post("/api/members/login").session(session).header("X-CSRF-Token", "token")
+            .param("email", user.email()).param("password", "password123")).andExpect(status().isOk()).andReturn();
+        var signedIn = (MockHttpSession) result.getRequest().getSession(false);
+        mvc.perform(get("/api/members/chats").session(signedIn)).andExpect(status().isOk());
+        verify(history).migrate(7L, List.of(guest));
     }
 }

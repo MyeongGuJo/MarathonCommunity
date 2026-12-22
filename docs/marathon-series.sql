@@ -50,22 +50,24 @@ INSERT INTO verified_editions VALUES
 
 -- 개최일이 미정인 고양 2027만 연도 공지를 근거로 허용한다.
 -- https://runable.me/magazine/172
-ALTER TABLE verified_editions ADD COLUMN resolved_id BIGINT NULL;
-UPDATE verified_editions v JOIN marathons m ON m.external_id=v.external_id
-SET v.resolved_id=m.id
-WHERE YEAR(m.start_date)=v.edition_year
-   OR (m.start_date IS NULL AND v.external_id='2027-goyang-half' AND v.edition_year=2027);
+DROP TEMPORARY TABLE IF EXISTS resolved_editions;
+CREATE TEMPORARY TABLE resolved_editions AS
+SELECT v.*, m.id AS resolved_id
+FROM verified_editions v
+LEFT JOIN marathons m ON m.external_id = v.external_id
+    AND (YEAR(m.start_date) = v.edition_year
+         OR (m.start_date IS NULL AND v.external_id = '2027-goyang-half' AND v.edition_year = 2027));
 
 START TRANSACTION;
 INSERT INTO marathon_series (series_id, name)
-SELECT DISTINCT v.series_id, v.name FROM verified_editions v
+SELECT DISTINCT v.series_id, v.name FROM resolved_editions v
 JOIN marathons m ON m.id = v.resolved_id
 LEFT JOIN marathon_series s ON s.series_id = v.series_id
 WHERE s.series_id IS NULL;
 
 INSERT INTO marathon_editions (marathon_id, series_id, edition_year)
 SELECT m.id, v.series_id, v.edition_year
-FROM verified_editions v
+FROM resolved_editions v
 JOIN marathons m ON m.id = v.resolved_id
 JOIN marathon_series s ON s.series_id = v.series_id AND s.name = v.name
 LEFT JOIN marathon_editions e ON e.marathon_id = m.id
@@ -76,7 +78,7 @@ COMMIT;
 SELECT v.external_id, CASE WHEN m.id IS NULL THEN 'MISSING'
     WHEN e.marathon_id IS NULL OR v.resolved_id IS NULL THEN 'CHECK'
     ELSE 'OK' END AS mapping_status
-FROM verified_editions v LEFT JOIN marathons m ON m.external_id = v.external_id
+FROM resolved_editions v LEFT JOIN marathons m ON m.external_id = v.external_id
 LEFT JOIN marathon_editions e ON e.marathon_id = m.id AND e.series_id = v.series_id
     AND e.edition_year = v.edition_year;
-DROP TEMPORARY TABLE verified_editions;
+DROP TEMPORARY TABLE resolved_editions, verified_editions;
