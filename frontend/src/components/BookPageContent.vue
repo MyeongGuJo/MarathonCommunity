@@ -151,7 +151,7 @@ function formatCourseLabels(courseTypes) {
     <!-- Identical Header Height on Both Pages -->
     <header class="page-head">
       <div class="page-title-group">
-        <h2 class="page-title">마라톤 대회 색인</h2>
+        <h2 class="page-title">마라톤 대회 목록</h2>
         <span class="page-count">({{ totalCount.toLocaleString('ko-KR') }})</span>
       </div>
       <span class="page-range">{{ rangeLabel }}</span>
@@ -159,7 +159,7 @@ function formatCourseLabels(courseTypes) {
 
     <!-- Page Body -->
     <div v-if="loading && side === 'right'" class="page-state-box">
-      대회 색인을 펼치고 있습니다.
+      대회 목록을 불러오고 있어요.
     </div>
     <div v-else-if="errorMessage && side === 'right'" class="page-state-box">
       <p>{{ errorMessage }}</p>
@@ -220,7 +220,7 @@ function formatCourseLabels(courseTypes) {
     </div>
     <div v-else class="page-end-sheet">
       <span class="end-fleuron" aria-hidden="true">❦</span>
-      <strong>이 색인의 마지막 장입니다</strong>
+      <strong>마지막 장까지 다 보셨어요</strong>
       <p>하단 AI 가이드에게 원하는 조건의 대회를 추천받아 보세요.</p>
     </div>
   </section>

@@ -410,7 +410,7 @@ onBeforeUnmount(() => {
     <h2>찾으시는 마라톤 대회가 없습니다</h2>
     <p>대회 번호가 잘못되었거나 아직 등록되지 않은 대회입니다.</p>
     <div class="buttons" style="justify-content: center">
-      <RouterLink class="btn primary" to="/">대회 색인으로</RouterLink>
+      <RouterLink class="btn primary" to="/">대회 목록으로</RouterLink>
       <RouterLink class="btn" to="/community">여행기 보기</RouterLink>
     </div>
   </div>

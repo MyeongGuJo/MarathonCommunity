@@ -92,7 +92,7 @@ function source({ year, courseType, ratingCount }) {
 
 <template>
   <div class="links">
-    <RouterLink to="/">← 대회 색인</RouterLink>
+    <RouterLink to="/">← 대회 목록</RouterLink>
     <RouterLink to="/ai-chat">AI 가이드에게 물어보기 ↗</RouterLink>
   </div>
   <div class="guide atlas-book">

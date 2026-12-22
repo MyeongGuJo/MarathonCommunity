@@ -101,7 +101,7 @@ describe('HomeView refactored layout: index tabs, 4+4 spreads, dual curls, miles
     expect(wrapper.find('.tabs-meta-strip').exists()).toBe(false)
     expect(wrapper.find('.index-tabs-bar .index-tab-search').exists()).toBe(true)
     expect(wrapper.find('.index-tabs-bar .index-tab-sort').exists()).toBe(true)
-    expect(wrapper.find('.page-title-group').text()).toContain('마라톤 대회 색인')
+    expect(wrapper.find('.page-title-group').text()).toContain('마라톤 대회 목록')
     expect(wrapper.find('.page-count').text()).toBe('(15)')
     expect(wrapper.find('.course-pagination').exists()).toBe(true)
     expect(wrapper.find('.book-turn-stage .index-tabs-wrapper').exists()).toBe(false)
