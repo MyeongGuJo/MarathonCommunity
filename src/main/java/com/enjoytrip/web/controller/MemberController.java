@@ -1,6 +1,7 @@
 package com.enjoytrip.web.controller;
 
 import com.enjoytrip.web.model.MemberAccount;
+import com.enjoytrip.web.dao.MarathonBookmarkDao;
 import com.enjoytrip.web.model.RunningPreferences;
 import com.enjoytrip.web.service.MemberService;
 import com.enjoytrip.web.service.MemberService.ResetDelivery;
@@ -32,14 +33,39 @@ public class MemberController {
     private final MemberService members;
     private final ResetDelivery resetDelivery;
     private final ChatHistory history;
+    private final MarathonBookmarkDao bookmarks;
 
     // 생성자 주입
     public MemberController(
         MemberService members,
-        ResetDelivery resetDelivery, ChatHistory history) {
+        ResetDelivery resetDelivery, ChatHistory history, MarathonBookmarkDao bookmarks) {
+        this.bookmarks = bookmarks;
         this.history = history;
         this.members = members;
         this.resetDelivery = resetDelivery;
+    }
+
+    @GetMapping("/me/bookmarks")
+    public ResponseEntity<List<Long>> calendar(HttpServletRequest request) {
+        return response(HttpStatus.OK, bookmarks.list(requireMember(request).member().id()));
+    }
+
+    @PutMapping("/me/bookmarks/{raceId}")
+    public ResponseEntity<List<Long>> saveRace(HttpServletRequest request, @PathVariable("raceId") long raceId) {
+        long memberId = requireMember(request).member().id();
+        validateCsrf(request);
+        bookmarks.save(memberId, raceId);
+        var saved = bookmarks.list(memberId);
+        if (!saved.contains(raceId)) throw new IllegalArgumentException("대회를 찾을 수 없습니다.");
+        return response(HttpStatus.OK, saved);
+    }
+
+    @DeleteMapping("/me/bookmarks/{raceId}")
+    public ResponseEntity<List<Long>> removeRace(HttpServletRequest request, @PathVariable("raceId") long raceId) {
+        long memberId = requireMember(request).member().id();
+        validateCsrf(request);
+        bookmarks.remove(memberId, raceId);
+        return response(HttpStatus.OK, bookmarks.list(memberId));
     }
 
     // JSON 응답 및 캐시 방지

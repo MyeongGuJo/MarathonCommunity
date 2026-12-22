@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.util.Map;
+import com.enjoytrip.web.dao.MarathonBookmarkDao;
 import java.util.List;
 import com.enjoytrip.web.service.ChatHistory;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,6 +18,7 @@ import com.enjoytrip.web.model.RunningPreferences;
 import com.enjoytrip.web.service.MemberService;
 
 class MemberPreferencesTest {
+    private final MarathonBookmarkDao bookmarks = mock(MarathonBookmarkDao.class);
     private final MemberService service = mock(MemberService.class);
     private final MemberAccount user = new MemberAccount(7L, "test@example.com", "러너", "서울", "unused", 1L);
     private final MockHttpSession session = new MockHttpSession();
@@ -25,11 +27,27 @@ class MemberPreferencesTest {
 
     @BeforeEach
     void setup() {
-        mvc = MockMvcBuilders.standaloneSetup(new MemberController(service, null, history)).build();
+        mvc = MockMvcBuilders.standaloneSetup(new MemberController(service, null, history, bookmarks)).build();
         session.setAttribute("csrf", "token");
         session.setAttribute("memberId", 7L);
         session.setAttribute("version", 1L);
         when(service.account(7L)).thenReturn(user);
+    }
+
+    @Test
+    void calendarUsesSessionOwnerAndCsrf() throws Exception {
+        String path = "/api/members/me/bookmarks";
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(put(path + "/3").session(session)).andExpect(status().isForbidden());
+        verifyNoInteractions(bookmarks);
+        when(bookmarks.list(7L)).thenReturn(List.of(3L), List.of(3L), List.of());
+        mvc.perform(put(path + "/3").session(session).header("X-CSRF-Token", "token"))
+            .andExpect(status().isOk());
+        verify(bookmarks).save(7L, 3L);
+        mvc.perform(get(path).session(session)).andExpect(jsonPath("$[0]").value(3));
+        mvc.perform(delete(path + "/3").session(session).header("X-CSRF-Token", "token"))
+            .andExpect(jsonPath("$").isEmpty());
+        verify(bookmarks).remove(7L, 3L);
     }
 
     @Test
