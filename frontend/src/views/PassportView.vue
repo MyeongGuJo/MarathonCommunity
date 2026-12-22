@@ -4,9 +4,12 @@ import { useRoute } from 'vue-router'
 import { authState, marathonOptionsRequest } from '../services/api'
 import { useCalendar } from '../services/calendar'
 import RaceCalendar from '../components/RaceCalendar.vue'
+import PassportStamps from '../components/PassportStamps.vue'
 
 const route = useRoute()
 const tabs = [
+  ['/passport', '완주 도장'],
+  ['/passport/manage', '도장 관리'],
   ['/passport/calendar', '캘박'],
 ]
 const page = computed(() => tabs.findIndex(([path]) => route.path === path))
@@ -42,8 +45,9 @@ watch(() => route.path, () => {
       <button class="btn" @click="error ? update() : load()">다시 시도</button>
     </div>
     <div v-else-if="!ready || !loaded" class="notice" role="status">여권을 펼치고 있어요…</div>
-    <RaceCalendar v-else :races="races.filter(r => ids.includes(r.marathonId))"
+    <RaceCalendar v-else-if="route.params.tab === 'calendar'" :races="races.filter(r => ids.includes(r.marathonId))"
       :pending="pending" @remove="update" />
+    <PassportStamps v-else :races="races" :ids="ids" />
     <div class="row turns">
       <RouterLink v-if="page > 0" :to="tabs[page-1][0]">← {{ tabs[page-1][1] }}</RouterLink><span v-else />
       <span>{{ page * 2 + 1 }} – {{ page * 2 + 2 }} / {{ tabs.length * 2 }}</span>

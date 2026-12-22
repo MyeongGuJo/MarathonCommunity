@@ -69,7 +69,10 @@ function countdown(date) {
           <small>{{ r.eventDate || '날짜 미정' }} · {{ statusDisplay(r.status).label }}{{ countdown(r.eventDate) }}</small>
           <small>{{ r.location }}</small>
         </RouterLink>
-        <button class="btn" :disabled="pending" :aria-label="r.name+' 캘박 해제'" @click="$emit('remove',r.marathonId)">해제</button>
+        <div class="tools">
+          <RouterLink v-if="r.status === 'FINISHED'" :to="{ path: '/passport/manage', query: { race: r.marathonId } }">도장 관리</RouterLink>
+          <button class="btn" :disabled="pending" :aria-label="r.name+' 캘박 해제'" @click="$emit('remove',r.marathonId)">해제</button>
+        </div>
       </div>
       <div class="months">
         <button v-for="m in months.filter(m => m !== month)" :key="m" @click="jump(m)">{{ m }} ↗</button>
@@ -89,6 +92,6 @@ button:not(.btn) { border: none; background: transparent; color: inherit; font: 
 .grid .today { border: 1px dashed currentColor; }
 .grid button:hover, .grid button[aria-pressed=true] { outline: 2px solid var(--ink); }
 .legend, .months { margin-top: 24px; color: var(--red); font-size: 14px; }
-.entry .btn { flex-shrink: 0; }
+.tools { display: grid; gap: 6px; flex-shrink: 0; color: var(--red); font-size: 14px; }
 h2 { margin: 24px 0 12px; }
 </style>
