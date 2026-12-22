@@ -37,8 +37,8 @@ describe('AIChatView', () => {
   it('sets page title, renders initial guide UI, and disables submit for blank input', async () => {
     const wrapper = mountView()
 
-    expect(document.title).toBe('런슐랭 AI 가이드')
-    expect(wrapper.find('h1').text()).toBe('런슐랭 AI 가이드')
+    expect(document.title).toBe('런슐랭 가이드')
+    expect(wrapper.find('h1').text()).toBe('런슐랭 가이드')
     expect(wrapper.find('#chat-title').text()).toBe('가이드에게 물어보기')
     expect(wrapper.find('.rg-status-pill').text()).toBe('새 대화')
 
