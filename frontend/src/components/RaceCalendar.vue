@@ -34,16 +34,14 @@ const shown = computed(() => monthly.value.filter(e => !selected.value || e.date
 const undated = computed(() => props.races.filter(r => !r.eventDate))
 const hovered = ref(null)
 const focused = ref(null)
-const activeRace = computed(() => hovered.value ?? focused.value)
-const related = computed(() => new Map(entries.value
-  .filter(e => e.race.marathonId === activeRace.value)
-  .map(e => [e.date, e.events])))
+const active = computed(() => hovered.value ?? focused.value)
 
-function highlight(race) {
+function highlight(race, date, events) {
+  const item = { id: race.marathonId, date, events }
   return {
-    mouseenter: () => { hovered.value = race.marathonId },
+    mouseenter: () => { hovered.value = item },
     mouseleave: () => { hovered.value = null },
-    focusin: () => { focused.value = race.marathonId },
+    focusin: () => { focused.value = item },
     focusout: () => { focused.value = null },
   }
 }
@@ -87,13 +85,13 @@ function countdown(date) {
         <span v-for="w in '일월화수목금토'" :key="w">{{ w }}</span>
         <i v-for="n in start.getUTCDay()" :key="'blank'+n" />
         <button v-for="({date, count, marks}, i) in days" :key="date"
-          :class="{ marked: count, today: date === today, related: related.has(date) }"
+          :class="{ marked: count, today: date === today, related: active?.date === date }"
           :aria-label="date + ' 저장 ' + count + '건'" :aria-pressed="selected === date"
           :title="marks.map(t => t.label).join(' · ')"
           @click="selected = selected === date ? '' : date">
           {{ i+1 }}
           <span class="marks" aria-hidden="true">
-            <i v-for="t in marks" :key="t.key" :class="[t.key, { muted: related.has(date) && !related.get(date).includes(t) }]">{{ t.symbol }}</i>
+            <i v-for="t in marks" :key="t.key" :class="[t.key, { muted: active?.date === date && !active.events.includes(t) }]">{{ t.symbol }}</i>
           </span>
           <small v-if="count > 1">{{ count }}건</small>
         </button>
@@ -112,7 +110,7 @@ function countdown(date) {
       <div :key="selected || month" class="schedule-list" role="region" aria-label="저장한 대회 일정">
         <p v-if="!shown.length">이 기간에는 일정이 없어요. <RouterLink to="/">대회 찾기 ↗</RouterLink></p>
         <div v-for="{race:r,date,events} in shown" :key="date+'-'+r.marathonId" class="row entry"
-          :class="{ related: activeRace === r.marathonId }" v-on="highlight(r)">
+          :class="{ related: active?.id === r.marathonId && active.date === date }" v-on="highlight(r,date,events)">
           <RouterLink :to="'/marathons/'+r.marathonId">
             <div class="when">{{ date }}{{ countdown(date) }}</div>
             <span v-for="t in events" :key="t.key" class="tag"><i :class="t.key">{{ t.symbol }}</i> {{ t.label }}</span>
@@ -127,7 +125,7 @@ function countdown(date) {
         <template v-if="!selected && undated.length">
           <h3>대회일 미정</h3>
           <div v-for="r in undated" :key="r.marathonId" class="row entry"
-            :class="{ related: activeRace === r.marathonId }" v-on="highlight(r)">
+            :class="{ related: active?.id === r.marathonId && !active.date }" v-on="highlight(r)">
             <RouterLink :to="'/marathons/'+r.marathonId">{{ r.name }}</RouterLink>
             <button class="btn" :disabled="pending" @click="$emit('remove',r.marathonId)">해제</button>
           </div>
@@ -142,7 +140,20 @@ function countdown(date) {
 
 <style scoped>
 .agenda { display: flex; flex-direction: column; min-height: 0; }
-.schedule-list { min-height: 0; overflow-y: auto; padding: 3px 8px 3px 3px; scrollbar-width: thin; }
+.schedule-list { min-height: 0; overflow-y: auto; padding: 3px 10px 3px 3px; }
+.schedule-list::-webkit-scrollbar { width: 8px; }
+.schedule-list::-webkit-scrollbar-button { display: none; height: 0; }
+.schedule-list::-webkit-scrollbar-track { background: linear-gradient(var(--line),var(--line)) center / 1px 100% no-repeat; }
+.schedule-list::-webkit-scrollbar-thumb {
+  background: #967853;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: 8px;
+}
+.schedule-list::-webkit-scrollbar-thumb:hover { background-color: var(--red-deep); }
+@supports not selector(::-webkit-scrollbar) {
+  .schedule-list { scrollbar-width: thin; scrollbar-color: #967853 transparent; }
+}
 .agenda .schedule-list .entry { padding-inline: 10px; }
 .entry.related { background: #e6d8b8; box-shadow: inset 3px 0 var(--red); }
 .grid .related { background: #e6d8b8; box-shadow: inset 0 0 0 2px var(--red); }
