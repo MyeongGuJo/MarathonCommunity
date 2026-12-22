@@ -15,6 +15,7 @@
         <result property="title" column="title"/>
         <result property="content" column="content"/>
         <result property="viewCount" column="view_count"/>
+        <result property="commentCount" column="comment_count"/>
         <result property="createdAt" column="created_at"/>
         <result property="updatedAt" column="updated_at"/>
         <association property="marathonSummary" javaType="com.enjoytrip.web.model.MarathonSummary">
@@ -36,15 +37,8 @@
                     bp.marathon_id IS NOT NULL
                 </otherwise>
             </choose>
-            <if test="not freeBoard and region != null and region != ''">
-                <choose>
-                    <when test="region == '전국'">
-                        1 = 1
-                    </when>
-                    <otherwise>
-                        bp.region = #{region}
-                    </otherwise>
-                </choose>
+            <if test="not freeBoard and region != null and region != '' and region != '전국'">
+                        AND bp.region = #{region}
             </if>
             <if test="keyword != null and keyword != ''">
                 AND (
@@ -64,6 +58,10 @@
         bp.title,
         bp.content,
         bp.view_count,
+        (SELECT COUNT(*)
+         FROM board_comments bc
+         WHERE bc.post_id = bp.post_id
+           AND bc.deleted_at IS NULL) AS comment_count,
         bp.created_at,
         bp.updated_at,
         m.id AS summary_marathon_id,

@@ -38,9 +38,11 @@ class CommentServiceTest {
         root.setDeletedAt(LocalDateTime.now());
         root.setReplyCount(2);
         when(dao.count(1, null)).thenReturn(11L);
+        when(dao.countActiveByPostId(1)).thenReturn(15L);
         when(dao.list(1, null, 10, 10)).thenReturn(List.of(root));
         var page = service.page(1, null, 99, null);
         assertEquals(2, page.getPage());
+        assertEquals(15L, page.getCommentCount());
         var item = page.getComments().getFirst();
         assertNull(item.getContent());
         assertNull(item.getAuthorName());

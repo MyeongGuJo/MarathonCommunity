@@ -26,11 +26,12 @@ public class CommentService {
             if (root.getParentCommentId() != null) throw CommentError.INVALID_COMMENT_PARENT.failure();
         }
         long count = comments.count(postId, parent);
+        long commentCount = comments.countActiveByPostId(postId);
         int pages = (int) Math.ceilDiv(count, SIZE);
         int page = Math.max(1, Math.min(requested, pages));
         var rows = comments.list(postId, parent, (page - 1L) * SIZE, SIZE);
         return new BoardCommentPage(rows.stream().map(c -> response(c, viewer)).toList(),
-                page, SIZE, count, pages);
+                page, SIZE, count, pages, commentCount);
     }
 
     private void requirePost(long postId) {

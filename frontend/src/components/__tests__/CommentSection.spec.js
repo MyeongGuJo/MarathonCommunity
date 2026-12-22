@@ -205,3 +205,47 @@ it('본인 댓글 수정과 삭제 후 목록을 갱신한다', async () => {
   expect(communityRequest).toHaveBeenCalledWith('/1/comments/3', { method: 'DELETE', body: undefined })
   expect(wrapper.text()).toContain('삭제된 댓글입니다.')
 })
+
+it('게시글 전체 활성 댓글 수(commentCount)를 제목에 표시하고 답글 변경 시 동기화한다', async () => {
+  communityRequest.mockResolvedValueOnce({ ...page(root), totalCount: 1, commentCount: 2 })
+  wrapper = mount(CommentSection, {
+    props: { postId: 1 },
+    global: { stubs: { RouterLink: true } },
+  })
+  await flushPromises()
+  expect(wrapper.get('h3').text()).toBe('댓글 2')
+
+  communityRequest.mockResolvedValueOnce({ ...page({ commentId: 4, content: '답글' }), totalCount: 1, commentCount: 2 })
+  await click('답글 1개 보기')
+  await click('답글 쓰기')
+  const form = wrapper.get('.replies form')
+  await form.get('textarea').setValue('새 답글')
+  communityRequest
+    .mockResolvedValueOnce({})
+    .mockResolvedValueOnce({ ...page({ commentId: 5, content: '새 답글' }), totalCount: 2, commentCount: 3 })
+  await form.trigger('submit')
+  await flushPromises()
+
+  expect(wrapper.get('h3').text()).toBe('댓글 3')
+})
+
+it('비회원에게는 입력창형 로그인 유도 영역을 노출한다', async () => {
+  authState.member = null
+  communityRequest.mockResolvedValueOnce({ ...page(root), totalCount: 1, commentCount: 1 })
+  wrapper = mount(CommentSection, {
+    props: { postId: 1 },
+    global: {
+      stubs: {
+        RouterLink: {
+          props: ['to'],
+          template: '<a :href="to"><slot /></a>',
+        },
+      },
+    },
+  })
+  await flushPromises()
+  const prompt = wrapper.get('a.login-prompt')
+  expect(prompt.attributes('href')).toBe('/account')
+  expect(prompt.text()).toContain('로그인 후 댓글을 남겨 보세요.')
+  expect(prompt.get('.login-prompt-btn').text()).toBe('로그인 ↗')
+})
