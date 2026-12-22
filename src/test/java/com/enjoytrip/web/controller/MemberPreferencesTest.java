@@ -1,0 +1,74 @@
+package com.enjoytrip.web.controller;
+
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import com.enjoytrip.web.model.MemberAccount;
+import com.enjoytrip.web.model.RunningPreferences;
+import com.enjoytrip.web.service.MemberService;
+
+class MemberPreferencesTest {
+    private final MemberService service = mock(MemberService.class);
+    private final MemberAccount user = new MemberAccount(7L, "test@example.com", "러너", "서울", "unused", 1L);
+    private final MockHttpSession session = new MockHttpSession();
+    private MockMvc mvc;
+
+    @BeforeEach
+    void setup() {
+        mvc = MockMvcBuilders.standaloneSetup(new MemberController(service, null)).build();
+        session.setAttribute("csrf", "token");
+        session.setAttribute("memberId", 7L);
+        session.setAttribute("version", 1L);
+        when(service.account(7L)).thenReturn(user);
+    }
+
+    @Test
+    void legacySignupCanSkipTheSurvey() throws Exception {
+        when(service.register(user.email(), user.name(), "password123", RunningPreferences.from(Map.of())))
+                .thenReturn(user);
+        mvc.perform(post("/api/members/signup").session(session).header("X-CSRF-Token", "token")
+                .param("email", user.email()).param("name", user.name()).param("password", "password123"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(7));
+    }
+
+    @Test
+    void signupAcceptsOptionalSelections() throws Exception {
+        var expected = new RunningPreferences("NEW", "10K", "수도권", "FINISH", true, false, true);
+        when(service.register(user.email(), user.name(), "password123", expected)).thenReturn(user);
+        mvc.perform(post("/api/members/signup").session(session).header("X-CSRF-Token", "token")
+                .param("email", user.email()).param("name", user.name()).param("password", "password123")
+                .param("experience", "NEW").param("courseType", "10K").param("goal", "FINISH")
+                .param("preferredRegion", "수도권").param("beginner", "true").param("scenery", "true"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(7));
+    }
+
+    @Test
+    void requiresSessionAndCsrfAndRejectsUnsupportedValues() throws Exception {
+        mvc.perform(get("/api/members/preferences")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/members/preferences").session(session)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/members/preferences").session(session).header("X-CSRF-Token", "token")
+                .param("courseType", "invalid")).andExpect(status().isBadRequest());
+        verify(service, never()).savePreferences(anyLong(), any());
+    }
+
+    @Test
+    void preferencesAreScopedToAuthenticatedMember() throws Exception {
+        var prefs = RunningPreferences.from(Map.of("goal", "TRAVEL", "scenery", "true"));
+        mvc.perform(get("/api/members/preferences").session(session))
+                .andExpect(status().isOk()).andExpect(content().json("{}"));
+        mvc.perform(post("/api/members/preferences").session(session).header("X-CSRF-Token", "token")
+                .param("memberId", "42").param("goal", "TRAVEL").param("scenery", "true"))
+                .andExpect(status().isOk());
+        verify(service).savePreferences(7L, prefs);
+        when(service.preferences(7L)).thenReturn(prefs);
+        mvc.perform(get("/api/members/preferences").session(session).param("memberId", "42"))
+                .andExpect(jsonPath("$.goal").value("TRAVEL")).andExpect(jsonPath("$.scenery").value(true));
+    }
+}

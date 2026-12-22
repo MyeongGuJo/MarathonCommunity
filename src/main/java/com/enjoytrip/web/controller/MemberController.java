@@ -1,6 +1,7 @@
 package com.enjoytrip.web.controller;
 
 import com.enjoytrip.web.model.MemberAccount;
+import com.enjoytrip.web.model.RunningPreferences;
 import com.enjoytrip.web.service.MemberService;
 import com.enjoytrip.web.service.MemberService.ResetDelivery;
 
@@ -155,12 +156,13 @@ public class MemberController {
         @RequestParam("email") String email,
         @RequestParam("name") String name,
         @RequestParam("password") String password,
+        @RequestParam Map<String, String> values,
         HttpServletRequest request
     ) {
         validateCsrf(request);
 
         MemberAccount account =
-            members.register(email, name, password);
+            members.register(email, name, password, RunningPreferences.from(values));
 
         establishSession(request, account);
 
@@ -205,6 +207,22 @@ public class MemberController {
             HttpStatus.OK,
             Map.of("message", "로그아웃되었습니다.")
         );
+    }
+
+    @GetMapping("/preferences")
+    public ResponseEntity<?> preferences(HttpServletRequest request) {
+        long id = requireMember(request).member().id();
+        var preferences = members.preferences(id);
+        return response(HttpStatus.OK, preferences == null ? Map.of() : preferences);
+    }
+
+    @PostMapping("/preferences")
+    public ResponseEntity<?> savePreferences(@RequestParam Map<String, String> values, HttpServletRequest request) {
+        validateCsrf(request);
+        long id = requireMember(request).member().id();
+        var preferences = RunningPreferences.from(values);
+        members.savePreferences(id, preferences);
+        return response(HttpStatus.OK, preferences);
     }
 
     // 회원 정보 수정

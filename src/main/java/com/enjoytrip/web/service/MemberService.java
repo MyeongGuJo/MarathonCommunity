@@ -1,6 +1,7 @@
 package com.enjoytrip.web.service;
 
 import com.enjoytrip.web.model.MemberAccount;
+import com.enjoytrip.web.model.RunningPreferences;
 import com.enjoytrip.web.repository.MemberRepository;
 import com.enjoytrip.web.exception.DuplicateEmailException;
 
@@ -8,9 +9,10 @@ import java.time.Instant;
 import java.util.Locale;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service("Member")
-public final class MemberService {
+public class MemberService {
 
     private final MemberRepository repository;
     private final String dummyHash = Passwords.hash("UnusedPassword123");
@@ -45,7 +47,8 @@ public final class MemberService {
     }
 
     // 회원가입
-    public MemberAccount register(String email, String name, String password) {
+    @Transactional
+    public MemberAccount register(String email, String name, String password, RunningPreferences preferences) {
         email = email(email);
         name = text(name, 50, "이름");
 
@@ -57,7 +60,9 @@ public final class MemberService {
             throw new IllegalArgumentException("이미 가입된 이메일입니다.");
         }
 
-        return repository.findByEmail(email);
+        var account = repository.findByEmail(email);
+        if (!preferences.empty()) repository.savePreferences(account.id(), preferences);
+        return account;
     }
 
     // 로그인
@@ -143,5 +148,13 @@ public final class MemberService {
 
     public interface ResetDelivery {
         void deliver(String email, String token) throws Exception;
+    }
+
+    public RunningPreferences preferences(long memberId) {
+        return repository.preferences(memberId);
+    }
+
+    public void savePreferences(long memberId, RunningPreferences preferences) {
+        repository.savePreferences(memberId, preferences);
     }
 }
