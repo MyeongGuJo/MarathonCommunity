@@ -90,7 +90,12 @@ nav { display: flex; background: var(--red-deep); border-radius: 10px 10px 0 0; 
 nav a { text-align: center; font-weight: bold; padding: 12px 3%; background: #deceaf; border-radius: 6px 6px 0 0; }
 nav a[aria-current] { color: var(--red); background: var(--paper); box-shadow: inset 0 3px #be9456; }
 .notice { padding: 50px 4%; }
-.book > .atlas-book { height: calc(var(--page-height) + 10px); overflow: auto; }
+.book > nav + .atlas-book,
+.book > nav + div :deep(.atlas-book) {
+  border-top: 0;
+  border-radius: 0 0 6px 6px;
+}
+.book > .atlas-book { height: calc(var(--page-height) + 5px); overflow: auto; }
 .book > .atlas-book :deep(.leaves) { min-height: var(--page-height); }
 @media(min-width:801px) {
   .book > .atlas-book :deep(.leaves) { height: var(--page-height); }
