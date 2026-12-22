@@ -8,6 +8,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.LocalDate;
 import java.util.List;
+import com.enjoytrip.web.model.MarathonRecommendationCriteria;
+import com.enjoytrip.web.model.MarathonSchedule;
+import com.enjoytrip.web.model.RunningPreferences;
+import com.enjoytrip.web.service.RunnerRecommendations.Priority;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -200,5 +204,22 @@ class MarathonControllerTest {
                 .andExpect(jsonPath("$[1].marathonId").value(3))
                 .andExpect(jsonPath("$[1].year").value(2027))
                 .andExpect(jsonPath("$[1].startDate").doesNotExist());
+    }
+
+    @Test
+    void picksUseExplicitFiltersAndThreeDistinctCandidates() throws Exception {
+        mockMvc.perform(get("/api/marathons/picks").param("priority", "SCENERY")
+                .param("course", "10K").param("region", "수도권")).andExpect(status().isOk());
+        org.mockito.Mockito.verify(marathonService).personalized(
+                new MarathonRecommendationCriteria("수도권", MarathonSchedule.today().plusDays(1), null, "10K", null, null),
+                RunningPreferences.from(java.util.Map.of()), java.util.Set.of(Priority.SCENERY), 3);
+    }
+
+    @Test
+    void rejectInvalidPickOptions() throws Exception {
+        mockMvc.perform(get("/api/marathons/picks").param("priority", "INVALID")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/marathons/picks").param("priority", "BEGINNER").param("course", "INVALID"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(marathonService);
     }
 }

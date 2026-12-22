@@ -1,6 +1,13 @@
 package com.enjoytrip.web.controller;
 
 import java.util.List;
+import java.util.Set;
+
+import com.enjoytrip.web.model.MarathonRecommendationCandidate;
+import com.enjoytrip.web.model.MarathonRecommendationCriteria;
+import com.enjoytrip.web.model.MarathonSchedule;
+import com.enjoytrip.web.model.RunningPreferences;
+import com.enjoytrip.web.service.RunnerRecommendations.Priority;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,6 +35,21 @@ public class MarathonController {
     public MarathonController(MarathonService marathonService, BoardService boardService) {
         this.marathonService = marathonService;
         this.boardService = boardService;
+    }
+
+    @GetMapping("/picks")
+    public List<MarathonRecommendationCandidate> picks(
+            @RequestParam("priority") Priority priority,
+            @RequestParam(value = "region", required = false) String region,
+            @RequestParam(value = "course", required = false) String course) {
+        MarathonRecommendationCriteria criteria;
+        try {
+            criteria = new MarathonRecommendationCriteria(region, MarathonSchedule.today().plusDays(1),
+                    null, course, null, null);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
+        return marathonService.personalized(criteria, RunningPreferences.from(java.util.Map.of()), Set.of(priority), 3);
     }
 
     @GetMapping("/options")
