@@ -470,9 +470,15 @@ QnA 입력 제한은 제목 1~120자, 본문 1~5,000자, 답글 1~2,000자입니
 
 ## 마라톤 시리즈와 연도별 상세 조회
 
-MySQL 8에서 `src/main/resources/schema.sql`을 적용하고 기존 대회 데이터를 적재한 뒤
-`docs/marathon-series.sql`을 실행한다. 개발용 데이터는 `docs/marathon-data-test.sql`,
-`docs/marathon-data-2027.sql` 순으로 적재한다. 매핑은 자동 실행되지 않는다.
+MySQL 8에서 `src/main/resources/schema.sql`을 적용하고 다음 순서로 개발 데이터를 적재한다.
+기존 개발 DB에 기본 데이터가 이미 있다면 2번부터 진행한다.
+
+1. `docs/marathon-data-test.sql` → `docs/marathon-data-2027.sql`
+2. `docs/marathon-date-fix.sql` → `docs/marathon-history.sql`
+3. `docs/marathon-series.sql` → `docs/marathon-history-check.sql`
+
+새 개발 DB 기준 대회 321건, 2026·2027년 연결 12개, 회차 28건, 4개 연도 연결 2개다.
+마지막 이상 조회 결과는 0건이어야 한다. 매핑은 자동 실행되지 않는다.
 `OK`는 연결 완료, `MISSING`은 대회 미등록, `CHECK`는 연도나 기존 연결 확인이 필요한 경우다.
 
 새 연결은 후보의 공식 사이트, 주최자, 장소 및 회차를 확인한 뒤 매핑 파일의
@@ -484,3 +490,7 @@ MySQL 8에서 `src/main/resources/schema.sql`을 적용하고 기존 대회 데�
 가장 가까운 등록 회차를 반환하므로 직전 연도 리뷰를 표시할 때는 연도를 확인한다.
 미연결 대회는 연결 정보가 없고 개최 연도는 시작일에서 가져온다.
 테스트 데이터에서 535의 이전 회차는 257, 487의 다음 회차는 551이다.
+
+`GET /api/marathons/{id}/editions`는 현재 회차를 포함해 개최 연도 오름차순으로 반환한다.
+미연결 대회는 빈 배열, 없는 대회는 404를 반환한다. 고양 2027은 날짜가 미정이라
+`year`만 있고 `startDate`는 null이다. 과거 리뷰와 코스는 다른 회차에 복제하지 않는다.
