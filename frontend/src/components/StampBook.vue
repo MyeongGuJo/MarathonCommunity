@@ -69,6 +69,6 @@ onBeforeUnmount(() => clearTimeout(timer))
 .stamp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin: 20px 0; }
 .stamp-bar :deep(nav) { margin-left: auto; }
 @media(max-width:790px) {
-  .atlas-book :deep(.book-spread-base) { grid-template-columns: 100%; grid-template-rows: repeat(2, 50%); }
+  .atlas-book :deep(.book-spread-base) { height: var(--page-height); grid-template-rows: repeat(2, 50%); }
 }
 </style>
