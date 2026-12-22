@@ -86,7 +86,7 @@ function source({ year, courseType, ratingCount }) {
     <RouterLink to="/">← 대회 색인</RouterLink>
     <RouterLink to="/ai-chat">AI 가이드에게 물어보기 ↗</RouterLink>
   </div>
-  <div class="guide">
+  <div class="guide atlas-book">
     <aside class="binding">
       <div class="frame">
         <small>KOREA · RUNNER’S GUIDE</small>
@@ -177,10 +177,6 @@ function source({ year, courseType, ratingCount }) {
 .guide {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  background: var(--paper);
-  border: 5px solid var(--red-deep);
-  border-radius: 6px;
-  box-shadow: 0 8px var(--line), 0 18px 36px #40291144;
 }
 .sheet { min-width: 0; padding: clamp(24px, 3vw, 46px); }
 .folio { font: bold 12px Georgia, serif; letter-spacing: .13em; }
@@ -206,7 +202,15 @@ table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: cen
 th, td { min-width: 96px; padding: 12px 4px; border-bottom: 1px solid var(--line); }
 th:first-child { min-width: 76px; position: sticky; left: 0; background: var(--paper); text-align: left; }
 .highlight, .highlight th:first-child { background: #e9d7b5; color: var(--red-deep); font-weight: 700; }
-@media (max-width: 900px) {
+@media (min-width: 791px) {
+  .links { height: 43px; margin: 0; align-items: center; }
+  .guide { grid-template-rows: var(--page-height); }
+  .sheet { overflow-y: auto; }
+}
+@media (min-width: 791px) and (max-width: 960px) {
+  .links { height: 87px; }
+}
+@media (max-width: 790px) {
   .guide { grid-template-columns: 100%; }
   .binding { display: none; }
   .sheet { padding: 24px 16px; }

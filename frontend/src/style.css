@@ -197,6 +197,14 @@ select:focus-visible {
   min-height: 540px;
 }
 
+.atlas-book {
+  --page-height: 750px;
+  background: var(--paper);
+  border: 5px solid var(--red-deep);
+  border-radius: 6px;
+  box-shadow: 0 8px var(--line), 0 18px 36px #40291144;
+}
+
 :is([data-page='home'], [data-page='picks']) .atlas-shell > main {
   padding: 0;
   background: transparent;

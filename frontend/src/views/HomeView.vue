@@ -463,10 +463,7 @@ onBeforeUnmount(() => {
     />
 
     <!-- Hardcover Book Shell -->
-    <div class="home-book-shell" :class="{ 'is-turning': isTurning }">
-      <div class="book-outer-edge edge-left" aria-hidden="true" />
-      <div class="book-outer-edge edge-right" aria-hidden="true" />
-
+    <div class="home-book-shell atlas-book" :class="{ 'is-turning': isTurning }">
       <BookPageTurn
         :is-turning="isTurning"
         :direction="turnDirection"
@@ -567,7 +564,6 @@ onBeforeUnmount(() => {
 <style scoped>
 .home-atlas-workspace {
   position: relative;
-  max-width: 1040px;
   margin: 0 auto;
 }
 
@@ -575,52 +571,11 @@ onBeforeUnmount(() => {
 .home-book-shell {
   position: relative;
   z-index: 5;
-  background: var(--paper);
-  border: 5px solid #74281f;
-  border-radius: 3px;
-  box-shadow:
-    0 7px 0 #ebe0c7,
-    0 9px 0 #b8a480,
-    0 12px 0 #e6d8b9,
-    0 14px 0 #ab9670,
-    0 24px 40px #4029114a;
 }
 
 /* Elevate book above top index tabs while a page leaf is actively turning in 3D */
 .home-book-shell.is-turning {
   z-index: 30;
-}
-
-.book-outer-edge {
-  position: absolute;
-  top: 4px;
-  bottom: 4px;
-  width: 7px;
-  pointer-events: none;
-  z-index: 0;
-  background: repeating-linear-gradient(
-    90deg,
-    #efe3c8 0px,
-    #efe3c8 1px,
-    #c8b693 1px,
-    #c8b693 2px
-  );
-  border-top: 1px solid #c8b693;
-  border-bottom: 1px solid #c8b693;
-}
-
-.edge-right {
-  right: -12px;
-  border-right: 1px solid #b5a07a;
-  border-radius: 0 2px 2px 0;
-  box-shadow: 3px 4px 10px rgba(64, 41, 17, 0.16);
-}
-
-.edge-left {
-  left: -12px;
-  border-left: 1px solid #b5a07a;
-  border-radius: 2px 0 0 2px;
-  box-shadow: -3px 4px 10px rgba(64, 41, 17, 0.16);
 }
 
 /* External Bottom Bar (outside book, does not rotate with pages) */
@@ -680,10 +635,6 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 790px) {
-  .book-outer-edge {
-    display: none;
-  }
-
   .home-book-bottom-bar {
     flex-direction: column-reverse;
     align-items: stretch;

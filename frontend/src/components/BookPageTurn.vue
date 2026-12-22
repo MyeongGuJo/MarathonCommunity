@@ -179,7 +179,7 @@ function onPrevCornerClick() {
 .book-spread-base {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  height: 660px;
+  height: var(--page-height);
   position: relative;
   z-index: 1;
 }

@@ -232,16 +232,6 @@ function formatCourseLabels(courseTypes) {
   overflow: hidden;
 }
 
-.home-cover-frame {
-  height: 100%;
-  padding: 20px 5%;
-  gap: 10px;
-}
-
-.cover-illustration {
-  max-height: 255px;
-}
-
 .cover-race-link {
   display: inline-block;
   max-width: 100%;
