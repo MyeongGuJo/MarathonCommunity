@@ -157,3 +157,18 @@ ssafy_gear_*.sql.gz
 ssafy_gear_*.sql.gz.sha256
 ssafy_gear_*.sql.gz.tmp
 
+# Monitoring runtime logs
+*.log
+*.log.*
+/logs/
+
+# Monitoring credentials and generated data
+**/loki-token
+**/alloy-token
+/monitoring/secrets/
+/monitoring/data/
+
+# Local database backups
+ssafy_gear_*.sql.gz
+ssafy_gear_*.sql.gz.sha256
+ssafy_gear_*.sql.gz.tmp

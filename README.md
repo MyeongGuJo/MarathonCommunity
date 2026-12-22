@@ -404,6 +404,11 @@ sudo docker exec -it marathon-db sh -c \
 - **DB 전체 초기화 주의** — `docker compose down -v`는 컨테이너뿐 아니라 Named Volume도 삭제하므로 기존 DB 데이터가 모두 제거됩니다. 일반적인 배포 과정에서는 사용하지 않습니다.
 - **DB와 애플리케이션 분리 배포** — 일반적인 애플리케이션 업데이트에서는 `backend`, `nginx`만 재빌드하고 갱신합니다. DB 컨테이너와 데이터 볼륨은 유지합니다.
 
+### 중앙 로그 수집 및 모니터링
+- **로그 수집**: Docker의 Nginx, Spring Boot, MySQL 컨테이너 로그를 systemd-journald로 통합 관리.
+- **중앙 로그 관리**: Grafana Alloy를 systemd 서비스로 실행하여 로그를 Grafana Cloud Loki로 전송하고, 서비스별 라벨(`nginx`, `backend`, `mysql`)로 구분.
+- **로그 보관 정책**: journald 최대 200MB 및 14일 보관 제한 적용, Grafana Cloud에서 중앙 로그 조회 및 분석 지원.
+
 ## 테스트
 
 프런트엔드 의존성을 설치한 후 루트에서 실행합니다. 백엔드 테스트는 JDK 25가 필요합니다.

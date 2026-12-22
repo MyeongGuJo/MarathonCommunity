@@ -6,6 +6,8 @@ services:
   db:
     image: mysql:8.0
     container_name: marathon-db
+    logging:
+      driver: "journald"
     restart: unless-stopped
 
     environment:
@@ -56,6 +58,8 @@ services:
         VITE_SSAFY_API_URL: ${VITE_SSAFY_API_URL:-}
 
     container_name: marathon-backend
+    logging:
+      driver: "journald"
     restart: unless-stopped
 
     environment:
@@ -97,6 +101,8 @@ services:
         VITE_SSAFY_API_URL: ${VITE_SSAFY_API_URL:-}
 
     container_name: marathon-nginx
+    logging:
+      driver: "journald"
     restart: unless-stopped
 
     depends_on:
@@ -121,6 +127,11 @@ services:
   # Certbot (인증서 발급 및 갱신)
   # ========================================
   certbot:
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     image: certbot/certbot:latest
 
     profiles:
