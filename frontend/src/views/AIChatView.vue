@@ -387,6 +387,12 @@ watch([bookmarks, activeBookmarkId, question], persistConversation, { deep: true
 
 onMounted(async () => {
   document.title = PAGE_TITLE
+  const comparison = window.history.state?.pickComparison
+  if (comparison) {
+    window.history.replaceState({ ...window.history.state, pickComparison: null }, '')
+    resetConversation()
+    sendQuestion(comparison.message, comparison.ids)
+  }
   if (memberId) {
     runningPreferencesRequest().then(data => {
       profile.value = Object.keys(data).length ? data : null
@@ -429,7 +435,8 @@ function handleKeydown(event) {
   }
 }
 
-async function sendQuestion(rawText) {
+let failedComparison = null
+async function sendQuestion(rawText, comparisonIds) {
   const trimmed = rawText.trim()
   if (!trimmed || pending.value) return
   if (trimmed.length > MAX_LENGTH) {
@@ -441,6 +448,8 @@ async function sendQuestion(rawText) {
   lastFailedQuestion.value = ''
   pending.value = true
   activeQuestion.value = trimmed
+  const ids = comparisonIds || (failedComparison?.message === trimmed ? failedComparison.ids : null)
+  failedComparison = null
 
   const userMessageId = nextMessageId++
   messages.value.push({
@@ -452,7 +461,9 @@ async function sendQuestion(rawText) {
   await scrollChatToBottom()
 
   try {
-    const data = memberId && trimmed === personalQuestion
+    const data = ids
+      ? await marathonChatRequest(trimmed, undefined, false, ids)
+      : memberId && trimmed === personalQuestion
       ? await marathonChatRequest(trimmed, lastExchange.value?.conversationId, true)
       : await marathonChatRequest(trimmed, lastExchange.value?.conversationId)
     messages.value.push({
@@ -473,6 +484,7 @@ async function sendQuestion(rawText) {
     await scrollChatToBottom()
   } catch (error) {
     messages.value = messages.value.filter((msg) => msg.id !== userMessageId)
+    if (ids) failedComparison = { message: trimmed, ids }
     lastFailedQuestion.value = trimmed
     if (!question.value) {
       question.value = trimmed
@@ -502,6 +514,7 @@ async function selectBookmark(id) {
   if (pending.value || activeBookmarkId.value === id) return
   const target = bookmarks.value.find((item) => item.id === id)
   if (!target) return
+  failedComparison = null
   activeBookmarkId.value = target.id
   errorMessage.value = ''
   lastFailedQuestion.value = ''
@@ -523,6 +536,7 @@ function removeBookmark(id) {
 }
 
 function resetConversation() {
+  failedComparison = null
   if (pending.value) return
   activeBookmarkId.value = null
   messages.value = []
@@ -772,7 +786,8 @@ function resetConversation() {
                 </tr>
                 <tr class="rg-compare-count">
                   <th scope="row">러너 후기</th>
-                  <td v-for="{ marathon, reviews, message } in reviewCards" :key="marathon.marathonId">
+                  <td v-for="{ marathon, reviews, message, reviewSource } in reviewCards" :key="marathon.marathonId">
+                    <span v-if="reviewSource">{{ reviewSource.year }}년 </span>
                     <template v-if="!reviews">{{ message || '조회 실패' }}</template>
                     <template v-else-if="!reviews.reviewCount">후기 없음</template>
                     <template v-else>{{ reviews.reviewCount }}건{{ reviews.reviewCount <= 2 ? ' · 소수 의견' : '' }}</template>
@@ -795,9 +810,9 @@ function resetConversation() {
                 </tr>
                 <tr>
                   <th scope="row">자세히</th>
-                  <td v-for="{ marathon } in reviewCards" :key="marathon.marathonId">
-                    <RouterLink class="rg-detail-link" :to="`/marathons/${marathon.marathonId}/reviews`">
-                      전체 리뷰 →
+                  <td v-for="{ marathon, reviewSource } in reviewCards" :key="marathon.marathonId">
+                    <RouterLink class="rg-detail-link" :to="`/marathons/${reviewSource?.marathonId ?? marathon.marathonId}/reviews`">
+                      {{ reviewSource ? reviewSource.year + '년 후기' : '전체 리뷰' }} →
                     </RouterLink>
                   </td>
                 </tr>

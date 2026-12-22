@@ -23,12 +23,16 @@ public record MarathonChatResponse(
     }
 
     public record ReviewCard(MarathonSummary marathon, MarathonReviewSummaryResponse reviews, String message,
-        List<MarathonCourse> courses, Map<String, String> topics) {
+        List<MarathonCourse> courses, Map<String, String> topics, MarathonEdition reviewSource) {
         public ReviewCard(MarathonSummary marathon, MarathonReviewSummaryResponse reviews, String message) {
-            this(marathon, reviews, message, List.of(), Map.of());
+            this(marathon, reviews, message, List.of(), Map.of(), null);
         }
 
         public ReviewCard forComparison(List<MarathonCourse> courses) {
+            return forComparison(courses, null);
+        }
+
+        public ReviewCard forComparison(List<MarathonCourse> courses, MarathonEdition source) {
             Map<String, String> ratings = new LinkedHashMap<>();
             if (reviews != null && reviews.reviewCount() > 0) {
                 for (ReviewTopic topic : ReviewTopic.values()) {
@@ -39,7 +43,7 @@ public record MarathonChatResponse(
                     }
                 }
             }
-            return new ReviewCard(marathon, reviews, message, courses == null ? List.of() : courses, ratings);
+            return new ReviewCard(marathon, reviews, message, courses == null ? List.of() : courses, ratings, source);
         }
     }
 

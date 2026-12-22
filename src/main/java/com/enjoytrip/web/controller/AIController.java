@@ -28,7 +28,7 @@ import com.enjoytrip.web.service.TravelChatService;
 @RequestMapping("/ai")
 public class AIController {
     public record ChatRequest(String message) {}
-    public record MarathonChatRequest(String message, String conversationId, Boolean personalized) {}
+    public record MarathonChatRequest(String message, String conversationId, Boolean personalized, java.util.List<Long> comparisonIds) {}
     private static final String CONVERSATIONS = AIController.class.getName() + ".conversations";
     private static final int MAX_CONVERSATIONS = 16;
     public record ChatResponse(String answer) {}
@@ -66,7 +66,9 @@ public class AIController {
             }
         }
         MarathonChatResponse response;
-        if (Boolean.TRUE.equals(request.personalized())) {
+        if (request.comparisonIds() != null) {
+            response = marathonChat.comparePicks(request.message(), request.comparisonIds());
+        } else if (Boolean.TRUE.equals(request.personalized())) {
             if (prefs == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "로그인 후 러닝 취향을 먼저 설정해 주세요.");
             response = marathonChat.personalized(prefs);

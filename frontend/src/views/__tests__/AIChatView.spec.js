@@ -36,6 +36,22 @@ describe('AIChatView', () => {
     vi.restoreAllMocks()
   })
 
+  it('비교표의 대회를 새 대화로 한 번만 전송한다', async () => {
+    const pickComparison = { message: '세 대회 비교해 줘', ids: [7, 2, 4] }
+    window.history.replaceState({ pickComparison }, '')
+    api.marathonChatRequest.mockResolvedValueOnce({ answer: '비교 완료', recommendations: [] })
+    const wrapper = mountView()
+    await flushPromises()
+    expect(api.marathonChatRequest).toHaveBeenCalledWith(pickComparison.message, undefined, false, pickComparison.ids)
+    expect(window.history.state.pickComparison).toBeNull()
+    wrapper.unmount()
+    const restored = mountView()
+    await flushPromises()
+    expect(api.marathonChatRequest).toHaveBeenCalledTimes(1)
+    expect(restored.text()).toContain('비교 완료')
+    restored.unmount()
+  })
+
   it('sets page title, renders initial guide UI, and disables submit for blank input', async () => {
     const wrapper = mountView()
 

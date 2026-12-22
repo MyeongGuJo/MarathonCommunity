@@ -294,4 +294,25 @@ class MarathonChatServiceTest {
         assertThat(result.recommendations()).containsExactly(race);
         assertThat(result.appliedCriteria()).isEqualTo(criteria);
     }
+
+    @Test
+    void comparesSelectedEditionsInOrderWithPreviousReviews() {
+        for (long id : List.of(7L, 2L, 4L)) {
+            var race = new com.enjoytrip.web.model.MarathonDetail();
+            race.setMarathonId(id);
+            race.setName("서울 마라톤");
+            race.setPreviousFinishedEdition(new com.enjoytrip.web.model.MarathonEdition(
+                    id + 10, "서울 마라톤", 2026, null, null, null));
+            when(marathonService.findDetail(id)).thenReturn(race);
+            when(reviewService.summarizeReviews(id + 10)).thenReturn(
+                    new com.enjoytrip.web.model.MarathonReviewSummaryResponse("지난 평가", 5, List.of(), List.of()));
+        }
+        when(chatClient.prompt()).thenThrow(new IllegalStateException("offline"));
+        var response = chatService.comparePicks("대회 비교", List.of(7L, 2L, 4L));
+        assertThat(response.reviewCards()).extracting(c -> c.marathon().getMarathonId()).containsExactly(7L, 2L, 4L);
+        assertThat(response.reviewCards()).extracting(c -> c.reviewSource().marathonId()).containsExactly(17L, 12L, 14L);
+        assertThat(response.reviewCards()).allMatch(c -> c.reviews().reviewCount() == 5);
+        assertThatThrownBy(() -> chatService.comparePicks("비교", List.of(7L, 7L)))
+                .isInstanceOf(ResponseStatusException.class);
+    }
 }

@@ -67,6 +67,14 @@ watch([ready, focus, region, course, today, retry], async (_, previous, cleanup)
   }
 }, { immediate: true })
 
+function compareInChat() {
+  const names = races.value.map(r => r.name + ' (' + r.startDate + ', ' + (courseNames[r.courseType] || '종목 미정') + ')')
+  const message = names.join(', ') + ' 중 ' + focus.value.label + '에 적합한 대회를 참가비와 지난 후기까지 비교해 추천해 줘.'
+  router.push({ path: '/ai-chat', state: { pickComparison: {
+    message, ids: races.value.map(r => r.marathonId),
+  } } })
+}
+
 function detail(race) {
   return { path: '/marathons/' + race.marathonId, query: { courseId: race.courseId ?? undefined } }
 }
@@ -163,8 +171,7 @@ function source({ year, courseType, ratingCount }) {
               </tbody>
             </table>
           </div>
-          <RouterLink v-if="races[0].match.rating" class="action" :to="'/marathons/' + races[0].match.rating.sourceId + '/reviews'">1순위 대회 지난 후기 읽기 →</RouterLink>
-          <RouterLink v-else class="action" :to="detail(races[0])">첫 대회 상세 보기 →</RouterLink>
+          <button class="action" @click="compareInChat">AI에게 대회 {{ races.length }}곳 비교 요청하기 →</button>
         </template>
       </template>
     </section>

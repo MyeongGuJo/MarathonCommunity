@@ -42,7 +42,7 @@ it('비회원도 목표를 바꾸고 같은 후보를 추가 조회 없이 비�
   expect(wrapper.get('.highlight').text()).toContain('풍경 즐기기')
   expect(wrapper.get('table').text()).toContain('2025년 대회 전체 평가 3건')
   expect(wrapper.get('table').text()).toContain('평가 없음')
-  expect(wrapper.get('.action').attributes('href')).toBe('/marathons/21/reviews')
+  expect(wrapper.get('.action').text()).toContain('AI에게 대회 3곳 비교')
   expect(runningPreferencesRequest).not.toHaveBeenCalled()
   await wrapper.get('.back').trigger('click')
   await flushPromises()
