@@ -42,6 +42,30 @@ CREATE TABLE IF NOT EXISTS board_posts (
     CONSTRAINT fk_board_posts_member
         FOREIGN KEY (member_id) REFERENCES members(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+USE ssafy_gear;
+
+CREATE TABLE IF NOT EXISTS board_comments(
+    comment_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    post_id BIGINT NOT NULL,
+    parent_comment_id BIGINT NULL,
+    member_id BIGINT NULL,
+    author_name VARCHAR(50) NOT NULL,
+    content VARCHAR(500) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted_at TIMESTAMP NULL,
+    
+	UNIQUE KEY uk_board_comments_post_comment (post_id, comment_id),
+    
+    INDEX idx_board_comments_post_parent_created (post_id, parent_comment_id, created_at, comment_id),
+    
+    CONSTRAINT fk_board_comments_post
+        FOREIGN KEY (post_id) REFERENCES board_posts(post_id) ON DELETE CASCADE,
+    CONSTRAINT fk_board_comments_parent_comment
+        FOREIGN KEY (post_id, parent_comment_id) REFERENCES board_comments(post_id, comment_id) ON DELETE CASCADE,
+    CONSTRAINT fk_board_comments_member
+		FOREIGN KEY (member_id) REFERENCES members(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS qna_posts (
  id BIGINT AUTO_INCREMENT PRIMARY KEY,

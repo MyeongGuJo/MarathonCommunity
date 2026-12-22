@@ -1,4 +1,5 @@
 <script setup>
+import CommentSection from '../components/CommentSection.vue'
 import { computed, inject, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { authState, communityRequest } from '../services/api'
@@ -145,6 +146,7 @@ onMounted(loadPost)
         </button>
       </template>
     </div>
+    <CommentSection :key="post.postId" :post-id="post.postId" />
   </article>
 </template>
 

@@ -97,7 +97,7 @@
 | PATCH `/api/community/posts/{postId}/comments/{commentId}` | `content` | 200 댓글 객체 |
 | DELETE `/api/community/posts/{postId}/comments/{commentId}` | 없음 | 204 |
 
-게시글 JSON은 `{"region":"서울","title":"첫 5K 후기","content":"급수대와 코스가 좋았어요.","marathonId":1,"marathonCourseId":7}`이다. `marathonCourseId`는 생략 또는 null을 허용한다. 일반 글은 `marathonId`도 생략하거나 null로 보낼 수 있다. 대회 화면에서 리뷰를 작성할 때는 진입한 대회 회차 ID를 자동 연결하고 별도 참가 회차를 입력받지 않는다. 종목을 지정하면 서버가 해당 회차 소속인지 검증한다. 리뷰 작성에는 참가 인증을 요구하지 않는다. 제목 2~100자, 본문 5~10,000자, 검색어 최대 50자, 목록은 1부터 시작하고 10건씩 조회한다. 댓글은 공백 제거 후 1~2,000자로 제안한다. 수정은 내용만 바꾸며 대댓글의 부모는 유지한다.
+게시글 JSON은 `{"region":"서울","title":"첫 5K 후기","content":"급수대와 코스가 좋았어요.","marathonId":1,"marathonCourseId":7}`이다. `marathonCourseId`는 생략 또는 null을 허용한다. 일반 글은 `marathonId`도 생략하거나 null로 보낼 수 있다. 대회 화면에서 리뷰를 작성할 때는 진입한 대회 회차 ID를 자동 연결하고 별도 참가 회차를 입력받지 않는다. 종목을 지정하면 서버가 해당 회차 소속인지 검증한다. 리뷰 작성에는 참가 인증을 요구하지 않는다. 제목 2~100자, 본문 5~10,000자, 검색어 최대 50자, 목록은 1부터 시작하고 10건씩 조회한다. 댓글과 대댓글은 작성·수정 시 앞뒤 공백을 제외하고 1~500자로 제한한다. 수정은 내용만 바꾸며 대댓글의 부모는 유지한다.
 
 ```json
 {
