@@ -467,3 +467,20 @@ QnA 입력 제한은 제목 1~120자, 본문 1~5,000자, 답글 1~2,000자입니
 - **계정** — 개발용 `resetbox-dir` 파일 저장 방식을 실제 비밀번호 재설정 이메일 발송으로 전환
 - **데이터 관리** — 기존 게시글의 연결 상태를 점검한 뒤 `board_posts.marathon_id` 외래 키 도입 검토
 - **화면 구성** — QnA·관광 검색·여행 채팅 화면의 연결 여부와 미사용 라우터 정리 범위 결정
+
+## 마라톤 시리즈와 연도별 상세 조회
+
+MySQL 8에서 `src/main/resources/schema.sql`을 적용하고 기존 대회 데이터를 적재한 뒤
+`docs/marathon-series.sql`을 실행한다. 개발용 데이터는 `docs/marathon-data-test.sql`,
+`docs/marathon-data-2027.sql` 순으로 적재한다. 매핑은 자동 실행되지 않는다.
+`OK`는 연결 완료, `MISSING`은 대회 미등록, `CHECK`는 연도나 기존 연결 확인이 필요한 경우다.
+
+새 연결은 후보의 공식 사이트, 주최자, 장소 및 회차를 확인한 뒤 매핑 파일의
+`verified_editions` 목록에 시리즈 키, 공통 이름, 연도, 대회 external_id를 추가한다.
+기존 연결은 덮어쓰지 않는다. 같은 해의 별도 행사는 시리즈 키를 구분한다.
+
+`GET /api/marathons/{id}`는 `seriesId`, `editionYear`, `previousEdition`, `nextEdition`을 제공한다.
+이전·다음 회차에는 `marathonId`, `name`, `year`, `startDate`가 담긴다.
+가장 가까운 등록 회차를 반환하므로 직전 연도 리뷰를 표시할 때는 연도를 확인한다.
+미연결 대회는 연결 정보가 없고 개최 연도는 시작일에서 가져온다.
+테스트 데이터에서 535의 이전 회차는 257, 487의 다음 회차는 551이다.

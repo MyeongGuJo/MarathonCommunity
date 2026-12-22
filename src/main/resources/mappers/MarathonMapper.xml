@@ -22,6 +22,8 @@
 
     <resultMap id="marathonDetailMap" type="com.enjoytrip.web.model.MarathonDetail">
         <id property="marathonId" column="marathon_id"/>
+        <result property="seriesId" column="series_id"/>
+        <result property="editionYear" column="edition_year"/>
         <result property="externalId" column="external_id"/>
         <result property="slug" column="slug"/>
         <result property="name" column="name"/>
@@ -124,6 +126,8 @@
     <select id="findDetailById" resultMap="marathonDetailMap">
         SELECT
             m.id AS marathon_id,
+            e.series_id,
+            COALESCE(e.edition_year, YEAR(m.start_date)) AS edition_year,
             m.external_id,
             m.slug,
             m.name,
@@ -144,6 +148,7 @@
             m.longitude,
             m.extra_info
         FROM marathons m
+        LEFT JOIN marathon_editions e ON e.marathon_id = m.id
         WHERE m.id = #{marathonId}
     </select>
 

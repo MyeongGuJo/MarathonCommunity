@@ -21,6 +21,7 @@ import com.enjoytrip.web.model.BoardPage;
 import com.enjoytrip.web.model.BoardPost;
 import com.enjoytrip.web.model.MarathonCourse;
 import com.enjoytrip.web.model.MarathonDetail;
+import com.enjoytrip.web.model.MarathonEdition;
 import com.enjoytrip.web.model.MarathonSummary;
 import com.enjoytrip.web.service.BoardService;
 import com.enjoytrip.web.service.MarathonService;
@@ -99,6 +100,9 @@ class MarathonControllerTest {
 
         MarathonDetail detail = new MarathonDetail();
         detail.setMarathonId(3L);
+        detail.setSeriesId("hwaseong");
+        detail.setEditionYear(2026);
+        detail.setNextEdition(new MarathonEdition(15L, "2027 화성", 2027, null));
         detail.setName("2026 화성 효 마라톤 대회");
         detail.setStartDate(LocalDate.of(2026, 5, 5));
         detail.setRegion("경기");
@@ -111,6 +115,11 @@ class MarathonControllerTest {
         mockMvc.perform(get("/api/marathons/3"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.marathonId").value(3))
+            .andExpect(jsonPath("$.seriesId").value("hwaseong"))
+            .andExpect(jsonPath("$.editionYear").value(2026))
+            .andExpect(jsonPath("$.nextEdition.marathonId").value(15))
+            .andExpect(jsonPath("$.nextEdition.year").value(2027))
+            .andExpect(jsonPath("$.previousEdition").doesNotExist())
             .andExpect(jsonPath("$.name").value("2026 화성 효 마라톤 대회"))
             .andExpect(jsonPath("$.region").value("경기"))
             .andExpect(jsonPath("$.venue").value("화성종합경기타운"))

@@ -7,6 +7,7 @@ import org.springframework.stereotype.Repository;
 import com.enjoytrip.web.dao.MarathonDao;
 import com.enjoytrip.web.model.MarathonCourse;
 import com.enjoytrip.web.model.MarathonDetail;
+import com.enjoytrip.web.model.MarathonNeighbors;
 import com.enjoytrip.web.model.MarathonRecommendationCandidate;
 import com.enjoytrip.web.model.MarathonRecommendationCriteria;
 import com.enjoytrip.web.model.MarathonSummary;
@@ -39,6 +40,12 @@ public class MarathonRepositoryImpl implements MarathonRepository {
         }
         List<MarathonCourse> courses = dao.findCoursesByMarathonId(marathonId);
         detail.setCourses(courses == null ? List.of() : courses);
+        if (detail.getSeriesId() != null && detail.getEditionYear() != null) {
+            MarathonNeighbors neighbors = MarathonNeighbors.around(
+                    dao.findEditions(detail.getSeriesId()), detail.getEditionYear());
+            detail.setPreviousEdition(neighbors.previous());
+            detail.setNextEdition(neighbors.next());
+        }
         return detail;
     }
 

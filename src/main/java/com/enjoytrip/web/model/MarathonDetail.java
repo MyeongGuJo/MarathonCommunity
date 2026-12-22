@@ -8,6 +8,20 @@ import java.util.List;
 /** 마라톤 대회 상세 조회 API 응답 DTO. */
 public class MarathonDetail {
 
+    private String seriesId;
+    private Integer editionYear;
+    private MarathonEdition previousEdition;
+    private MarathonEdition nextEdition;
+
+    public String getSeriesId() { return seriesId; }
+    public void setSeriesId(String seriesId) { this.seriesId = seriesId; }
+    public Integer getEditionYear() { return editionYear; }
+    public void setEditionYear(Integer editionYear) { this.editionYear = editionYear; }
+    public MarathonEdition getPreviousEdition() { return previousEdition; }
+    public void setPreviousEdition(MarathonEdition previousEdition) { this.previousEdition = previousEdition; }
+    public MarathonEdition getNextEdition() { return nextEdition; }
+    public void setNextEdition(MarathonEdition nextEdition) { this.nextEdition = nextEdition; }
+
     private Long marathonId;
     private String externalId;
     private String slug;
