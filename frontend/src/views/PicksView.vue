@@ -115,9 +115,10 @@ function source({ year, courseType, ratingCount }) {
           </select>
         </div>
       </template>
-      <button v-else class="back" @click="change({})">
-        ← {{ focus.label }} · {{ region || '전국' }} · {{ courseNames[course] || '모든 거리' }} 변경
-      </button>
+      <div v-else class="criteria">
+        <strong>{{ focus.label }} · {{ region || '전국' }} · {{ courseNames[course] || '모든 거리' }}</strong>
+        <button type="button" class="back" @click="change({})">← 조건 변경</button>
+      </div>
       <p role="status" v-if="loading">대회를 찾고 있어요…</p>
       <p v-else-if="failed" role="alert">추천을 불러오지 못했어요. <button @click="retry++">다시 시도</button></p>
       <p v-else-if="!races.length" role="status">
@@ -172,7 +173,7 @@ function source({ year, courseType, ratingCount }) {
 
 <style scoped>
 .links, .goals, .filters { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
-.links, .back, .folio, .pick b, table a { color: var(--red); font-weight: 700; }
+.links, .folio, .pick b, table a { color: var(--red); font-weight: 700; }
 .links, .back, p { font-size: 13px; }
 .guide {
   display: grid;
@@ -184,7 +185,10 @@ h2 { margin: 14px 0 24px; padding-bottom: 14px; border-bottom: 2px solid var(--r
 button, select { cursor: pointer; background: transparent; border: 1px solid #ae9974; padding: 10px 6px; font: 600 14px var(--sans); color: var(--ink); }
 .goals button, select { flex: 1; min-width: 0; }
 button[aria-pressed=true] { background: var(--pine); color: white; border-color: var(--pine); }
-.back { border: 0; padding: 0; }
+.criteria { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 15px; }
+.back { padding: 6px 10px; border: 1px solid #b89c78; color: var(--red-deep); background: transparent; }
+.back:hover, .back:focus-visible { border-color: var(--red-deep); background: var(--paper-soft); }
+.criteria + p { margin: 4px 0 8px; }
 p, .pick small { color: var(--muted); line-height: 1.65; }
 .pick { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; border-bottom: 1px solid var(--line); padding: 16px 0; }
 .pick em { font: italic 22px Georgia; color: var(--red); }
@@ -205,7 +209,10 @@ th:first-child { min-width: 76px; position: sticky; left: 0; background: var(--p
 @media (min-width: 791px) {
   .links { height: 43px; margin: 0; align-items: center; }
   .guide { grid-template-rows: var(--page-height); }
-  .sheet { overflow-y: auto; }
+  .sheet { padding-block: 18px 20px; overflow-y: auto; }
+  h2 { margin: 8px 0 16px; padding-bottom: 10px; }
+  .action { margin-top: 18px; }
+  th, td { padding-block: 9px; }
 }
 @media (min-width: 791px) and (max-width: 960px) {
   .links { height: 87px; }

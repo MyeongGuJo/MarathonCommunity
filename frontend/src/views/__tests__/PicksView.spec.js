@@ -44,6 +44,10 @@ it('비회원도 목표를 바꾸고 같은 후보를 추가 조회 없이 비�
   expect(wrapper.get('table').text()).toContain('평가 없음')
   expect(wrapper.get('.action').attributes('href')).toBe('/marathons/21/reviews')
   expect(runningPreferencesRequest).not.toHaveBeenCalled()
+  await wrapper.get('.back').trigger('click')
+  await flushPromises()
+  expect(wrapper.get('.goals [aria-pressed="true"]').text()).toBe('풍경 즐기기')
+  expect(marathonPicksRequest).toHaveBeenCalledTimes(2)
 })
 
 it('회원의 저장 조건으로 시작하고 빈 결과를 초기화한다', async () => {
