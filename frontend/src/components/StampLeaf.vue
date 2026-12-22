@@ -14,19 +14,29 @@ const dies = [
   { ratio: 1.03, path: 'M5 52C5 -12 195 -12 195 52V140Q195 155 180 155H20Q5 155 5 140Z' },
 ]
 
-// A race always prints the same seal, independent of the runner and the page.
+// Centre X, centre Y and maximum print width as percentages of the leaf.
+// Stagger the centres so only the outer ink can cross into a neighbouring seal.
+const layouts = [
+  [[30, 32, 54], [73, 18, 43], [25, 73, 36], [66, 63, 55]],
+  [[22, 20, 37], [63, 36, 60], [28, 59, 41], [66, 81, 42]],
+  [[64, 25, 52], [22, 37, 38], [72, 70, 41], [32, 76, 51]],
+  [[27, 22, 44], [74, 28, 39], [42, 61, 57], [80, 79, 33]],
+]
+
+function placement(index) {
+  const [x, y, size] = layouts[(props.number - 1) % layouts.length][index]
+  return { left: x + '%', top: y + '%', '--size': size, '--limit': Math.min(y, 100-y) * 1.72 + 'cqh' }
+}
+
+// The die, ink and angle belong to the race, independent of the page.
 function impression(id) {
   const die = dies[id % dies.length]
   const mix = Math.imul(id, 0x9e3779b1)
   const seed = (mix ^ (mix >>> 16)) >>> 0
-  const width = 36 + (seed >>> 29) + (die.ratio > 1.2 ? 3 : 0)
   return { path: die.path, style: {
     '--ratio': die.ratio,
-    '--width': width + 'cqw',
     '--ink-color': ['#882e23', '#27514b', '#344967', '#78452c'][(seed >>> 5) % 4],
-    '--tilt': ((seed >>> 12) % 25 - 12) + 'deg',
-    '--x': ((seed >>> 9) % 9 - 4) * (48 - width) / 8 + 'cqw',
-    '--y': ((seed >>> 19) % 17 - 8) + 'cqh',
+    '--tilt': ((seed >>> 12) % 33 - 16) + 'deg',
   } }
 }
 const stamps = computed(() => props.records.map(r => ({ r, ...impression(r.marathonId) })))
@@ -39,18 +49,20 @@ const stamps = computed(() => props.records.map(r => ({ r, ...impression(r.marat
       <span>{{ String(number).padStart(2,'0') }}</span>
     </div>
     <div class="impressions">
-      <RouterLink v-for="{ r, path, style } in stamps" :key="r.marathonId" :to="'/marathons/'+r.marathonId"
-        :title="r.marathonName" class="stamp" :class="{ fresh: fresh === r.marathonId }"
-        :style="style">
-        <svg viewBox="0 0 200 160" preserveAspectRatio="none" aria-hidden="true">
-          <path :d="path" stroke-width="3" />
-          <path :d="path" transform="translate(6 5) scale(.94 .9375)" stroke-width="1.4" />
-        </svg>
-        <small>★ FINISHER ★</small>
-        <b>{{ r.marathonName }}</b>
-        <span>{{ courseNames[r.courseType] || r.courseType }} {{ r.finishTime }}</span>
-        <small>{{ r.marathonStartDate }}</small>
-      </RouterLink>
+      <div v-for="({ r, path, style }, index) in stamps" :key="r.marathonId" class="placement" :style="placement(index)">
+        <RouterLink :to="'/marathons/'+r.marathonId"
+          :title="r.marathonName" class="stamp" :class="{ fresh: fresh === r.marathonId }"
+          :style="style">
+          <svg viewBox="0 0 200 160" preserveAspectRatio="none" aria-hidden="true">
+            <path :d="path" stroke-width="3" />
+            <path :d="path" transform="translate(6 5) scale(.94 .9375)" stroke-width="1.4" />
+          </svg>
+          <small>★ FINISHER ★</small>
+          <b>{{ r.marathonName }}</b>
+          <span>{{ courseNames[r.courseType] || r.courseType }} {{ r.finishTime }}</span>
+          <small>{{ r.marathonStartDate }}</small>
+        </RouterLink>
+      </div>
     </div>
     <p v-if="number === 1 && !records.length">기록증을 인증하면 이곳에 첫 도장이 찍혀요.</p>
   </section>
@@ -64,21 +76,23 @@ const stamps = computed(() => props.records.map(r => ({ r, ...impression(r.marat
 .verso { background: linear-gradient(90deg,#47311524,transparent 9%), var(--paper); }
 .heading { display: flex; justify-content: space-between; font: bold 14px Georgia,var(--serif); letter-spacing: .1em; border-bottom: 1px solid var(--line); padding-bottom: 14px; }
 .impressions {
-  flex: 1; min-height: 0; display: grid; grid-template: repeat(2,minmax(0,1fr)) / repeat(2,minmax(0,1fr));
-  place-items: center; gap: 5%; padding: 4% 0; container-type: size;
+  position: relative; flex: 1; min-height: 0; container-type: size; margin-top: 12px;
   background: repeating-radial-gradient(circle,transparent 0 8px,#906c3512 9px,transparent 10px);
 }
+.placement { position: absolute; translate: -50% -50%; }
+.placement:hover, .placement:focus-within { z-index: 1; }
 .stamp {
   position: relative; display: grid; align-content: center; text-align: center;
-  width: min(var(--width), calc(38cqh * var(--ratio))); aspect-ratio: var(--ratio); min-height: 104px;
-  color: var(--ink-color); translate: var(--x) clamp(-5cqh,var(--y),5cqh); transform: rotate(var(--tilt));
-  font: bold clamp(11px,min(calc(var(--width) * .082),3cqh),18px)/1.2 Georgia,var(--serif);
+  --width: min(calc(var(--size) * 1cqw), calc(min(var(--limit), var(--size) * .84cqh) * var(--ratio)));
+  width: var(--width); aspect-ratio: var(--ratio); min-height: 104px;
+  color: var(--ink-color); transform: rotate(var(--tilt));
+  font: bold clamp(11px,calc(var(--width) * .077),21px)/1.2 Georgia,var(--serif);
 }
 .stamp svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: currentColor; pointer-events: none; }
 .stamp b { margin: .25em 12%; padding: .24em 0; border-block: 1px solid; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .stamp small { letter-spacing: .04em; }
-.stamp:hover { transform: rotate(0deg); }
+.stamp:hover, .stamp:focus-visible { transform: rotate(0deg); }
 p { position: absolute; top: 40%; left: 10%; width: 80%; text-align: center; }
 @media(prefers-reduced-motion:no-preference) {
   .fresh { animation: stamp .45s ease-out; }
@@ -87,8 +101,7 @@ p { position: absolute; top: 40%; left: 10%; width: 80%; text-align: center; }
 @media(max-width:790px) {
   .stamp-leaf { padding: 12px 5% 34px; }
   .heading { font-size: 12px; padding-bottom: 8px; }
-  .impressions { padding: 6px 0; gap: 3%; }
-  .stamp { width: min(44cqw,calc(40cqh * var(--ratio))); font-size: 11px;
-    translate: clamp(-1cqw,var(--x),1cqw) clamp(-2cqh,var(--y),2cqh); }
+  .impressions { margin-top: 6px; }
+  .stamp { min-width: 105px; min-height: 98px; font-size: 11px; }
 }
 </style>
