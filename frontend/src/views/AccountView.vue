@@ -59,7 +59,8 @@ async function submit() {
       <h1 id="account-title">{{ authState.member.name }}님</h1>
       <p>이미 로그인되어 있습니다. 여행기와 대회 안내를 둘러보세요.</p>
       <div class="buttons">
-        <RouterLink class="btn primary" to="/community">여행기 보러 가기 ↗</RouterLink>
+        <RouterLink class="btn primary" :to="`/runners/${authState.member.id}`">내 참여 인증 관리 ↗</RouterLink>
+        <RouterLink class="btn" to="/community">여행기 보러 가기 ↗</RouterLink>
         <RouterLink class="btn" to="/">홈으로</RouterLink>
       </div>
     </div>

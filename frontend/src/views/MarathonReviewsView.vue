@@ -2,6 +2,8 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import MarathonReviewSummary from '../components/MarathonReviewSummary.vue'
+import VerifiedBadge from '../components/VerifiedBadge.vue'
+import AuthorVerificationLink from '../components/AuthorVerificationLink.vue'
 import { marathonDetailRequest, marathonReviewsRequest } from '../services/api'
 
 const route = useRoute()
@@ -158,9 +160,12 @@ onBeforeUnmount(() => {
         :to="`/community/posts/${post.postId}`"
       >
         <div>
-          <strong>{{ post.title }}</strong>
+          <strong>
+            {{ post.title }}
+            <VerifiedBadge v-if="post.verifiedParticipation" />
+          </strong>
           <small>
-            {{ post.region }} · {{ post.authorName }} · {{ formatDate(post.createdAt) }} · 조회 {{ post.viewCount }}
+            {{ post.region }} · <AuthorVerificationLink :member-id="post.memberId" :author-name="post.authorName" /> · {{ formatDate(post.createdAt) }} · 조회 {{ post.viewCount }}
           </small>
           <p class="excerpt">{{ summarizeContent(post.content, 130) }}</p>
         </div>

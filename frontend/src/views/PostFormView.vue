@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import MarathonVerificationBox from '../components/MarathonVerificationBox.vue'
 import { communityRequest, marathonOptionsRequest } from '../services/api'
 
 const route = useRoute()
@@ -167,6 +168,12 @@ async function submit() {
           </RouterLink>
         </div>
       </div>
+
+      <MarathonVerificationBox
+        v-if="!isDedicatedFreeBoard && selectedMarathon"
+        :marathon-id="selectedMarathon.marathonId"
+        :marathon-name="selectedMarathon.name"
+      />
 
       <label for="postTitle">
         제목

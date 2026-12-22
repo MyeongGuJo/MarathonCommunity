@@ -2,6 +2,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import CoastIllustration from '../components/CoastIllustration.vue'
+import VerifiedBadge from '../components/VerifiedBadge.vue'
+import AuthorVerificationLink from '../components/AuthorVerificationLink.vue'
 import { communityRequest } from '../services/api'
 
 const route = useRoute()
@@ -120,9 +122,12 @@ onMounted(loadPosts)
     </div>
     <div>
       <span class="label">
-        {{ isFreeBoard ? '자유게시판 · ' : '이달의 기고 · ' }}{{ featuredPost.authorName }} · 댓글 {{ (featuredPost.commentCount ?? 0).toLocaleString('ko-KR') }}
+        {{ isFreeBoard ? '자유게시판 · ' : '이달의 기고 · ' }}<AuthorVerificationLink :member-id="featuredPost.memberId" :author-name="featuredPost.authorName" /> · 댓글 {{ (featuredPost.commentCount ?? 0).toLocaleString('ko-KR') }}
       </span>
-      <h2>{{ featuredPost.title }}</h2>
+      <h2>
+        {{ featuredPost.title }}
+        <VerifiedBadge v-if="featuredPost.verifiedParticipation" />
+      </h2>
       <p>{{ summarize(featuredPost.content, 95) }}</p>
     </div>
   </RouterLink>
@@ -184,6 +189,7 @@ onMounted(loadPosts)
       <div>
         <strong>
           {{ post.title }}
+          <VerifiedBadge v-if="post.verifiedParticipation" />
           <span
             class="comment-count"
             :class="{ empty: !(post.commentCount > 0) }"
@@ -191,7 +197,7 @@ onMounted(loadPosts)
           >[{{ (post.commentCount ?? 0).toLocaleString('ko-KR') }}]</span>
         </strong>
         <small>
-          {{ !isFreeBoard && post.region ? post.region + ' · ' : '' }}{{ post.authorName }} · {{ formatDate(post.createdAt) }}
+          {{ !isFreeBoard && post.region ? post.region + ' · ' : '' }}<AuthorVerificationLink :member-id="post.memberId" :author-name="post.authorName" /> · {{ formatDate(post.createdAt) }}
           <template v-if="!isFreeBoard && post.marathonSummary"> · {{ post.marathonSummary.name }}</template>
         </small>
       </div>
