@@ -509,3 +509,17 @@ MySQL 8에서 `src/main/resources/schema.sql`을 적용하고 다음 순서로 �
   참가 팁은 팁이 있는 가장 최근 후기에서 가져온다. AI 요약은 해당 회차 전체 후기 4건부터 제공한다.
 - 홈의 `previousYearRating`은 직전 연도에 같은 시리즈로 연결된 후기의 세 항목을 동일 비중으로 평균한 값이다.
   전년도 평가가 없으면 정렬 시 뒤에 두고, 동점이면 개최일이 빠른 대회를 먼저 표시한다.
+
+## 러닝 취향
+
+회원가입 2단계에서 원하는 항목만 고르거나 설문을 건너뛸 수 있다.
+기존 회원은 로그인 후 상단 이름을 눌러 `/account`에서 취향을 저장한다.
+선택 초기화 후 저장하면 취향만 삭제되며 회원의 기본 지역은 유지된다.
+
+- 서버 시작 시 `schema.sql`이 `running_preferences` 테이블을 생성한다.
+- `POST /api/members/signup`은 계정 정보와 선택한 취향을 한 트랜잭션으로 저장한다.
+- `GET /api/members/preferences`는 본인 설정을 반환한다. 저장된 설정이 없으면 빈 객체를 반환한다.
+- `POST /api/members/preferences`는 로그인 세션과 CSRF 토큰을 확인한 뒤 전송한 값으로 전체 설정을 교체한다.
+  가입 및 수정 요청은 기존 회원 API와 같은 폼 형식을 사용한다.
+- 단일 선택은 `experience`, `courseType`, `preferredRegion`, `goal`이며 선호 지역이 비어 있으면 전국이다.
+  중요하게 보는 리뷰 항목은 `beginner`, `personalBest`, `scenery`를 각각 불리언으로 저장한다.

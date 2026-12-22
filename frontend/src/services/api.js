@@ -52,6 +52,14 @@ export async function memberRequest(path, values = {}) {
   return data
 }
 
+export async function runningPreferencesRequest() {
+  const response = await fetch('/api/members/preferences', {
+    credentials: 'same-origin',
+    cache: 'no-store',
+  })
+  return responseData(response)
+}
+
 export async function communityRequest(path, options = {}) {
   const method = (options.method || 'GET').toUpperCase()
   const headers = { ...(options.headers || {}) }
