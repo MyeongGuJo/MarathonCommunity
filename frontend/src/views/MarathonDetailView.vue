@@ -536,10 +536,9 @@ onBeforeUnmount(() => {
       <small class="map-footnote">{{ courseFootnote }}</small>
 
       <EditionReviewCard
-        v-if="marathon.previousFinishedEdition"
+        v-if="!finished && marathon.previousFinishedEdition"
         :key="marathon.previousFinishedEdition.marathonId"
         :edition="marathon.previousFinishedEdition"
-        :expand-ai="!finished"
         :stats="marathon.previousReviewStats || []"
         :course="selectedCourse?.courseType"
       />
@@ -547,13 +546,6 @@ onBeforeUnmount(() => {
         아직 종료된 이전 대회가 없어요. 이번 대회가 끝나면 리뷰를 남길 수 있어요.
       </p>
       <template v-if="finished">
-        <EditionReviewCard
-          v-if="marathon.reviewStats?.some(row => row.ratingCount)"
-          :edition="{ marathonId: marathon.marathonId, year: marathon.editionYear }"
-          :stats="marathon.reviewStats"
-          :course="selectedCourse?.courseType"
-          current
-        />
         <div class="row review-heading">
           <h2>뛰어본 사람들</h2>
           <RouterLink :to="`/marathons/${marathon.marathonId}/reviews`">
@@ -561,6 +553,13 @@ onBeforeUnmount(() => {
           </RouterLink>
         </div>
 
+        <EditionReviewCard
+          v-if="marathon.reviewStats?.some(row => row.ratingCount)"
+          :edition="{ marathonId: marathon.marathonId, year: marathon.editionYear }"
+          :stats="marathon.reviewStats"
+          :course="selectedCourse?.courseType"
+          current
+        />
         <p v-if="reviewsLoading" class="review-note">이 대회의 러너 리뷰를 불러오고 있습니다.</p>
         <div v-else-if="reviewsError" class="note">
           <p>{{ reviewsError }}</p>
