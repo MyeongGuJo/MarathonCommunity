@@ -16,6 +16,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.enjoytrip.web.repository.MarathonReviewSummaryRepository;
 import com.enjoytrip.web.model.MarathonReviewSummaryResponse;
+import com.enjoytrip.web.model.MarathonChatResponse.ReviewCard;
+import com.enjoytrip.web.model.MarathonDetail;
+import com.enjoytrip.web.model.MarathonSummary;
 import com.enjoytrip.web.model.MarathonRecommendationCandidate;
 import com.enjoytrip.web.model.ReviewRecommendation;
 import com.enjoytrip.web.model.ReviewTopic;
@@ -99,6 +102,16 @@ public class MarathonReviewSummaryService {
             result.positivePoints(), result.negativePoints());
         summaries.save(marathonId, hash, json.writeValueAsString(response));
         return response;
+    }
+
+    public ReviewCard compareUpcoming(MarathonSummary race, MarathonDetail detail) {
+        var source = summaries.findCached(List.of(race.getMarathonId())).stream().findFirst()
+            .flatMap(row -> detail.getEditions().stream().filter(e -> e.marathonId() == row.sourceId()).findFirst())
+            .orElse(null);
+        if (source == null) return new ReviewCard(race, null, "지난 후기 없음").forComparison(detail.getCourses());
+        var summary = tryRefresh(source.marathonId());
+        return new ReviewCard(race, summary, summary == null ? "지난 후기 조회 실패" : null)
+            .forComparison(detail.getCourses(), source);
     }
 
     public List<ReviewRecommendation> recommendFromCache(List<MarathonRecommendationCandidate> candidates,

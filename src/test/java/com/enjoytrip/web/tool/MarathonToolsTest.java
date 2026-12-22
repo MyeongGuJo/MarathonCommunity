@@ -135,6 +135,30 @@ class MarathonToolsTest {
     }
 
     @Test
+    void comparesLatestReviewedOrRequestedEditionsAndRejectsAmbiguity() {
+        var today = com.enjoytrip.web.model.MarathonSchedule.today();
+        var races = java.util.stream.IntStream.rangeClosed(1, 4).mapToObj(i -> {
+            var r = new ReviewEdition();
+            r.setMarathonId((long) i);
+            r.setName("대회" + i);
+            r.setSeriesId(i == 4 ? "B" : "A");
+            r.setEventDate(today.minusYears(i == 4 ? 1 : 3 - i).minusDays(1));
+            r.setHasReviews(i == 1 || i == 4);
+            return r;
+        }).toList();
+        when(service.searchReviewEditions("A")).thenReturn(races.subList(0, 3));
+        when(service.searchReviewEditions("B")).thenReturn(List.of(races.getLast()));
+        when(service.searchReviewEditions("모호")).thenReturn(races);
+        var names = List.of("A", "B");
+        assertThat(tools.compareByName(names, null, true).races())
+            .extracting(c -> c.marathon().getMarathonId()).containsExactly(1L, 4L);
+        assertThat(tools.compareByName(names, races.get(1).getEventDate().getYear(), false).races())
+            .extracting(c -> c.marathon().getMarathonId()).containsExactly(2L, 4L);
+        assertThat(tools.compareByName(List.of("모호", "B"), null, false).races()).isEmpty();
+        assertThat(tools.compareByName(names, 1900, false).races()).isEmpty();
+    }
+
+    @Test
     void rejectsInvalidComparisonBeforeAnalysis() {
         var race = new MarathonSummary();
         race.setMarathonId(248L);

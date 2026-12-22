@@ -18,6 +18,7 @@ import com.enjoytrip.web.model.MarathonRecommendationCandidate;
 import com.enjoytrip.web.model.MarathonRecommendationCriteria;
 import com.enjoytrip.web.model.MarathonReviewSummaryResponse;
 import com.enjoytrip.web.model.MarathonSummary;
+import com.enjoytrip.web.model.MarathonStatus;
 import com.enjoytrip.web.model.ReviewEdition;
 import com.enjoytrip.web.model.ReviewRecommendation;
 import com.enjoytrip.web.model.ReviewTopic;
@@ -55,7 +56,7 @@ public class MarathonTools {
     }
 
     @Tool(description = """
-        일반 대회명 검색과 복수 대회 비교용이다. 단일 대회 후기는 searchReviewEditions를 사용한다.
+        일반 대회명 검색용이다. 이름으로 비교할 때는 compareByName, 단일 대회 후기는 searchReviewEditions를 사용한다.
         여러 개면 날짜와 장소를 보여 주고 선택을 요청한다. 결과가 없으면 대회명을 다시 확인한다.
         """)
     public List<MarathonSummary> searchMarathonsByName(
@@ -131,9 +132,55 @@ public class MarathonTools {
 
     public record Comparison(List<ReviewCard> races, String message) {}
 
+    @Tool(description = "이름으로 대회 2~3곳을 비교한다. 회차 선택부터 비교표 생성까지 한 번에 처리한다.")
+    public Comparison compareByName(
+        @ToolParam(description = "질문 순서대로 연도를 제외한 대회명 목록") List<String> names,
+        @ToolParam(description = "명시한 비교 연도만 전달. 미지정 시 생략", required = false) Integer year,
+        @ToolParam(description = "참가 후기 비교가 주목적일 때만 true", required = false) Boolean reviewsOnly) {
+        if (names == null || names.size() < 2 || names.size() > 3
+                || names.stream().anyMatch(n -> n == null || n.isBlank() || n.length() > 200)) {
+            return new Comparison(List.of(), "비교할 대회 이름을 2~3개 알려 주세요.");
+        }
+        var selected = new java.util.ArrayList<ReviewEdition>();
+        var fallback = new java.util.ArrayList<String>();
+        var today = MarathonSchedule.today();
+        for (var name : names) {
+            var matches = service.searchReviewEditions(name).stream()
+                .filter(r -> r.getEventDate() != null && (year == null || r.getEventDate().getYear() == year))
+                .filter(r -> r.getStatus() != MarathonStatus.CANCELLED && r.getStatus() != MarathonStatus.POSTPONED)
+                .toList();
+            if (matches.isEmpty()) return new Comparison(List.of(), name + "의 해당 회차를 확인할 수 없어요.");
+            var first = matches.getFirst();
+            if (matches.size() > 1 && (first.getSeriesId() == null
+                    || matches.stream().anyMatch(r -> !first.getSeriesId().equals(r.getSeriesId())))) {
+                return new Comparison(List.of(), "비교할 대회를 선택해 주세요. " +
+                    matches.stream().map(ReviewEdition::getName).distinct().limit(5).toList());
+            }
+            var byDate = java.util.Comparator.comparing(ReviewEdition::getEventDate);
+            var upcoming = matches.stream().filter(r -> r.getEventDate().isAfter(today)).min(byDate);
+            var latest = matches.stream().filter(r -> r.getStatus() == MarathonStatus.FINISHED).max(byDate);
+            ReviewEdition race;
+            if (year != null && matches.size() == 1) {
+                race = first;
+            } else if (Boolean.TRUE.equals(reviewsOnly)) {
+                race = matches.stream().filter(r -> r.getStatus() == MarathonStatus.FINISHED && r.hasReviews())
+                    .max(byDate).orElse(latest.orElse(null));
+            } else {
+                race = upcoming.orElse(latest.orElse(null));
+                if (race != null && upcoming.isEmpty() && year == null) fallback.add(race.getName());
+            }
+            if (race == null) return new Comparison(List.of(), name + "의 비교 가능한 회차가 없어요.");
+            selected.add(race);
+        }
+        usePreviousResults(List.copyOf(selected));
+        var result = compareMarathons(selected.stream().map(ReviewEdition::getMarathonId).toList());
+        if (fallback.isEmpty() || result.races().isEmpty()) return result;
+        return new Comparison(result.races(), "다음 회차가 등록되지 않아 최근 개최 회차로 비교한 대회: " + String.join(", ", fallback));
+    }
+
     @Tool(description = """
         사용자가 지정한 서로 다른 대회 2~3개의 개최 정보, 종목별 참가비와 참가 후기를 비교한다.
-        이전 대화에서 확인된 대상은 그대로 사용하고 새로운 대회만 이름으로 검색해 확정한다.
+        이전 대화에서 ID가 확정된 대상을 비교할 때 사용한다. 이름 비교는 compareByName을 사용한다.
         """)
     public Comparison compareMarathons(
         @ToolParam(description = "이전 대화 또는 단일 이름 검색에서 확인한 marathonId 목록. 질문 순서대로 전달한다.")
@@ -147,6 +194,9 @@ public class MarathonTools {
             var detail = service.findDetail(id);
             var race = resolved.get(id);
             if (detail == null) return new ReviewCard(race, null, "대회 정보를 찾을 수 없습니다.");
+            if (race.getEventDate() != null && race.getEventDate().isAfter(MarathonSchedule.today())) {
+                return reviewService.compareUpcoming(race, detail);
+            }
             return loadReview(race).forComparison(detail.getCourses());
         }).toList();
         synchronized (reviewCards) {

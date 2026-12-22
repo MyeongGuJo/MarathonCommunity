@@ -116,6 +116,22 @@ describe('AIChatView', () => {
     wrapper.unmount()
   })
 
+  it.runIf(process.env.LIVE_COMPARISON)('renders the live comparison response with historical review links', async () => {
+    const { readFileSync } = await import('node:fs')
+    api.marathonChatRequest.mockResolvedValue(JSON.parse(readFileSync(process.env.LIVE_COMPARISON, 'utf8')))
+    const wrapper = mountView()
+    await wrapper.get('textarea').setValue('경주 벚꽃 마라톤과 대한경제 마라톤 비교해줘')
+    await wrapper.get('form.rg-composer').trigger('submit')
+    await flushPromises()
+    const table = wrapper.get('.rg-compare table')
+    expect(table.findAll('thead a').map(a => a.attributes('href'))).toEqual(['/marathons/568', '/marathons/249'])
+    expect(table.findAll('.rg-detail-link').map(a => a.attributes('href'))).toEqual(['/marathons/248/reviews', '/marathons/249/reviews'])
+    expect(table.get('.rg-compare-count').text()).toContain('2026년 16건')
+    expect(table.get('.rg-compare-count').text()).toContain('9건')
+    expect(table.text()).toContain('60,000원')
+    wrapper.unmount()
+  })
+
   it('compares races by course and topic, keeping missing prices and reviews distinct', async () => {
     api.marathonChatRequest.mockResolvedValue({
       answer: '두 대회를 비교했어요.', recommendations: [],
