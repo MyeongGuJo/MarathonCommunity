@@ -5,7 +5,6 @@ import MarathonVerificationBox from './MarathonVerificationBox.vue'
 import { fetchMyVerifications, deleteMyMarathonVerification } from '../services/verificationApi'
 import StampBook from './StampBook.vue'
 import { reviewWriteRoute } from '../services/reviewRating'
-import { authState } from '../services/api'
 
 const props = defineProps({ races: Array, ids: Array })
 const route = useRoute()
@@ -95,7 +94,7 @@ async function remove(r) {
       </div>
     </section>
   </div>
-  <StampBook v-else :owner="authState.member.id" :records="records" :fresh="fresh">
+  <StampBook v-else :records="records" :fresh="fresh">
     <RouterLink class="btn" to="/passport/manage">＋ 완주 도장 찍기</RouterLink>
   </StampBook>
 </template>

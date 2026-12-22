@@ -6,7 +6,6 @@ import StampLeaf from './StampLeaf.vue'
 
 const props = defineProps({
   records: { type: Array, required: true },
-  owner: { type: [String, Number], required: true },
   fresh: Number,
 })
 const perLeaf = 4
@@ -44,16 +43,16 @@ onBeforeUnmount(() => clearTimeout(timer))
       :can-turn-prev="current > 1" :can-turn-next="current < total"
       @turn-prev="turn(current-1)" @turn-next="turn(current+1)">
       <template #left-base>
-        <StampLeaf :records="leaf(left)" :number="left" :owner="owner" :fresh="fresh" />
+        <StampLeaf :records="leaf(left)" :number="left" :fresh="fresh" />
       </template>
       <template #right-base>
-        <StampLeaf :records="leaf(right)" :number="right" :owner="owner" :fresh="fresh" />
+        <StampLeaf :records="leaf(right)" :number="right" :fresh="fresh" />
       </template>
       <template #leaf-front>
-        <StampLeaf inert :records="leaf(left+1)" :number="left+1" :owner="owner" />
+        <StampLeaf inert :records="leaf(left+1)" :number="left+1" />
       </template>
       <template #leaf-back>
-        <StampLeaf inert :records="leaf(right-1)" :number="right-1" :owner="owner" />
+        <StampLeaf inert :records="leaf(right-1)" :number="right-1" />
       </template>
     </BookPageTurn>
   </div>

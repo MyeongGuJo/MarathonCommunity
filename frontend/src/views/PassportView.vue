@@ -60,7 +60,7 @@ watch(needsRaces, needed => {
     </div>
     <p v-if="profileError" role="alert">{{ profileError }} <button class="btn" @click="loadProfile">다시 시도</button></p>
     <p v-else-if="!profile" role="status">완주 도장을 불러오고 있어요.</p>
-    <StampBook v-else :key="profile.memberId" :owner="profile.memberId" :records="profile.verifications" />
+    <StampBook v-else :key="profile.memberId" :records="profile.verifications" />
   </div>
   <div v-else-if="authState.member" class="book">
     <div class="row mast">
