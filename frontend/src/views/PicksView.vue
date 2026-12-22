@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import CoastIllustration from '../components/CoastIllustration.vue'
+import QuickCalendar from '../components/QuickCalendar.vue'
 import { authState, marathonPicksRequest, runningPreferencesRequest } from '../services/api'
 import { courseNames, ratingFields } from '../services/reviewRating'
 import { regions } from '../services/runningRegions'
@@ -135,15 +136,18 @@ function source({ year, courseType, ratingCount }) {
       <template v-else>
         <p>지난 회차 {{ ratingFields.find(f => f.key === focus.key).label }} 순 · 5점 만점</p>
         <template v-if="!comparing">
-          <RouterLink v-for="(race, i) in races" :key="race.marathonId" :to="detail(race)" class="pick">
-            <em>0{{ i + 1 }}</em>
-            <span><strong>{{ race.name }} ↗</strong>
-              <small>{{ race.startDate }} · {{ race.region || '지역 미정' }} · {{ statusDisplay(race.status).label }}</small>
-              <small>{{ courseNames[race.courseType] || '종목 미정' }} · {{ fee(race) }}</small>
-              <small v-if="race.match.rating">{{ source(race.match.rating) }}</small>
-            </span>
-            <b>{{ race.match.rating ? '★ ' + score(race, focus.key) : '평가 없음' }}</b>
-          </RouterLink>
+          <div v-for="(race, i) in races" :key="race.marathonId" class="pick-row">
+            <RouterLink :to="detail(race)" class="pick">
+              <em>0{{ i + 1 }}</em>
+              <span><strong>{{ race.name }} ↗</strong>
+                <small>{{ race.startDate }} · {{ race.region || '지역 미정' }} · {{ statusDisplay(race.status).label }}</small>
+                <small>{{ courseNames[race.courseType] || '종목 미정' }} · {{ fee(race) }}</small>
+                <small v-if="race.match.rating">{{ source(race.match.rating) }}</small>
+              </span>
+              <b>{{ race.match.rating ? '★ ' + score(race, focus.key) : '평가 없음' }}</b>
+            </RouterLink>
+            <QuickCalendar :id="race.marathonId" :name="race.name" />
+          </div>
           <button v-if="races.length > 1" class="action" @click="change({ compare: '1' })">추천 대회 {{ races.length }}곳 비교하기 →</button>
           <RouterLink v-else class="action" :to="detail(races[0])">대회 상세 보기 →</RouterLink>
         </template>
@@ -197,7 +201,8 @@ button[aria-pressed=true] { background: var(--pine); color: white; border-color:
 .back:hover, .back:focus-visible { border-color: var(--red-deep); background: var(--paper-soft); }
 .criteria + p { margin: 4px 0 8px; }
 p, .pick small { color: var(--muted); line-height: 1.65; }
-.pick { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; border-bottom: 1px solid var(--line); padding: 16px 0; }
+.pick-row { display: flex; gap: 10px; border-bottom: 1px solid var(--line); }
+.pick { flex: 1; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; padding: 16px 0; }
 .pick em { font: italic 22px Georgia; color: var(--red); }
 .pick small { display: block; font-size: 12px; }
 .pick strong { display: block; margin-bottom: 6px; font: bold 17px var(--serif); }

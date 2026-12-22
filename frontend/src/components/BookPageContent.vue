@@ -1,5 +1,6 @@
 <script setup>
 import { RouterLink } from 'vue-router'
+import QuickCalendar from './QuickCalendar.vue'
 import CoastIllustration from './CoastIllustration.vue'
 
 const COURSE_ORDER = ['FULL', 'HALF', '10K', '5K', 'ETC']
@@ -181,40 +182,41 @@ function formatCourseLabels(courseTypes) {
       </button>
     </div>
     <div v-else-if="races.length > 0" class="race-grid-5">
-      <component
-        :is="isStatic ? 'div' : RouterLink"
-        v-for="race in races"
-        :key="race.marathonId"
-        class="race-slot"
-        :to="isStatic ? undefined : `/marathons/${race.marathonId}`"
-      >
-        <div class="slot-date" aria-hidden="true">
-          <span class="slot-month">{{ splitDateParts(race.eventDate).month }}</span>
-          <span class="slot-day">{{ splitDateParts(race.eventDate).day }}</span>
-        </div>
+      <div v-for="race in races" :key="race.marathonId" class="race-row">
+        <component
+          :is="isStatic ? 'div' : RouterLink"
+          class="race-slot"
+          :to="isStatic ? undefined : `/marathons/${race.marathonId}`"
+        >
+          <div class="slot-date" aria-hidden="true">
+            <span class="slot-month">{{ splitDateParts(race.eventDate).month }}</span>
+            <span class="slot-day">{{ splitDateParts(race.eventDate).day }}</span>
+          </div>
 
-        <div class="slot-divider" aria-hidden="true" />
+          <div class="slot-divider" aria-hidden="true" />
 
-        <div class="slot-info">
-          <strong class="slot-name" :title="race.name">{{ race.name }}</strong>
-          <small class="slot-meta">
-            <span v-if="race.badge" class="slot-status" :class="race.badge.key">{{ race.badge.label }}</span>
-            <span class="meta-region">{{ extractRegion(race.location) || race.location || '지역 미정' }}</span>
-            <template v-if="formatCourseLabels(race.courseTypes).length > 0">
-              <span class="meta-dot" aria-hidden="true">·</span>
-              <span class="meta-courses">
-                <span
-                  v-for="course in formatCourseLabels(race.courseTypes)"
-                  :key="course"
-                  class="meta-course-item"
-                >{{ course }}</span>
-              </span>
-            </template>
-          </small>
-        </div>
+          <div class="slot-info">
+            <strong class="slot-name" :title="race.name">{{ race.name }}</strong>
+            <small class="slot-meta">
+              <span v-if="race.badge" class="slot-status" :class="race.badge.key">{{ race.badge.label }}</span>
+              <span class="meta-region">{{ extractRegion(race.location) || race.location || '지역 미정' }}</span>
+              <template v-if="formatCourseLabels(race.courseTypes).length > 0">
+                <span class="meta-dot" aria-hidden="true">·</span>
+                <span class="meta-courses">
+                  <span
+                    v-for="course in formatCourseLabels(race.courseTypes)"
+                    :key="course"
+                    class="meta-course-item"
+                  >{{ course }}</span>
+                </span>
+              </template>
+            </small>
+          </div>
 
-        <span class="slot-arrow" aria-hidden="true">↗</span>
-      </component>
+          <span class="slot-arrow" aria-hidden="true">↗</span>
+        </component>
+        <QuickCalendar v-if="!isStatic" :id="race.marathonId" :name="race.name" />
+      </div>
     </div>
     <div v-else class="page-end-sheet">
       <span class="end-fleuron" aria-hidden="true">❦</span>
@@ -372,12 +374,13 @@ function formatCourseLabels(courseTypes) {
   grid-template-rows: repeat(5, minmax(0, 1fr));
 }
 
+.race-row { display: flex; min-width: 0; border-bottom: 1px solid var(--line); }
 .race-slot {
+  flex: 1;
   display: flex;
   align-items: center;
   gap: 16px;
   padding: 0 6px;
-  border-bottom: 1px solid var(--line);
   min-width: 0;
   transition:
     background-color 0.16s ease,

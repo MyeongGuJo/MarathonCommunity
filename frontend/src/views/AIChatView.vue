@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
+import QuickCalendar from '../components/QuickCalendar.vue'
 import { authState, chatHistoryRequest, marathonChatRequest, runningPreferencesRequest } from '../services/api'
 import { statusDisplay } from '../services/raceStatus'
 import { courseNames, ratingFields } from '../services/reviewRating'
@@ -900,6 +901,7 @@ function clearActive() {
               긍정적인 평가를 확인하지 못한 항목 · {{ pick.unconfirmed.join(', ') }}
             </p>
             <div class="rg-card-actions">
+              <QuickCalendar :id="pick.marathonId" :name="pick.name" />
               <RouterLink class="rg-detail-link" :to="`/marathons/${pick.marathonId}`">대회 상세 보기 →</RouterLink>
               <RouterLink class="rg-detail-link" :to="`/marathons/${pick.sourceId ?? pick.marathonId}/reviews`">{{ pick.sourceId ? '지난 후기 보기' : '전체 리뷰 보기' }} →</RouterLink>
             </div>
@@ -933,6 +935,7 @@ function clearActive() {
               </div>
             </template>
             <div class="rg-card-actions">
+              <QuickCalendar :id="marathon.marathonId" :name="marathon.name" />
               <RouterLink class="rg-detail-link" :to="`/marathons/${marathon.marathonId}`">대회 상세 보기 →</RouterLink>
               <RouterLink class="rg-detail-link" :to="`/marathons/${marathon.marathonId}/reviews`">전체 리뷰 보기 →</RouterLink>
             </div>
@@ -981,6 +984,7 @@ function clearActive() {
                 <p v-else>지난 회차 평점이 없어 대회 정보만 반영했어요.</p>
               </div>
               <div class="rg-card-actions">
+                <QuickCalendar :id="item.marathonId" :name="item.name" />
                 <RouterLink
                   class="rg-detail-link"
                   :to="`/marathons/${item.marathonId}`"

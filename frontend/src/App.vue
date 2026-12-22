@@ -2,11 +2,14 @@
 import { computed, onMounted, provide, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { authState, memberRequest, refreshSession } from './services/api'
+import { useCalendar } from './services/calendar'
 
 const route = useRoute()
 const router = useRouter()
 
 const currentPage = computed(() => route.meta.page || 'home')
+const quickCalendar = useCalendar(computed(() => ['home', 'picks', 'ai'].includes(currentPage.value)))
+provide('quickCalendar', quickCalendar)
 
 const detailNav = ref('community')
 
