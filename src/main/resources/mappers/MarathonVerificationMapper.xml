@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!DOCTYPE mapper
+    PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.enjoytrip.web.dao.MarathonVerificationDao">
+
+    <resultMap id="marathonVerificationMap" type="com.enjoytrip.web.model.MarathonVerification">
+        <id property="id" column="id"/>
+        <result property="memberId" column="member_id"/>
+        <result property="marathonId" column="marathon_id"/>
+        <result property="marathonName" column="marathon_name"/>
+        <result property="marathonStartDate" column="marathon_start_date"/>
+        <result property="marathonRegion" column="marathon_region"/>
+        <result property="courseType" column="course_type"/>
+        <result property="finishTime" column="finish_time"/>
+        <result property="verifiedAt" column="verified_at"/>
+    </resultMap>
+
+    <sql id="verificationSelectColumns">
+        mv.id,
+        mv.member_id,
+        mv.marathon_id,
+        m.name AS marathon_name,
+        m.start_date AS marathon_start_date,
+        m.region AS marathon_region,
+        mv.course_type,
+        mv.finish_time,
+        mv.verified_at
+    </sql>
+
+    <select id="findByMemberAndMarathon" resultMap="marathonVerificationMap">
+        SELECT <include refid="verificationSelectColumns"/>
+        FROM marathon_verifications mv
+        INNER JOIN marathons m ON m.id = mv.marathon_id
+        WHERE mv.member_id = #{memberId}
+          AND mv.marathon_id = #{marathonId}
+    </select>
+
+    <select id="findByMemberId" resultMap="marathonVerificationMap">
+        SELECT <include refid="verificationSelectColumns"/>
+        FROM marathon_verifications mv
+        INNER JOIN marathons m ON m.id = mv.marathon_id
+        WHERE mv.member_id = #{memberId}
+        ORDER BY mv.verified_at DESC, mv.id DESC
+    </select>
+
+    <select id="existsByImageHash" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1
+            FROM marathon_verifications
+            WHERE image_hash = #{imageHash}
+        )
+    </select>
+
+    <select id="existsByMarathonAndBibHash" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1
+            FROM marathon_verifications
+            WHERE marathon_id = #{marathonId}
+              AND bib_number_hash = #{bibNumberHash}
+        )
+    </select>
+
+    <insert id="insert">
+        INSERT INTO marathon_verifications (
+            member_id,
+            marathon_id,
+            course_type,
+            finish_time,
+            bib_number_hash,
+            image_hash
+        )
+        VALUES (
+            #{memberId},
+            #{marathonId},
+            #{courseType},
+            #{finishTime},
+            #{bibNumberHash},
+            #{imageHash}
+        )
+    </insert>
+
+    <delete id="deleteByMemberAndMarathon">
+        DELETE FROM marathon_verifications
+        WHERE member_id = #{memberId}
+          AND marathon_id = #{marathonId}
+    </delete>
+
+</mapper>
