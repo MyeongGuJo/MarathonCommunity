@@ -12,9 +12,13 @@ import {
   matchPublishedCourse,
 } from '../services/publishedCourses'
 
+import { reviewTarget, reviewWriteRoute } from '../services/reviewRating'
+
 const route = useRoute()
 
 const marathon = ref(null)
+const finished = computed(() => marathon.value?.status === 'FINISHED')
+const target = computed(() => reviewTarget(marathon.value))
 const selectedCourseId = ref(null)
 const loading = ref(true)
 const notFound = ref(false)
@@ -343,7 +347,7 @@ async function loadMarathon() {
     marathon.value = data
     selectedCourseId.value = data.courses?.[0]?.courseId ?? null
     document.title = `${data.name} · 런슐랭`
-    loadMarathonReviews(data.marathonId)
+    if (finished.value) loadMarathonReviews(data.marathonId)
   } catch (error) {
     if (seq !== detailSeq) return
     if (error.status === 404) {
@@ -477,10 +481,11 @@ onBeforeUnmount(() => {
 
       <div class="buttons">
         <RouterLink
+          v-if="target"
           class="btn primary"
-          :to="{ path: '/community/write', query: { marathonId: String(marathon.marathonId) } }"
+          :to="reviewWriteRoute(target)"
         >
-          리뷰 쓰기
+          {{ finished ? '리뷰 쓰기' : '지난 대회 리뷰 쓰러가기' }}
         </RouterLink>
         <RouterLink class="btn" to="/ai-chat">다른 대회 찾기</RouterLink>
         <a
@@ -531,50 +536,57 @@ onBeforeUnmount(() => {
       <small class="map-footnote">{{ courseFootnote }}</small>
 
       <EditionReviewCard
-        v-if="marathon.previousEdition"
-        :edition="marathon.previousEdition"
+        v-if="marathon.previousFinishedEdition"
+        :key="marathon.previousFinishedEdition.marathonId"
+        :edition="marathon.previousFinishedEdition"
+        :expand-ai="!finished"
         :stats="marathon.previousReviewStats || []"
         :course="selectedCourse?.courseType"
       />
-      <EditionReviewCard
-        v-if="marathon.reviewStats?.some(row => row.ratingCount)"
-        :edition="{ marathonId: marathon.marathonId, year: marathon.editionYear }"
-        :stats="marathon.reviewStats"
-        :course="selectedCourse?.courseType"
-        current
-      />
-      <div class="row review-heading">
-        <h2>뛰어본 사람들</h2>
-        <RouterLink :to="`/marathons/${marathon.marathonId}/reviews`">
-          전체 리뷰 ({{ reviewsTotalCount.toLocaleString('ko-KR') }}) ↗
-        </RouterLink>
-      </div>
+      <p v-else-if="!finished" class="review-note">
+        아직 종료된 이전 대회가 없어요. 이번 대회가 끝나면 리뷰를 남길 수 있어요.
+      </p>
+      <template v-if="finished">
+        <EditionReviewCard
+          v-if="marathon.reviewStats?.some(row => row.ratingCount)"
+          :edition="{ marathonId: marathon.marathonId, year: marathon.editionYear }"
+          :stats="marathon.reviewStats"
+          :course="selectedCourse?.courseType"
+          current
+        />
+        <div class="row review-heading">
+          <h2>뛰어본 사람들</h2>
+          <RouterLink :to="`/marathons/${marathon.marathonId}/reviews`">
+            전체 리뷰 ({{ reviewsTotalCount.toLocaleString('ko-KR') }}) ↗
+          </RouterLink>
+        </div>
 
-      <p v-if="reviewsLoading" class="review-note">이 대회의 러너 리뷰를 불러오고 있습니다.</p>
-      <div v-else-if="reviewsError" class="note">
-        <p>{{ reviewsError }}</p>
-        <button type="button" class="btn" @click="loadMarathonReviews(marathon.marathonId)">다시 시도</button>
-      </div>
-      <MarathonReviewSummary
-        v-else-if="reviewsTotalCount >= AI_SUMMARY_MIN_REVIEWS"
-        :key="marathon.marathonId"
-        :marathon-id="marathon.marathonId"
-      />
-      <div v-else-if="previewReviews.length > 0" class="review-preview-list">
-        <RouterLink
-          v-for="review in previewReviews"
-          :key="review.postId"
-          class="line"
-          :to="`/community/posts/${review.postId}`"
-        >
-          <div>
-            <strong>{{ review.title }}</strong>
-            <small>{{ review.region }} · {{ review.authorName }}</small>
-          </div>
-          ↗
-        </RouterLink>
-      </div>
-      <p v-else class="review-note">아직 등록된 리뷰가 없어요. 첫 후기를 남겨보세요.</p>
+        <p v-if="reviewsLoading" class="review-note">이 대회의 러너 리뷰를 불러오고 있습니다.</p>
+        <div v-else-if="reviewsError" class="note">
+          <p>{{ reviewsError }}</p>
+          <button type="button" class="btn" @click="loadMarathonReviews(marathon.marathonId)">다시 시도</button>
+        </div>
+        <MarathonReviewSummary
+          v-else-if="reviewsTotalCount >= AI_SUMMARY_MIN_REVIEWS"
+          :key="marathon.marathonId"
+          :marathon-id="marathon.marathonId"
+        />
+        <div v-else-if="previewReviews.length > 0" class="review-preview-list">
+          <RouterLink
+            v-for="review in previewReviews"
+            :key="review.postId"
+            class="line"
+            :to="`/community/posts/${review.postId}`"
+          >
+            <div>
+              <strong>{{ review.title }}</strong>
+              <small>{{ review.region }} · {{ review.authorName }}</small>
+            </div>
+            ↗
+          </RouterLink>
+        </div>
+        <p v-else class="review-note">아직 등록된 리뷰가 없어요. 첫 후기를 남겨보세요.</p>
+      </template>
     </section>
   </div>
 </template>

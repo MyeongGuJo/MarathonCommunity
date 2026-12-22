@@ -5,3 +5,12 @@ export const ratingFields = [
 ]
 
 export const courseNames = { FULL: '풀', HALF: '하프', '10K': '10K', '5K': '5K', ETC: '기타' }
+
+export function reviewTarget(race) {
+  if (race?.status === 'FINISHED') return race
+  return race?.previousFinishedEdition ?? null
+}
+
+export function reviewWriteRoute(target) {
+  return { path: '/community/write', query: { marathonId: String(target.marathonId), requireMarathon: 'true' } }
+}

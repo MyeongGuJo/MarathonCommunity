@@ -140,18 +140,18 @@ class MarathonServiceTest {
     }
 
     @Test
-    void existingMarathonIdIsAllowed() {
-        when(repository.existsById(10L)).thenReturn(true);
+    void finishedMarathonIdIsAllowed() {
+        var race = new MarathonDetail();
+        race.setStartDate(LocalDate.of(2000, 1, 1));
+        when(repository.findScheduleById(10L)).thenReturn(race);
 
         service.validateOptionalMarathon(10L);
 
-        verify(repository).existsById(10L);
+        verify(repository).findScheduleById(10L);
     }
 
     @Test
     void unknownMarathonIdIsRejected() {
-        when(repository.existsById(999L)).thenReturn(false);
-
         assertThatThrownBy(() -> service.validateOptionalMarathon(999L))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("마라톤 대회를 찾을 수 없습니다");
@@ -190,5 +190,28 @@ class MarathonServiceTest {
 
         assertThat(service.findDetail(999L)).isNull();
         verify(repository).findDetailById(999L);
+    }
+
+    @Test
+    void rejectsUnknownDateFutureRaceDayOngoingAndCancelledReviews() {
+        var race = new MarathonDetail();
+        var today = com.enjoytrip.web.model.MarathonSchedule.today();
+        when(repository.findScheduleById(10L)).thenReturn(race);
+        for (int offset : new int[]{1, 0, -1}) {
+            assertReviewBlocked();
+            race.setStartDate(today.plusDays(offset));
+        }
+        race.setEndDate(today);
+        assertReviewBlocked();
+        race.setEndDate(today.minusDays(1));
+        race.setStatusOverride(com.enjoytrip.web.model.MarathonStatusOverride.CANCELLED);
+        assertReviewBlocked();
+        race.setStatusOverride(com.enjoytrip.web.model.MarathonStatusOverride.POSTPONED);
+        assertReviewBlocked();
+    }
+
+    private void assertReviewBlocked() {
+        assertThatThrownBy(() -> service.validateOptionalMarathon(10L))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("종료된 대회");
     }
 }

@@ -49,7 +49,7 @@ async function loadMarathons() {
   marathonError.value = ''
   try {
     const data = await marathonOptionsRequest()
-    marathonOptions.value = Array.isArray(data) ? data : []
+    marathonOptions.value = Array.isArray(data) ? data.filter(race => race.status === 'FINISHED') : []
   } catch (error) {
     marathonError.value = `마라톤 목록을 불러오지 못했습니다: ${error.message}`
   } finally {
@@ -85,7 +85,13 @@ onMounted(async () => {
   await Promise.all(tasks)
 })
 
+const blockedReview = computed(() => !isFreeBoard.value && !selectedMarathon.value)
+
 async function submit() {
+  if (blockedReview.value) {
+    errorMessage.value = '리뷰를 작성할 종료된 대회를 선택해 주세요.'
+    return
+  }
   errorMessage.value = ''
   saving.value = true
   try {
@@ -156,8 +162,13 @@ async function submit() {
       <small v-if="!isDedicatedFreeBoard && marathonLoading" class="field-help">마라톤 대회 목록을 불러오고 있습니다.</small>
       <small v-else-if="!isDedicatedFreeBoard && marathonError" class="form-error" role="alert">{{ marathonError }}</small>
       <small v-else-if="!isDedicatedFreeBoard && marathonOptions.length === 0" class="field-help">
-        현재 선택할 수 있는 마라톤 대회가 없습니다. 대회 연결 없이 작성하면 자유게시판에 등록됩니다.
+        현재 리뷰를 작성할 수 있는 종료된 대회가 없습니다.
       </small>
+
+      <small v-else-if="!isDedicatedFreeBoard && form.marathonId && !selectedMarathon" class="form-error" role="alert">
+        이 대회에는 리뷰를 작성할 수 없어요. 종료된 대회를 선택해 주세요.
+      </small>
+      <small v-else-if="!isDedicatedFreeBoard" class="field-help">종료된 대회만 리뷰를 작성할 수 있어요.</small>
 
       <div v-if="!isDedicatedFreeBoard && selectedMarathon" class="note preview-note">
         <div class="row">
@@ -179,7 +190,7 @@ async function submit() {
         </div>
       </div>
 
-      <fieldset v-if="!isFreeBoard && form.marathonId" class="rating-box">
+      <fieldset v-if="!isFreeBoard && selectedMarathon" class="rating-box">
         <legend>참가자 평가</legend>
         <label class="rating-toggle">
           <input type="checkbox" :checked="!!rating" @change="toggleRating($event.target.checked)" />
@@ -238,7 +249,7 @@ async function submit() {
       <p v-if="errorMessage" class="form-error" role="alert">{{ errorMessage }}</p>
 
       <div class="buttons">
-        <button class="btn primary" type="submit" :disabled="saving || (requiresMarathon && !form.marathonId)">
+        <button class="btn primary" type="submit" :disabled="saving || blockedReview">
           {{ saving ? '저장 중...' : isEdit ? '수정 완료' : '등록' }}
         </button>
         <RouterLink class="btn" :to="isEdit ? `/community/posts/${route.params.postId}` : isFreeBoard ? '/community/free' : '/community'">

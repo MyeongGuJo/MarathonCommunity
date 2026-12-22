@@ -12,6 +12,7 @@ import com.enjoytrip.web.model.MarathonEdition;
 import com.enjoytrip.web.model.MarathonRecommendationCandidate;
 import com.enjoytrip.web.model.MarathonRecommendationCriteria;
 import com.enjoytrip.web.model.MarathonSummary;
+import com.enjoytrip.web.model.MarathonStatus;
 import com.enjoytrip.web.repository.MarathonRepository;
 
 @Service
@@ -55,8 +56,12 @@ public class MarathonService {
         if (marathonId == null) {
             return;
         }
-        if (marathonId <= 0 || !repository.existsById(marathonId)) {
+        var schedule = marathonId > 0 ? repository.findScheduleById(marathonId) : null;
+        if (schedule == null) {
             throw new IllegalArgumentException("선택한 마라톤 대회를 찾을 수 없습니다. 목록을 새로고침해 주세요.");
+        }
+        if (schedule.getStatus() != MarathonStatus.FINISHED) {
+            throw new IllegalArgumentException("종료된 대회에만 리뷰를 작성할 수 있습니다.");
         }
     }
 

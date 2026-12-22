@@ -105,7 +105,7 @@ class MarathonControllerTest {
         detail.setMarathonId(3L);
         detail.setSeriesId("hwaseong");
         detail.setEditionYear(2026);
-        detail.setNextEdition(new MarathonEdition(15L, "2027 화성", 2027, null));
+        detail.setNextEdition(new MarathonEdition(15L, "2027 화성", 2027, null, null, null));
         detail.setName("2026 화성 효 마라톤 대회");
         detail.setStartDate(LocalDate.of(2026, 5, 5));
         detail.setRegion("경기");
@@ -192,8 +192,8 @@ class MarathonControllerTest {
     @Test
     void historyIncludesEarlierEditionsAndAnUndatedFutureRace() throws Exception {
         when(marathonService.findEditions(3L)).thenReturn(List.of(
-                new MarathonEdition(1L, "2024 대회", 2024, LocalDate.of(2024, 3, 17)),
-                new MarathonEdition(3L, "2027 대회", 2027, null)));
+                new MarathonEdition(1L, "2024 대회", 2024, LocalDate.of(2024, 3, 17), null, null),
+                new MarathonEdition(3L, "2027 대회", 2027, null, null, null)));
         mockMvc.perform(get("/api/marathons/3/editions"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].year").value(2024))

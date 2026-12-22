@@ -9,8 +9,9 @@ const props = defineProps({
   stats: { type: Array, required: true },
   course: String,
   current: Boolean,
+  expandAi: Boolean,
 })
-const showAi = ref(false)
+const showAi = ref(props.expandAi)
 const overall = computed(() => props.stats.find(row => row.courseType === 'ALL'))
 const selected = computed(() => props.stats.find(row => row.courseType === props.course) || overall.value)
 </script>

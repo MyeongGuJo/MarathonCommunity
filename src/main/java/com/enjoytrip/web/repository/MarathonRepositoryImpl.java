@@ -5,6 +5,8 @@ import java.util.List;
 import org.springframework.stereotype.Repository;
 
 import com.enjoytrip.web.dao.MarathonDao;
+import com.enjoytrip.web.model.MarathonSchedule;
+import com.enjoytrip.web.model.MarathonStatus;
 import com.enjoytrip.web.model.MarathonCourse;
 import com.enjoytrip.web.model.MarathonDetail;
 import com.enjoytrip.web.model.MarathonEdition;
@@ -40,15 +42,22 @@ public class MarathonRepositoryImpl implements MarathonRepository {
             return null;
         }
         List<MarathonCourse> courses = dao.findCoursesByMarathonId(marathonId);
-        detail.setReviewStats(dao.findReviewStats(marathonId));
+        if (detail.getStatus() == MarathonStatus.FINISHED) {
+            detail.setReviewStats(dao.findReviewStats(marathonId));
+        }
         detail.setCourses(courses == null ? List.of() : courses);
         if (detail.getSeriesId() != null && detail.getEditionYear() != null) {
-            MarathonNeighbors neighbors = MarathonNeighbors.around(
-                    dao.findEditions(detail.getSeriesId()), detail.getEditionYear());
+            var editions = dao.findEditions(detail.getSeriesId());
+            MarathonNeighbors neighbors = MarathonNeighbors.around(editions, detail.getEditionYear());
             detail.setPreviousEdition(neighbors.previous());
-            if (neighbors.previous() != null) {
-                detail.setPreviousReviewStats(dao.findReviewStats(neighbors.previous().marathonId()));
-            }
+            var today = MarathonSchedule.today();
+            editions.stream()
+                    .filter(e -> e.year() < detail.getEditionYear() && e.finishedOn(today))
+                    .max(java.util.Comparator.comparingInt(MarathonEdition::year))
+                    .ifPresent(previous -> {
+                        detail.setPreviousFinishedEdition(previous);
+                        detail.setPreviousReviewStats(dao.findReviewStats(previous.marathonId()));
+                    });
             detail.setNextEdition(neighbors.next());
         }
         return detail;
@@ -71,5 +80,10 @@ public class MarathonRepositoryImpl implements MarathonRepository {
     @Override
     public List<MarathonEdition> findEditionsByMarathonId(long marathonId) {
         return dao.findEditionsByMarathonId(marathonId);
+    }
+
+    @Override
+    public MarathonSchedule findScheduleById(long marathonId) {
+        return dao.findDetailById(marathonId);
     }
 }

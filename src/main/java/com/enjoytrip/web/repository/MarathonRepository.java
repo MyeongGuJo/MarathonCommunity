@@ -2,6 +2,7 @@ package com.enjoytrip.web.repository;
 
 import java.util.List;
 
+import com.enjoytrip.web.model.MarathonSchedule;
 import com.enjoytrip.web.model.MarathonDetail;
 import com.enjoytrip.web.model.MarathonEdition;
 import com.enjoytrip.web.model.MarathonRecommendationCandidate;
@@ -22,4 +23,6 @@ public interface MarathonRepository {
         MarathonRecommendationCriteria marathonRecommendationCriteria);
 
     List<MarathonEdition> findEditionsByMarathonId(long marathonId);
+
+    MarathonSchedule findScheduleById(long marathonId);
 }

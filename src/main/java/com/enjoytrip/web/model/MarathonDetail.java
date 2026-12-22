@@ -226,4 +226,8 @@ public class MarathonDetail implements MarathonSchedule {
     public void setReviewStats(List<ReviewStats> value) { reviewStats = value; }
     public List<ReviewStats> getPreviousReviewStats() { return previousReviewStats; }
     public void setPreviousReviewStats(List<ReviewStats> value) { previousReviewStats = value; }
+
+    private MarathonEdition previousFinishedEdition;
+    public MarathonEdition getPreviousFinishedEdition() { return previousFinishedEdition; }
+    public void setPreviousFinishedEdition(MarathonEdition value) { previousFinishedEdition = value; }
 }

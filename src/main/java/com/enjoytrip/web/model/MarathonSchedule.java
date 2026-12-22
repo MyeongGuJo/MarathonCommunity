@@ -10,8 +10,10 @@ public interface MarathonSchedule {
     LocalDate getRegEndDate();
     MarathonStatusOverride getStatusOverride();
 
+    static LocalDate today() { return LocalDate.now(ZoneId.of("Asia/Seoul")); }
+
     default MarathonStatus getStatus() {
         return MarathonStatusResolver.resolve(getStatusOverride(), raceStart(), getEndDate(),
-                getRegStartDate(), getRegEndDate(), LocalDate.now(ZoneId.of("Asia/Seoul")));
+                getRegStartDate(), getRegEndDate(), today());
     }
 }
