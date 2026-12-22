@@ -36,6 +36,19 @@ class MarathonServiceTest {
     }
 
     @Test
+    void calendarRequiresAnExplicitFreeCancellationDeadline() {
+        var race = new MarathonSummary();
+        race.setCancellationNotice("26. 6. 12.(금) 23:59까지 : 전액 환불");
+        assertThat(race.getFreeCancellationDate()).isEqualTo(LocalDate.of(2026, 6, 12));
+        race.setCancellationNotice("2027-01-03");
+        assertThat(race.getFreeCancellationDate()).isEqualTo(LocalDate.of(2027, 1, 3));
+        for (String notice : List.of("2026년 7월 1일까지 환불 가능", "2026-02-30", "2026년 5월 1일까지 전액 환불 불가")) {
+            race.setCancellationNotice(notice);
+            assertThat(race.getFreeCancellationDate()).isNull();
+        }
+    }
+
+    @Test
     void findOptionsReturnsRepositoryResults() {
         List<MarathonSummary> options = List.of(new MarathonSummary());
         when(repository.findOptions()).thenReturn(options);

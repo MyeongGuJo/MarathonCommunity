@@ -19,6 +19,7 @@
     </resultMap>
 
     <resultMap id="marathonOptionMap" type="com.enjoytrip.web.model.MarathonSummary" extends="marathonSummaryMap">
+        <result property="cancellationNotice" column="cancellation_notice"/>
         <result property="previousYearRating" column="previous_year_rating"/>
         <collection property="courseTypes" ofType="string" javaType="java.util.ArrayList">
             <result column="course_type"/>
@@ -80,6 +81,9 @@
 
     <select id="findOptions" resultMap="marathonOptionMap">
         SELECT
+            COALESCE(NULLIF(m.extra_info->>'$.freeCancellationDate', 'null'),
+                     CASE WHEN m.extra_info->>'$.memo' REGEXP '전액|무료'
+                          THEN m.extra_info->>'$.memo' END) AS cancellation_notice,
             m.id AS marathon_id,
             m.name,
             m.start_date AS event_date,
