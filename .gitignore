@@ -126,3 +126,26 @@ src/main/resources/static/index.html
 src/main/resources/static/favicon.ico
 src/main/resources/static/assets/
 src/main/resources/static/courses/
+# ========================================
+# Deployment Secrets / Environment
+# ========================================
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# ========================================
+# Let's Encrypt / Certbot
+# ========================================
+/deploy/certbot/conf/
+/deploy/certbot/www/
+
+# ========================================
+# SSL Certificates / Private Keys
+# ========================================
+*.pem
+*.key
+*.p12
+*.pfx
+*.ppk
+
