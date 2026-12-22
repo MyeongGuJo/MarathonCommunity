@@ -29,6 +29,7 @@ it('navigates between editions without inventing an event date', async () => {
   await flushPromises()
   expect(wrapper.get('.kicker').text()).toBe('2027')
   expect(wrapper.get('.race-badge').text()).toBe('접수 일정 미정')
+  expect(wrapper.get('.reg-value').text()).toBe('접수 시작일 미정')
   await wrapper.get('.edition-links a').trigger('click')
   await flushPromises()
   expect(wrapper.get('.kicker').text()).toBe('2026')

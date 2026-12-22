@@ -135,7 +135,7 @@ const registrationInfo = computed(() => {
   let period = ''
   if (start && end) period = `${formatShortDate(start)} ~ ${formatShortDate(end)}`
   else if (start) period = `${formatShortDate(start)}부터`
-  else period = `${formatShortDate(end)}까지`
+  else if (end) period = `${formatShortDate(end)}까지`
 
   return { label: status.value.registration, period, statusClass: status.value.key }
 })
