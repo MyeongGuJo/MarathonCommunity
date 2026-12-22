@@ -17,10 +17,10 @@ const dies = [
 // Centre X, centre Y and maximum print width as percentages of the leaf.
 // Stagger the centres so only the outer ink can cross into a neighbouring seal.
 const layouts = [
-  [[30, 32, 54], [73, 18, 43], [25, 73, 36], [66, 63, 55]],
-  [[22, 20, 37], [63, 36, 60], [28, 59, 41], [66, 81, 42]],
-  [[64, 25, 52], [22, 37, 38], [72, 70, 41], [32, 76, 51]],
-  [[27, 22, 44], [74, 28, 39], [42, 61, 57], [80, 79, 33]],
+  [[29, 33, 48], [72, 21, 46], [24, 74, 43], [66, 63, 49]],
+  [[24, 22, 43], [65, 36, 51], [28, 60, 44], [68, 78, 46]],
+  [[64, 25, 48], [23, 37, 43], [73, 70, 45], [31, 76, 48]],
+  [[27, 23, 45], [73, 28, 44], [39, 63, 50], [77, 78, 42]],
 ]
 
 function placement(index) {
@@ -36,7 +36,7 @@ function impression(id) {
   return { path: die.path, style: {
     '--ratio': die.ratio,
     '--ink-color': ['#882e23', '#27514b', '#344967', '#78452c'][(seed >>> 5) % 4],
-    '--tilt': ((seed >>> 12) % 33 - 16) + 'deg',
+    '--tilt': ((seed >>> 12) % 21 - 10) + 'deg',
   } }
 }
 const stamps = computed(() => props.records.map(r => ({ r, ...impression(r.marathonId) })))
