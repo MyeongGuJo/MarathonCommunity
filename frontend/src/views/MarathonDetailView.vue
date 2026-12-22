@@ -3,6 +3,7 @@ import { statusDisplay, useTodayKst } from '../services/raceStatus'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import MarathonCourseMap from '../components/MarathonCourseMap.vue'
+import EditionReviewCard from '../components/EditionReviewCard.vue'
 import MarathonReviewSummary from '../components/MarathonReviewSummary.vue'
 import { marathonDetailRequest, marathonReviewsRequest } from '../services/api'
 import {
@@ -529,6 +530,19 @@ onBeforeUnmount(() => {
       </div>
       <small class="map-footnote">{{ courseFootnote }}</small>
 
+      <EditionReviewCard
+        v-if="marathon.previousEdition"
+        :edition="marathon.previousEdition"
+        :stats="marathon.previousReviewStats || []"
+        :course="selectedCourse?.courseType"
+      />
+      <EditionReviewCard
+        v-if="marathon.reviewStats?.some(row => row.ratingCount)"
+        :edition="{ marathonId: marathon.marathonId, year: marathon.editionYear }"
+        :stats="marathon.reviewStats"
+        :course="selectedCourse?.courseType"
+        current
+      />
       <div class="row review-heading">
         <h2>뛰어본 사람들</h2>
         <RouterLink :to="`/marathons/${marathon.marathonId}/reviews`">
