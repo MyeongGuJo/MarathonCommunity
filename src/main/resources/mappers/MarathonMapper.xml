@@ -12,14 +12,13 @@
         <result property="eventDate" column="event_date"/>
         <result property="location" column="location"/>
         <result property="detailUrl" column="detail_url"/>
-    </resultMap>
-
-    <resultMap id="marathonOptionMap" type="com.enjoytrip.web.model.MarathonSummary" extends="marathonSummaryMap">
-        <result property="cancelled" column="cancelled"/>
-        <result property="soldOut" column="sold_out"/>
+        <result property="statusOverride" column="status_override"/>
         <result property="endDate" column="end_date"/>
         <result property="regStartDate" column="reg_start_date"/>
         <result property="regEndDate" column="reg_end_date"/>
+    </resultMap>
+
+    <resultMap id="marathonOptionMap" type="com.enjoytrip.web.model.MarathonSummary" extends="marathonSummaryMap">
         <collection property="courseTypes" ofType="string" javaType="java.util.ArrayList">
             <result column="course_type"/>
         </collection>
@@ -27,8 +26,7 @@
 
     <resultMap id="marathonDetailMap" type="com.enjoytrip.web.model.MarathonDetail">
         <id property="marathonId" column="marathon_id"/>
-        <result property="cancelled" column="cancelled"/>
-        <result property="soldOut" column="sold_out"/>
+        <result property="statusOverride" column="status_override"/>
         <result property="seriesId" column="series_id"/>
         <result property="editionYear" column="edition_year"/>
         <result property="externalId" column="external_id"/>
@@ -65,6 +63,7 @@
             m.id AS marathon_id,
             m.name,
             m.start_date AS event_date,
+            m.end_date, m.reg_start_date, m.reg_end_date, m.status_override,
             CONCAT_WS(' · ',
                 NULLIF(TRIM(m.region), ''),
                 NULLIF(TRIM(m.venue), ''),
@@ -72,11 +71,6 @@
             ) AS location,
             m.official_site AS detail_url
         FROM marathons m
-    </sql>
-
-    <sql id="statusFlags">
-        COALESCE(JSON_UNQUOTE(JSON_EXTRACT(m.extra_info, '$.cancelled')) = 'true', 0) AS cancelled,
-        COALESCE(JSON_UNQUOTE(JSON_EXTRACT(m.extra_info, '$.soldOut')) = 'true', 0) AS sold_out
     </sql>
 
     <select id="findOptions" resultMap="marathonOptionMap">
@@ -91,7 +85,7 @@
             ) AS location,
             m.official_site AS detail_url,
             m.end_date, m.reg_start_date, m.reg_end_date,
-            <include refid="statusFlags"/>,
+            m.status_override,
             mc.course_type
         FROM marathons m
         LEFT JOIN (
@@ -170,7 +164,7 @@
             NULLIF(TRIM(m.address), '') AS address,
             m.latitude,
             m.longitude,
-            <include refid="statusFlags"/>,
+            m.status_override,
             m.extra_info
         FROM marathons m
         LEFT JOIN marathon_editions e ON e.marathon_id = m.id
@@ -210,12 +204,14 @@
     </sql>
 
     <select id="findRecommendationCandidates" resultType="com.enjoytrip.web.model.MarathonRecommendationCandidate">
-        SELECT m.id AS marathon_id, m.name, m.region, m.start_date, mc.id AS course_id, mc.raw_name AS course_name, mc.course_type, mc.price
+        SELECT m.id AS marathon_id, m.name, m.region, m.start_date, m.end_date,
+               m.reg_start_date, m.reg_end_date, m.status_override, mc.id AS course_id, mc.raw_name AS course_name, mc.course_type, mc.price
         <if test="area.locality != null">
             , <include refid="localityRank"/> AS locality_rank
         </if>
         FROM marathons AS m JOIN marathon_courses AS mc ON mc.marathon_id = m.id
         <where>
+            m.status_override NOT IN ('CANCELLED', 'POSTPONED')
             <if test="!area.regions.isEmpty()">
                 AND m.region IN
                 <foreach collection="area.regions" item="region" open="(" separator="," close=")">

@@ -2,7 +2,7 @@ package com.enjoytrip.web.model;
 
 import java.time.LocalDate;
 
-public class MarathonRecommendationCandidate {
+public class MarathonRecommendationCandidate implements MarathonSchedule {
     private Long marathonId;
     private String name;
     private String region;
@@ -74,4 +74,23 @@ public class MarathonRecommendationCandidate {
             + ", price=" + price
             + '}';
     }
+
+    private LocalDate endDate;
+    public LocalDate getEndDate() { return endDate; }
+    public void setEndDate(LocalDate endDate) { this.endDate = endDate; }
+
+    private LocalDate regStartDate;
+    public LocalDate getRegStartDate() { return regStartDate; }
+    public void setRegStartDate(LocalDate regStartDate) { this.regStartDate = regStartDate; }
+
+    private LocalDate regEndDate;
+    public LocalDate getRegEndDate() { return regEndDate; }
+    public void setRegEndDate(LocalDate regEndDate) { this.regEndDate = regEndDate; }
+
+    private MarathonStatusOverride statusOverride = MarathonStatusOverride.NORMAL;
+    public MarathonStatusOverride getStatusOverride() { return statusOverride; }
+    public void setStatusOverride(MarathonStatusOverride value) { statusOverride = value; }
+
+    @Override
+    public LocalDate raceStart() { return startDate; }
 }

@@ -23,6 +23,7 @@ import com.enjoytrip.web.model.MarathonCourse;
 import com.enjoytrip.web.model.MarathonDetail;
 import com.enjoytrip.web.model.MarathonEdition;
 import com.enjoytrip.web.model.MarathonSummary;
+import com.enjoytrip.web.model.MarathonStatusOverride;
 import com.enjoytrip.web.service.BoardService;
 import com.enjoytrip.web.service.MarathonService;
 
@@ -45,6 +46,7 @@ class MarathonControllerTest {
     @Test
     void nameSearchReturnsAllMatchingCandidates() throws Exception {
         MarathonSummary first = new MarathonSummary();
+        first.setStatusOverride(MarathonStatusOverride.POSTPONED);
         first.setMarathonId(465L);
         first.setName("2026 경주 국제 마라톤");
         MarathonSummary second = new MarathonSummary();
@@ -55,6 +57,7 @@ class MarathonControllerTest {
         mockMvc.perform(get("/api/marathons/search").param("name", "경주"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.length()").value(2))
+            .andExpect(jsonPath("$[0].status").value("POSTPONED"))
             .andExpect(jsonPath("$[0].marathonId").value(465))
             .andExpect(jsonPath("$[1].name").value(second.getName()));
     }

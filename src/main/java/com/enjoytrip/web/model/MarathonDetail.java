@@ -6,7 +6,7 @@ import java.time.LocalTime;
 import java.util.List;
 
 /** 마라톤 대회 상세 조회 API 응답 DTO. */
-public class MarathonDetail {
+public class MarathonDetail implements MarathonSchedule {
 
     private String seriesId;
     private Integer editionYear;
@@ -212,11 +212,10 @@ public class MarathonDetail {
         this.courses = courses;
     }
 
-    private boolean cancelled;
-    public boolean isCancelled() { return cancelled; }
-    public void setCancelled(boolean cancelled) { this.cancelled = cancelled; }
+    private MarathonStatusOverride statusOverride = MarathonStatusOverride.NORMAL;
+    public MarathonStatusOverride getStatusOverride() { return statusOverride; }
+    public void setStatusOverride(MarathonStatusOverride value) { statusOverride = value; }
 
-    private boolean soldOut;
-    public boolean isSoldOut() { return soldOut; }
-    public void setSoldOut(boolean soldOut) { this.soldOut = soldOut; }
+    @Override
+    public LocalDate raceStart() { return startDate; }
 }

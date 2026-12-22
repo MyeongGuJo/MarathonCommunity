@@ -22,6 +22,10 @@
             <id property="marathonId" column="summary_marathon_id"/>
             <result property="name" column="summary_marathon_name"/>
             <result property="eventDate" column="summary_event_date"/>
+            <result property="statusOverride" column="status_override"/>
+            <result property="endDate" column="end_date"/>
+            <result property="regStartDate" column="reg_start_date"/>
+            <result property="regEndDate" column="reg_end_date"/>
             <result property="location" column="summary_location"/>
             <result property="detailUrl" column="summary_detail_url"/>
         </association>
@@ -67,6 +71,7 @@
         m.id AS summary_marathon_id,
         m.name AS summary_marathon_name,
         m.start_date AS summary_event_date,
+        m.end_date, m.reg_start_date, m.reg_end_date, m.status_override,
         CONCAT_WS(' · ',
             NULLIF(TRIM(m.region), ''),
             NULLIF(TRIM(m.venue), ''),
