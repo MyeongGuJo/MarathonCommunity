@@ -6,6 +6,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import com.enjoytrip.web.model.BoardPost;
+import com.enjoytrip.web.model.ReviewRating;
 
 @Mapper
 public interface BoardDao {
@@ -51,4 +52,7 @@ public interface BoardDao {
     );
 
     int increaseViewCount(@Param("postId") long postId);
+
+    void saveRating(@Param("postId") long postId, @Param("rating") ReviewRating rating);
+    void deleteRating(@Param("postId") long postId);
 }

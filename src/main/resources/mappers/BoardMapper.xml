@@ -18,6 +18,15 @@
         <result property="commentCount" column="comment_count"/>
         <result property="createdAt" column="created_at"/>
         <result property="updatedAt" column="updated_at"/>
+        <association property="rating" javaType="com.enjoytrip.web.model.ReviewRating" notNullColumn="beginner">
+            <constructor>
+                <arg column="course_type" javaType="String"/>
+                <arg column="beginner" javaType="Integer"/>
+                <arg column="personal_best" javaType="Integer"/>
+                <arg column="scenery" javaType="Integer"/>
+                <arg column="tip" javaType="String"/>
+            </constructor>
+        </association>
         <association property="marathonSummary" javaType="com.enjoytrip.web.model.MarathonSummary">
             <id property="marathonId" column="summary_marathon_id"/>
             <result property="name" column="summary_marathon_name"/>
@@ -61,6 +70,7 @@
         bp.region,
         bp.title,
         bp.content,
+        r.course_type, r.beginner, r.personal_best, r.scenery, r.tip,
         bp.view_count,
         (SELECT COUNT(*)
          FROM board_comments bc
@@ -90,6 +100,7 @@
         SELECT <include refid="postSelectColumns"/>
         FROM board_posts bp
         LEFT JOIN marathons m ON m.id = bp.marathon_id
+        LEFT JOIN marathon_review_ratings r ON r.post_id = bp.post_id
         <include refid="postFilters"/>
         ORDER BY bp.created_at DESC, bp.post_id DESC
         LIMIT #{pageSize} OFFSET #{offset}
@@ -105,6 +116,7 @@
         SELECT <include refid="postSelectColumns"/>
         FROM board_posts bp
         LEFT JOIN marathons m ON m.id = bp.marathon_id
+        LEFT JOIN marathon_review_ratings r ON r.post_id = bp.post_id
         WHERE bp.marathon_id = #{marathonId}
         ORDER BY bp.created_at DESC, bp.post_id DESC
         LIMIT #{pageSize} OFFSET #{offset}
@@ -114,6 +126,7 @@
         SELECT <include refid="postSelectColumns"/>
         FROM board_posts bp
         LEFT JOIN marathons m ON m.id = bp.marathon_id
+        LEFT JOIN marathon_review_ratings r ON r.post_id = bp.post_id
         WHERE bp.post_id = #{postId}
     </select>
 
@@ -148,4 +161,13 @@
         WHERE post_id = #{postId}
     </update>
 
+    <insert id="saveRating">
+        INSERT INTO marathon_review_ratings(post_id, course_type, beginner, personal_best, scenery, tip)
+        VALUES(#{postId}, #{rating.courseType}, #{rating.beginner}, #{rating.personalBest}, #{rating.scenery}, #{rating.tip})
+        ON DUPLICATE KEY UPDATE course_type = #{rating.courseType}, beginner = #{rating.beginner},
+            personal_best = #{rating.personalBest}, scenery = #{rating.scenery}, tip = #{rating.tip}
+    </insert>
+    <delete id="deleteRating">
+        DELETE FROM marathon_review_ratings WHERE post_id = #{postId}
+    </delete>
 </mapper>

@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.enjoytrip.web.model.BoardPage;
 import com.enjoytrip.web.model.BoardPost;
+import com.enjoytrip.web.model.ReviewRating;
 import com.enjoytrip.web.model.Member;
 import com.enjoytrip.web.repository.BoardRepository;
 
@@ -118,7 +119,8 @@ public class BoardService {
         String region,
         String title,
         String content,
-        Long marathonId
+        Long marathonId,
+        ReviewRating rating
     ) {
         BoardPost post = new BoardPost();
         post.setMemberId(member.id());
@@ -127,7 +129,10 @@ public class BoardService {
         post.setTitle(validateTitle(title));
         post.setContent(validateContent(content));
         post.setMarathonId(validateMarathonId(marathonId));
-        return repository.create(post);
+        if (rating != null) rating.validate(marathonId);
+        long postId = repository.create(post);
+        if (rating != null) repository.replaceRating(postId, rating);
+        return postId;
     }
 
     @Transactional
@@ -137,11 +142,13 @@ public class BoardService {
         String region,
         String title,
         String content,
-        Long marathonId
+        Long marathonId,
+        ReviewRating rating
     ) {
         BoardPost existing = repository.findById(postId);
         verifyOwner(existing, member);
 
+        if (rating != null) rating.validate(marathonId);
         boolean updated = repository.update(
             postId,
             member.id(),
@@ -154,6 +161,7 @@ public class BoardService {
         if (!updated) {
             throw new IllegalStateException("게시글이 변경되었거나 삭제되었습니다.");
         }
+        if (existing.getRating() != null || rating != null) repository.replaceRating(postId, rating);
     }
 
     @Transactional

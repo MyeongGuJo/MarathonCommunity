@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.enjoytrip.web.dao.BoardDao;
 import com.enjoytrip.web.model.BoardPost;
+import com.enjoytrip.web.model.ReviewRating;
 
 @Repository
 public class BoardRepositoryImpl implements BoardRepository {
@@ -69,5 +70,11 @@ public class BoardRepositoryImpl implements BoardRepository {
     @Override
     public void increaseViewCount(long postId) {
         dao.increaseViewCount(postId);
+    }
+
+    @Override
+    public void replaceRating(long postId, ReviewRating rating) {
+        if (rating == null) dao.deleteRating(postId);
+        else dao.saveRating(postId, rating);
     }
 }

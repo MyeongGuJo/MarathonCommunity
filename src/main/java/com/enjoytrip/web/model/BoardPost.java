@@ -118,4 +118,8 @@ public class BoardPost {
     public void setUpdatedAt(Timestamp updatedAt) {
         this.updatedAt = updatedAt;
     }
+
+    private ReviewRating rating;
+    public ReviewRating getRating() { return rating; }
+    public void setRating(ReviewRating rating) { this.rating = rating; }
 }

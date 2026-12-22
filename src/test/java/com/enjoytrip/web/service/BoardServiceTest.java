@@ -1,6 +1,7 @@
 package com.enjoytrip.web.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.argThat;
@@ -16,6 +17,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.enjoytrip.web.model.Member;
+import com.enjoytrip.web.model.ReviewRating;
 import com.enjoytrip.web.model.BoardPage;
 import com.enjoytrip.web.model.BoardPost;
 import com.enjoytrip.web.repository.BoardRepository;
@@ -42,7 +44,7 @@ class BoardServiceTest {
         Member member = new Member(7L, "runner@example.com", "러너", "서울");
         when(repository.create(any(BoardPost.class))).thenReturn(11L);
 
-        long postId = service.create(member, null, "자유 글 제목", "자유게시판 내용입니다.", null);
+        long postId = service.create(member, null, "자유 글 제목", "자유게시판 내용입니다.", null, null);
 
         assertThat(postId).isEqualTo(11L);
         verify(repository).create(argThat(post ->
@@ -55,7 +57,7 @@ class BoardServiceTest {
         Member member = new Member(7L, "runner@example.com", "러너", "서울");
         when(repository.create(any(BoardPost.class))).thenReturn(12L);
 
-        service.create(member, "서울", "마라톤 후기", "대회에 참가한 후기입니다.", 3L);
+        service.create(member, "서울", "마라톤 후기", "대회에 참가한 후기입니다.", 3L, null);
 
         verify(repository).create(argThat(post ->
             Long.valueOf(3L).equals(post.getMarathonId()) && "서울".equals(post.getRegion())
@@ -91,5 +93,41 @@ class BoardServiceTest {
         assertThat(result.getTotalPages()).isEqualTo(0);
         assertThat(result.getPosts()).isEmpty();
         verify(repository, never()).findPostsByMarathonId(527L, 0, 10);
+    }
+
+    @Test
+    void rejectsInvalidScoresAndFreeBoardRatingsBeforeSaving() {
+        Member member = new Member(7L, "runner@example.com", "러너", "서울");
+        for (var invalid : List.of(
+                new ReviewRating("10K", null, 4, 5, null),
+                new ReviewRating("10K", 1, 0, 5, null),
+                new ReviewRating("10K", 1, 4, 6, null),
+                new ReviewRating("UNKNOWN", 1, 4, 5, null),
+                new ReviewRating("10K", 1, 4, 5, "가".repeat(151)))) {
+            assertThatThrownBy(() -> service.create(member, "서울", "후기", "참가했습니다.", 3L, invalid))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+        var rating = new ReviewRating("10K", 1, 4, 5, null);
+        assertThatThrownBy(() -> service.create(member, null, "자유 글", "본문입니다.", null, rating))
+                .isInstanceOf(IllegalArgumentException.class);
+        verify(repository, never()).create(any());
+    }
+
+    @Test
+    void ratingFollowsPostCreationAndIsRemovedOnFreeBoardConversion() {
+        Member member = new Member(7L, "runner@example.com", "러너", "서울");
+        var rating = new ReviewRating("10K", 1, 4, 5, null);
+        when(repository.create(any())).thenReturn(12L);
+        service.create(member, "서울", "마라톤 후기", "참가했습니다.", 3L, rating);
+        verify(repository).replaceRating(12L, rating);
+
+        var post = new BoardPost();
+        post.setMemberId(7L);
+        post.setMarathonId(3L);
+        post.setRating(rating);
+        when(repository.findById(12L)).thenReturn(post);
+        when(repository.update(12L, 7L, null, null, "자유 글", "본문입니다.")).thenReturn(true);
+        service.update(12L, member, null, "자유 글", "본문입니다.", null, null);
+        verify(repository).replaceRating(12L, null);
     }
 }

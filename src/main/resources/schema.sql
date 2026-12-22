@@ -163,3 +163,14 @@ CREATE TABLE IF NOT EXISTS marathon_editions (
     FOREIGN KEY (series_id) REFERENCES marathon_series(series_id),
     FOREIGN KEY (marathon_id) REFERENCES marathons(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 평점이 없는 기존 후기와 자유 글은 별도 행을 생성하지 않는다.
+CREATE TABLE IF NOT EXISTS marathon_review_ratings (
+    post_id BIGINT PRIMARY KEY,
+    course_type ENUM('FULL','HALF','10K','5K','ETC'),
+    beginner TINYINT NOT NULL CHECK (beginner BETWEEN 1 AND 5),
+    personal_best TINYINT NOT NULL CHECK (personal_best BETWEEN 1 AND 5),
+    scenery TINYINT NOT NULL CHECK (scenery BETWEEN 1 AND 5),
+    tip VARCHAR(150),
+    FOREIGN KEY (post_id) REFERENCES board_posts(post_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

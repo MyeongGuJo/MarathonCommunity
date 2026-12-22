@@ -20,6 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.enjoytrip.web.model.BoardPage;
 import com.enjoytrip.web.model.BoardPost;
+import com.enjoytrip.web.model.ReviewRating;
 import com.enjoytrip.web.model.Member;
 import com.enjoytrip.web.model.MemberAccount;
 import com.enjoytrip.web.service.BoardService;
@@ -83,7 +84,7 @@ public class CommunityController {
             body.region(),
             body.title(),
             body.content(),
-            body.marathonId()
+            body.marathonId(), body.rating()
         );
 
         Map<String, Object> response = new LinkedHashMap<>();
@@ -106,7 +107,7 @@ public class CommunityController {
             body.region(),
             body.title(),
             body.content(),
-            body.marathonId()
+            body.marathonId(), body.rating()
         );
         return ResponseEntity.ok(Map.of("message", "게시글을 수정했습니다."));
     }
@@ -165,5 +166,5 @@ public class CommunityController {
             .body(Map.of("message", exception.getMessage()));
     }
 
-    public record BoardWriteRequest(String region, String title, String content, Long marathonId) {}
+    public record BoardWriteRequest(String region, String title, String content, Long marathonId, ReviewRating rating) {}
 }
