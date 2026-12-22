@@ -48,6 +48,7 @@ public class MarathonRepositoryImpl implements MarathonRepository {
         detail.setCourses(courses == null ? List.of() : courses);
         if (detail.getSeriesId() != null && detail.getEditionYear() != null) {
             var editions = dao.findEditions(detail.getSeriesId());
+            detail.setEditions(editions);
             MarathonNeighbors neighbors = MarathonNeighbors.around(editions, detail.getEditionYear());
             detail.setPreviousEdition(neighbors.previous());
             var today = MarathonSchedule.today();

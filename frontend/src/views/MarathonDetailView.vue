@@ -17,6 +17,16 @@ import { reviewTarget, reviewWriteRoute } from '../services/reviewRating'
 const route = useRoute()
 
 const marathon = ref(null)
+const editionTabs = computed(() => {
+  const race = marathon.value
+  if (!race?.editionYear) return []
+  const editions = race.editions ?? [
+    race.previousEdition,
+    { marathonId: race.marathonId, year: race.editionYear },
+    race.nextEdition,
+  ]
+  return editions.filter(Boolean).sort((a, b) => a.year - b.year)
+})
 const finished = computed(() => marathon.value?.status === 'FINISHED')
 const target = computed(() => reviewTarget(marathon.value))
 const selectedCourseId = ref(null)
@@ -410,13 +420,16 @@ onBeforeUnmount(() => {
       </div>
 
       <h1 id="race-title">{{ displayTitle }}</h1>
-      <nav v-if="marathon.previousEdition || marathon.nextEdition" class="edition-links" aria-label="다른 연도 대회">
-        <RouterLink v-if="marathon.previousEdition" :to="`/marathons/${marathon.previousEdition.marathonId}`">
-          ← {{ marathon.previousEdition.year }}년 대회 상세
-        </RouterLink>
-        <RouterLink v-if="marathon.nextEdition" :to="`/marathons/${marathon.nextEdition.marathonId}`">
-          {{ marathon.nextEdition.year }}년 대회 상세 →
-        </RouterLink>
+      <nav v-if="editionTabs.length > 1" class="edition-tabs" aria-label="연도별 대회 상세">
+        <template v-for="edition in editionTabs" :key="edition.marathonId">
+          <span v-if="edition.year === marathon.editionYear" aria-current="page">
+            {{ edition.year }}년
+          </span>
+          <RouterLink v-else :to="`/marathons/${edition.marathonId}`"
+            :aria-label="`${edition.year}년 대회 상세`">
+            {{ edition.year }}년
+          </RouterLink>
+        </template>
       </nav>
       <p v-if="marathon.description" class="race-desc">{{ marathon.description }}</p>
 
@@ -595,14 +608,46 @@ onBeforeUnmount(() => {
   margin-bottom: 16px;
 }
 
-.edition-links {
-  display: flex;
-  gap: 16px;
-  flex-wrap: wrap;
-  margin: 8px 0;
-  font-size: 13px;
-  color: var(--red);
+.edition-tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(64px, 100%), 1fr));
+  gap: 1px;
+  margin: 14px 0 18px;
+  border: 1px solid #ac936c;
+  border-radius: 6px 6px 2px 2px;
+  background: #ac936c;
+  overflow: hidden;
 }
+
+.edition-tabs > * {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  color: var(--ink);
+  background: linear-gradient(var(--paper-bright), var(--paper-soft));
+  font: 700 15px/1.2 var(--serif);
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+}
+
+.edition-tabs a:hover,
+.edition-tabs a:focus-visible {
+  color: var(--red-deep);
+  background: var(--paper-bright);
+  box-shadow: inset 0 -3px var(--red);
+}
+
+.edition-tabs a:focus-visible {
+  outline: 2px solid var(--pine);
+  outline-offset: -3px;
+}
+
+.edition-tabs [aria-current] {
+  color: var(--paper-bright);
+  background: linear-gradient(#a4382b, var(--red-deep));
+  box-shadow: inset 0 0 0 1px #702217;
+}
+
 .race-badge.open, .race-badge.race { color: #285447; border-color: currentColor; }
 .race-badge.unknown, .race-badge.closed { color: #705d46; border-color: currentColor; }
 .race-badge {

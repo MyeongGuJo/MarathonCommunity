@@ -10,6 +10,7 @@ public class MarathonDetail implements MarathonSchedule {
 
     private String seriesId;
     private Integer editionYear;
+    private List<MarathonEdition> editions = List.of();
     private MarathonEdition previousEdition;
     private MarathonEdition nextEdition;
 
@@ -17,6 +18,8 @@ public class MarathonDetail implements MarathonSchedule {
     public void setSeriesId(String seriesId) { this.seriesId = seriesId; }
     public Integer getEditionYear() { return editionYear; }
     public void setEditionYear(Integer editionYear) { this.editionYear = editionYear; }
+    public List<MarathonEdition> getEditions() { return editions; }
+    public void setEditions(List<MarathonEdition> editions) { this.editions = editions; }
     public MarathonEdition getPreviousEdition() { return previousEdition; }
     public void setPreviousEdition(MarathonEdition previousEdition) { this.previousEdition = previousEdition; }
     public MarathonEdition getNextEdition() { return nextEdition; }

@@ -8,6 +8,10 @@ import { marathonReviewsRequest, marathonReviewSummaryRequest } from '../../serv
 vi.mock('../../services/api', () => ({
   marathonDetailRequest: async (id) => ({
     marathonId: Number(id), name: id + ' 대회', editionYear: Number(id), courses: [],
+    editions: id === '2028' ? [] : [
+      { marathonId: 2027, year: 2027 }, { marathonId: 13, year: 2024 },
+      { marathonId: 2026, year: 2026 }, { marathonId: 14, year: 2025 },
+    ],
     status: id === '2026' ? 'FINISHED' : 'REGISTRATION_UNKNOWN',
     previousFinishedEdition: id === '2027' ? { marathonId: 2026, year: 2026 }
       : id === '2026' ? { marathonId: 2025, year: 2025 } : null,
@@ -51,7 +55,11 @@ it('navigates between editions without inventing an event date', async () => {
   expect(wrapper.get('a[href*="/community/write"]').attributes('href')).toContain('marathonId=2026')
   expect(marathonReviewSummaryRequest).toHaveBeenCalledWith(2026)
   expect(marathonReviewsRequest).not.toHaveBeenCalled()
-  await wrapper.get('.edition-links a').trigger('click')
+  expect(wrapper.findAll('.edition-tabs > *').map(tab => tab.text()))
+    .toEqual(['2024년', '2025년', '2026년', '2027년'])
+  expect(wrapper.get('.edition-tabs [aria-current="page"]').text()).toBe('2027년')
+  expect(wrapper.get('.edition-tabs a').attributes('href')).toBe('/marathons/13')
+  await wrapper.get('.edition-tabs a[href="/marathons/2026"]').trigger('click')
   await flushPromises()
   expect(wrapper.get('.kicker').text()).toBe('2026')
   expect(wrapper.get('.review-heading').text()).toContain('뛰어본 사람들')
@@ -61,7 +69,8 @@ it('navigates between editions without inventing an event date', async () => {
   expect(wrapper.text().indexOf('뛰어본 사람들')).toBeLessThan(wrapper.text().indexOf('입문자 만족도'))
   expect(wrapper.text()).toContain('리뷰 쓰기')
   expect(marathonReviewsRequest).toHaveBeenCalledWith(2026, 1)
-  expect(wrapper.get('.edition-links a').attributes('href')).toBe('/marathons/2027')
+  expect(wrapper.get('.edition-tabs [aria-current="page"]').text()).toBe('2026년')
+  expect(wrapper.get('.edition-tabs a[href="/marathons/2027"]').text()).toBe('2027년')
   wrapper.unmount()
 })
 
@@ -73,6 +82,7 @@ it.each([MarathonDetailView, MarathonReviewsView])('hides review actions when no
   await router.push('/marathons/2028')
   const wrapper = mount(view, { global: { plugins: [router] } })
   await flushPromises()
+  expect(wrapper.find('.edition-tabs').exists()).toBe(false)
   expect(wrapper.text()).toContain('종료된 이전 대회가 없어요')
   expect(wrapper.find('a[href*="/community/write"]').exists()).toBe(false)
   wrapper.unmount()

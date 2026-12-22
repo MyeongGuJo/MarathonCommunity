@@ -27,6 +27,8 @@ class MarathonSeriesTest {
         var result = repository.findDetailById(2);
         assertThat(result.getPreviousEdition()).isEqualTo(past);
         assertThat(result.getNextEdition()).isEqualTo(future);
+        assertThat(result.getEditions()).extracting(MarathonEdition::year)
+                .containsExactlyInAnyOrder(2024, 2026, 2027, 2028);
     }
 
     @Test
