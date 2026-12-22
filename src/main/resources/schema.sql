@@ -16,6 +16,18 @@ CREATE TABLE IF NOT EXISTS members (
     auth_version BIGINT NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS running_preferences (
+    member_id BIGINT PRIMARY KEY,
+    experience VARCHAR(20),
+    course_type VARCHAR(10),
+    preferred_region VARCHAR(12),
+    goal VARCHAR(20),
+    beginner BOOLEAN NOT NULL DEFAULT FALSE,
+    personal_best BOOLEAN NOT NULL DEFAULT FALSE,
+    scenery BOOLEAN NOT NULL DEFAULT FALSE,
+    FOREIGN KEY (member_id) REFERENCES members(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS password_resets (
     token_hash CHAR(64) PRIMARY KEY,
     member_id BIGINT NOT NULL,

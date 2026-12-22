@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.enjoytrip.web.dao.MemberDao;
 import com.enjoytrip.web.exception.DuplicateEmailException;
 import com.enjoytrip.web.model.MemberAccount;
+import com.enjoytrip.web.model.RunningPreferences;
 
 @Repository
 public class MemberRepositoryImpl implements MemberRepository {
@@ -105,5 +106,16 @@ public class MemberRepositoryImpl implements MemberRepository {
         dao.deleteResetsByMemberId(id);
 
         return true;
+    }
+
+    @Override
+    public RunningPreferences preferences(long id) {
+        return dao.preferences(id);
+    }
+
+    @Override
+    public void savePreferences(long id, RunningPreferences preferences) {
+        if (preferences.empty()) dao.clearPreferences(id);
+        else dao.savePreferences(id, preferences);
     }
 }

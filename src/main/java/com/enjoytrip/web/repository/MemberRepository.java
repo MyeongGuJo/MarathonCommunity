@@ -3,6 +3,7 @@ package com.enjoytrip.web.repository;
 import java.time.Instant;
 
 import com.enjoytrip.web.model.MemberAccount;
+import com.enjoytrip.web.model.RunningPreferences;
 
 public interface MemberRepository {
 
@@ -31,4 +32,7 @@ public interface MemberRepository {
         String passwordHash,
         Instant now
     );
+
+    RunningPreferences preferences(long id);
+    void savePreferences(long id, RunningPreferences preferences);
 }
