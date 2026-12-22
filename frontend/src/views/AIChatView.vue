@@ -384,12 +384,13 @@ function persistConversation() {
 }
 
 const menu = ref(null)
-const closed = ref([])
-const tabs = computed(() => {
-  const visible = bookmarks.value.filter(item => !closed.value.includes(item.id))
-  const active = visible.find(item => item.id === activeBookmarkId.value)
-  return active && visible.indexOf(active) >= 3 ? [active, ...visible.slice(0, 2)] : visible.slice(0, 3)
-})
+
+function closeMenuOnOutsideClick(event) {
+  if (menu.value?.open && !menu.value.contains(event.target)) {
+    menu.value.open = false
+  }
+}
+const activeBookmark = computed(() => bookmarks.value.find(item => item.id === activeBookmarkId.value))
 
 function groupLabel(time) {
   if (!time) return '이번 세션'
@@ -425,6 +426,7 @@ if (!memberId) {
   watch([bookmarks, activeBookmarkId, question], persistConversation, { deep: true })
 }
 onMounted(async () => {
+  document.addEventListener('click', closeMenuOnOutsideClick, true)
   document.title = PAGE_TITLE
   const comparison = window.history.state?.pickComparison
   if (memberId) {
@@ -456,6 +458,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  document.removeEventListener('click', closeMenuOnOutsideClick, true)
   document.title = previousTitle
 })
 
@@ -588,19 +591,12 @@ async function selectBookmark(id) {
       pending.value = false
     }
   }
-  closed.value = closed.value.filter(value => value !== id)
   activeBookmarkId.value = target.id
   errorMessage.value = ''
   lastFailedQuestion.value = ''
   question.value = ''
   loadBookmarkIntoView(target)
   await scrollChatToBottom()
-}
-
-function removeBookmark(id) {
-  if (pending.value) return
-  closed.value.push(id)
-  if (activeBookmarkId.value === id) clearActive()
 }
 
 function resetConversation() {
@@ -636,72 +632,30 @@ function clearActive() {
       class="rg-bookmarks"
       aria-label="대화 책갈피"
     >
-      <span class="rg-bookmarks-label">책갈피</span>
-      <div class="rg-bookmark-list" role="tablist" aria-label="저장된 대화">
-        <div
-          v-for="bookmark in tabs"
-          :key="bookmark.id"
-          class="rg-bookmark-tab"
-          :class="{ 'is-active': bookmark.id === activeBookmarkId }"
-        >
-          <button
-            type="button"
-            role="tab"
-            class="rg-bookmark-btn"
-            :aria-selected="bookmark.id === activeBookmarkId"
-            :disabled="pending"
-            @click="selectBookmark(bookmark.id)"
-          >
-            <span class="rg-ribbon" aria-hidden="true"></span>
-            <span class="rg-bookmark-title">{{ bookmark.title }}</span>
-            <span
-              v-if="bookmark.lastExchange?.recommendations?.length"
-              class="rg-bookmark-count"
-            >
-              {{ bookmark.lastExchange.recommendations.length }}
-            </span>
-          </button>
-          <button
-            type="button"
-            class="rg-bookmark-close"
-            :disabled="pending"
-            :aria-label="`${bookmark.title} 책갈피 닫기`"
-            @click="removeBookmark(bookmark.id)"
-          >
-            ×
-          </button>
-        </div>
-
-        <button
-          type="button"
-          class="rg-bookmark-new"
-          :class="{ 'is-active': activeBookmarkId === null }"
-          :disabled="pending"
-          @click="resetConversation"
-        >
-          + 새 대화
-        </button>
-      </div>
-      <RouterLink v-if="!memberId" class="rg-login" to="/account?redirect=/ai-chat">
-        로그인하면 대화가 자동 저장돼요 ↗
-      </RouterLink>
       <details ref="menu" class="rg-history" @keydown.esc="menu.open = false"
         @focusout="e => { if (e.relatedTarget && !menu.contains(e.relatedTarget)) menu.open = false }">
-        <summary>책갈피 모음 ({{ bookmarks.length }}) ▾</summary>
+        <summary>
+          <span class="rg-ribbon" aria-hidden="true"></span>
+           {{ bookmarks.length }}
+          <span class="rg-bookmark-title" :title="activeBookmark?.title">{{ activeBookmark?.title ?? '새 대화' }}</span>
+          <span aria-hidden="true">▾</span>
+        </summary>
         <div class="rg-library">
-          <p v-if="!bookmarks.length">아직 대화가 없어요.</p>
           <template v-for="(item, i) in bookmarks" :key="item.id">
             <strong v-if="!i || groupLabel(item.updatedAt) !== groupLabel(bookmarks[i-1].updatedAt)">
               {{ groupLabel(item.updatedAt) }}
             </strong>
             <div class="rg-entry">
-              <button :disabled="pending" :title="item.title" @click="selectBookmark(item.id)">{{ item.title }}</button>
+              <button :disabled="pending" :title="item.title" :aria-current="item.id === activeBookmarkId ? 'true' : undefined" @click="selectBookmark(item.id)">{{ item.title }}</button>
               <button v-if="memberId" :disabled="pending" @click="editRoom(item, false)">수정</button>
               <button v-if="memberId" :disabled="pending" @click="editRoom(item, true)">삭제</button>
             </div>
           </template>
         </div>
       </details>
+      <RouterLink v-if="!memberId" class="rg-login" to="/account?redirect=/ai-chat">
+        로그인하면 대화가 자동 저장돼요 ↗
+      </RouterLink>
     </nav>
 
     <div class="spread rg-spread">
@@ -713,13 +667,13 @@ function clearActive() {
             <small>대회 추천 · 후기 요약 · 대회 비교</small>
           </div>
           <button
-            v-if="hasConversation"
+            v-if="hasConversation || bookmarks.length"
             type="button"
-            class="rg-reset-btn"
+            class="rg-bookmark-new"
             :disabled="pending"
             @click="resetConversation"
           >
-            새 대화
+            + 새 대화
           </button>
         </div>
 
@@ -1093,6 +1047,12 @@ function clearActive() {
 </template>
 
 <style scoped>
+.guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
 .rg-personal, .rg-match {
   margin: 14px 0;
   padding: 12px 0;
@@ -1107,14 +1067,31 @@ function clearActive() {
 .rg-scores b { color: var(--pine); }
 
 .rg-history, .rg-login {
-  margin-left:auto;
   color:var(--red);
   font-size:12px;
 }
-.rg-history { position:relative; }
-.rg-history summary { cursor:pointer; list-style:none; font-weight:800; }
+.rg-login { white-space:nowrap; }
+.rg-history { position:relative; min-width:0; max-width:420px; margin: 0px 10px 0px; }
+.rg-history summary {
+  display:flex; align-items:center; gap:9px; padding:7px 10px;
+  cursor:pointer; list-style:none; font-weight:800; white-space:nowrap;
+  background:#fcf5e4; color:#453c30; border:1px solid var(--line);
+  border-bottom:0; border-radius:6px 6px 0 0;
+}
+.rg-history summary:hover, .rg-history[open] summary { border-color:#ab9876; }
+.rg-history summary::-webkit-details-marker { display:none; }
+.rg-history[open] summary span:last-child { transform:rotate(180deg); }
+.rg-bookmark-title {
+  overflow:hidden; text-overflow:ellipsis; border-left:1px solid var(--line); padding-left:9px;
+}
+.rg-ribbon {
+  flex:none; width:7px; height:12px; background:var(--red);
+  clip-path:polygon(0 0,100% 0,100% 100%,50% 75%,0 100%);
+}
+.rg-entry button[aria-current] { font-weight:900; }
+.rg-entry button[aria-current]::before { content:'✓ '; }
 .rg-library {
-  position:absolute; z-index:10; right:0; top:calc(100% + 10px);
+  position:absolute; z-index:10; left:0; top:100%;
   width:min(330px, 82vw); max-height:45vh; overflow:auto;
   padding:14px; background:#fcf5e4; border:1px solid var(--line);
   box-shadow:0 6px 18px #40200c22;
@@ -1130,85 +1107,19 @@ function clearActive() {
 .rg-bookmarks {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 12px 0;
+  gap: 14px;
+  padding: 12px 0 0;
   border-bottom: 1px solid var(--line);
-  flex-wrap: wrap;
 }
 
-.rg-bookmarks-label {
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--red);
-  letter-spacing: 0.04em;
-}
-
-.rg-bookmark-list {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  flex: 1;
-}
-
-.rg-bookmark-tab {
-  display: inline-flex;
-  align-items: center;
-  border: 1px solid #ab9876;
-  background: var(--paper-bright);
-  font-size: 12px;
-}
-
-.rg-bookmark-tab.is-active {
-  background: var(--pine);
-  border-color: var(--pine);
-  color: #fff;
-}
-
-.rg-bookmark-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 8px;
-  font-weight: 700;
-}
-
-.rg-bookmark-title {
-  max-width: min(14ch, 45vw);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.rg-bookmark-tab.is-active .rg-bookmark-btn:hover,
-.rg-bookmark-tab.is-active .rg-bookmark-close:hover {
-  color: #f4d39a;
-}
-
-.rg-ribbon {
-  width: 6px;
-  height: 10px;
-  background: var(--red);
-  display: inline-block;
-}
-
-.rg-bookmark-tab.is-active .rg-ribbon {
-  background: #e5ba77;
-}
-
-.rg-bookmark-count {
-  font-size: 11px;
-  opacity: 0.85;
-}
-
-.rg-bookmark-close {
-  padding: 5px 7px 5px 2px;
-  font-size: 14px;
-  line-height: 1;
-  opacity: 0.7;
+@media (max-width: 540px) {
+  .rg-bookmarks { flex-direction:column-reverse; align-items:flex-start; gap:8px; }
+  .rg-history { max-width:100%; }
 }
 
 .rg-bookmark-new {
+  margin-left: auto;
+  white-space: nowrap;
   padding: 5px 10px;
   border: 1px dashed #ab9876;
   font-size: 12px;
@@ -1216,7 +1127,6 @@ function clearActive() {
   color: var(--muted);
 }
 
-.rg-bookmark-new.is-active,
 .rg-bookmark-new:hover {
   border-color: var(--red);
   color: var(--red);
@@ -1234,14 +1144,6 @@ function clearActive() {
 .rg-panel-title {
   flex: 1;
   min-width: 0;
-}
-
-.rg-reset-btn {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--red);
-  border-bottom: 1px solid var(--red);
-  white-space: nowrap;
 }
 
 .rg-chat-body {

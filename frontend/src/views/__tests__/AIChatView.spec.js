@@ -374,7 +374,7 @@ describe('AIChatView', () => {
     await wrapper.find('form.rg-composer').trigger('submit')
     await flushPromises()
 
-    expect(wrapper.findAll('.rg-bookmark-tab')).toHaveLength(1)
+    expect(wrapper.findAll('.rg-entry')).toHaveLength(1)
     expect(wrapper.find('.rg-bookmark-title').text()).toBe('부산')
 
     // Open new page and create second bookmark (Jeju)
@@ -385,14 +385,14 @@ describe('AIChatView', () => {
     await wrapper.find('form.rg-composer').trigger('submit')
     await flushPromises()
 
-    const tabs = wrapper.findAll('.rg-bookmark-tab')
+    const entries = wrapper.findAll('.rg-entry')
     expect(api.marathonChatRequest).toHaveBeenNthCalledWith(2, '제주 마라톤', undefined)
-    expect(tabs).toHaveLength(2)
-    expect(tabs[0].find('.rg-bookmark-title').text()).toBe('제주')
-    expect(tabs[1].find('.rg-bookmark-title').text()).toBe('부산')
+    expect(entries).toHaveLength(2)
+    expect(entries[0].find('button').text()).toBe('제주')
+    expect(entries[1].find('button').text()).toBe('부산')
 
     // Switch back to Busan bookmark
-    await tabs[1].find('.rg-bookmark-btn').trigger('click')
+    await entries[1].find('button').trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('부산 마라톤')
     expect(wrapper.text()).toContain('부산 추천 답변')
@@ -402,7 +402,7 @@ describe('AIChatView', () => {
     const remounted = mountView()
     await flushPromises()
 
-    expect(remounted.findAll('.rg-bookmark-tab')).toHaveLength(2)
+    expect(remounted.findAll('.rg-entry')).toHaveLength(2)
     expect(remounted.text()).toContain('부산 마라톤')
     expect(remounted.text()).toContain('부산 추천 답변')
 
@@ -415,8 +415,8 @@ describe('AIChatView', () => {
     expect(api.marathonChatRequest).toHaveBeenLastCalledWith('첫 번째 후기 알려줘', 'busan')
 
     // Remove active bookmark
-    await remounted.findAll('.rg-bookmark-tab')[1].find('.rg-bookmark-close').trigger('click')
-    expect(remounted.findAll('.rg-bookmark-tab')).toHaveLength(1)
+    await remounted.get('.rg-bookmark-new').trigger('click')
+    expect(remounted.findAll('.rg-entry')).toHaveLength(2)
     expect(remounted.find('.rg-status-pill').text()).toBe('새 대화')
   })
 })
@@ -449,10 +449,10 @@ it('uses the signed-in profile and identifies the actual source of a course rati
   api.authState.member = null
 })
 
-it('opens saved history, closes the tab without deletion and reopens it', async () => {
+it('opens saved history, starts a new chat without deletion and reopens it', async () => {
   api.authState.member = { id: 42 }
   api.runningPreferencesRequest.mockResolvedValue({})
-  api.chatHistoryRequest.mockResolvedValueOnce([{ id: 'r1', title: '서울', updatedAt: Date.now() }])
+  api.chatHistoryRequest.mockResolvedValueOnce(['서울', '경주', '제주', '부산'].map((title, i) => ({ id: 'r' + (i + 1), title, updatedAt: Date.now() })))
     .mockResolvedValue({
       turns: [{ question: '어디서 뛰지?', answer: '저장된 답변' }],
       response: { conversationId: 'r1', answer: '저장된 답변', recommendations: [] },
@@ -461,12 +461,25 @@ it('opens saved history, closes the tab without deletion and reopens it', async 
   try {
     await flushPromises()
     expect(wrapper.text()).toContain('저장된 답변')
-    await wrapper.get('.rg-bookmark-close').trigger('click')
-    expect(wrapper.find('.rg-bookmark-tab').exists()).toBe(false)
+    await wrapper.get('.rg-bookmark-new').trigger('click')
+    expect(wrapper.get('.rg-bookmark-title').text()).toBe('새 대화')
+    expect(wrapper.get('summary').text()).toMatch(/^4\s/)
+    const menu = wrapper.get('details').element
+    menu.open = true
+    document.body.click()
+    expect(menu.open).toBe(false)
+    await wrapper.get('summary').trigger('click')
+    await wrapper.findAll('.rg-entry')[3].get('button').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.rg-bookmark-title').text()).toBe('부산')
+    expect(wrapper.get('details').element.open).toBe(false)
+    expect(api.chatHistoryRequest).toHaveBeenLastCalledWith('r4')
+    await wrapper.get('summary').trigger('click')
     await wrapper.get('.rg-entry button').trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('저장된 답변')
     expect(api.chatHistoryRequest).toHaveBeenLastCalledWith('r1')
+    expect(wrapper.get('.rg-bookmark-title').text()).toBe('서울')
   } finally {
     wrapper.unmount()
     api.authState.member = null

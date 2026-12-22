@@ -570,8 +570,7 @@ form.row button {
   font-size: 14px;
 }
 
-/* AI Guide & Newspaper Lead */
-.guide-head,
+/*Newspaper Lead */
 .guide-title {
   display: flex;
   align-items: center;
