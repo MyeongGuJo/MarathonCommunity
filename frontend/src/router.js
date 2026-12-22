@@ -1,3 +1,4 @@
+import { ref } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from './views/HomeView.vue'
 import CommunityListView from './views/CommunityListView.vue'
@@ -35,7 +36,9 @@ const router = createRouter({
   ],
 })
 
-router.beforeEach(async (to) => {
+export const passportLoginTarget = ref('')
+
+router.beforeEach(async (to, from) => {
   if (to.name === 'runner-stamps') {
     if (!authState.loaded) await refreshSession()
     if (authState.member && String(authState.member.id) === to.params.memberId) return '/passport'
@@ -46,6 +49,10 @@ router.beforeEach(async (to) => {
   }
   if (!to.meta.requiresAuth) return true
   if (!authState.loaded) await refreshSession()
+  if (!authState.member && to.meta.page === 'passport') {
+    passportLoginTarget.value = to.fullPath
+    return from.matched.length ? false : { path: '/', replace: true }
+  }
   if (!authState.member) return { path: '/account', query: { redirect: to.fullPath } }
   return true
 })

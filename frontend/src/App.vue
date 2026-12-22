@@ -3,6 +3,8 @@ import { computed, onMounted, provide, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { authState, memberRequest, refreshSession } from './services/api'
 import { useCalendar } from './services/calendar'
+import { passportLoginTarget } from './router'
+import PassportLoginDialog from './components/PassportLoginDialog.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -57,6 +59,8 @@ async function logout() {
 
 <template>
   <div class="atlas-shell">
+    <PassportLoginDialog v-if="passportLoginTarget" :destination="passportLoginTarget"
+      @dismiss="passportLoginTarget = ''" />
     <header>
       <RouterLink to="/" class="logo">RUNCHELIN</RouterLink>
       <nav aria-label="주요 메뉴">
