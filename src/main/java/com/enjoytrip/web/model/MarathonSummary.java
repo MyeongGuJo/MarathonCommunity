@@ -80,4 +80,8 @@ public class MarathonSummary implements MarathonSchedule {
 
     @Override
     public LocalDate raceStart() { return eventDate; }
+
+    private Double previousYearRating;
+    public Double getPreviousYearRating() { return previousYearRating; }
+    public void setPreviousYearRating(Double value) { previousYearRating = value; }
 }

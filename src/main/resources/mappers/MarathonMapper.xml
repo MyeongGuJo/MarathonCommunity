@@ -19,6 +19,7 @@
     </resultMap>
 
     <resultMap id="marathonOptionMap" type="com.enjoytrip.web.model.MarathonSummary" extends="marathonSummaryMap">
+        <result property="previousYearRating" column="previous_year_rating"/>
         <collection property="courseTypes" ofType="string" javaType="java.util.ArrayList">
             <result column="course_type"/>
         </collection>
@@ -86,8 +87,17 @@
             m.official_site AS detail_url,
             m.end_date, m.reg_start_date, m.reg_end_date,
             m.status_override,
+            scores.previous_year_rating,
             mc.course_type
         FROM marathons m
+        LEFT JOIN marathon_editions current_e ON current_e.marathon_id = m.id
+        LEFT JOIN marathon_editions last_e ON last_e.series_id = current_e.series_id
+            AND last_e.edition_year = current_e.edition_year - 1
+        LEFT JOIN (
+            SELECT bp.marathon_id, AVG(r.beginner + r.personal_best + r.scenery) / 3 AS previous_year_rating
+            FROM marathon_review_ratings r JOIN board_posts bp ON bp.post_id = r.post_id
+            GROUP BY bp.marathon_id
+        ) scores ON scores.marathon_id = last_e.marathon_id
         LEFT JOIN (
             SELECT DISTINCT
                 marathon_id,
@@ -240,5 +250,29 @@
         ORDER BY
         <if test="area.locality != null">locality_rank,</if>
         m.start_date, m.id, mc.id
+    </select>
+    <select id="findReviewStats" resultType="com.enjoytrip.web.model.ReviewStats">
+        WITH reviews AS (
+            SELECT bp.post_id, bp.created_at, LEFT(TRIM(bp.content), 120) AS excerpt,
+                   r.course_type, r.beginner, r.personal_best, r.scenery, NULLIF(TRIM(r.tip), '') AS tip
+            FROM board_posts bp LEFT JOIN marathon_review_ratings r ON r.post_id = bp.post_id
+            WHERE bp.marathon_id = #{marathonId}
+        ), grouped_reviews AS (
+            SELECT *, 'ALL' AS scope_key FROM reviews
+            UNION ALL
+            SELECT *, course_type AS scope_key FROM reviews WHERE course_type IS NOT NULL
+        ), ranked AS (
+            SELECT *,
+                ROW_NUMBER() OVER (PARTITION BY scope_key ORDER BY created_at DESC, post_id DESC) AS latest,
+                ROW_NUMBER() OVER (PARTITION BY scope_key ORDER BY (tip IS NULL), created_at DESC, post_id DESC) AS tip_rank
+            FROM grouped_reviews
+        )
+        SELECT scope_key AS course_type, COUNT(*) AS review_count, COUNT(beginner) AS rating_count,
+               ROUND(AVG(beginner), 1) AS beginner, ROUND(AVG(personal_best), 1) AS personal_best,
+               ROUND(AVG(scenery), 1) AS scenery,
+               MAX(CASE WHEN latest = 1 THEN post_id END) AS quote_post_id,
+               MAX(CASE WHEN latest = 1 THEN excerpt END) AS excerpt,
+               MAX(CASE WHEN tip_rank = 1 THEN tip END) AS tip
+        FROM ranked GROUP BY scope_key
     </select>
 </mapper>

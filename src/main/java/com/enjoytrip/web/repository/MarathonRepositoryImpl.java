@@ -40,11 +40,15 @@ public class MarathonRepositoryImpl implements MarathonRepository {
             return null;
         }
         List<MarathonCourse> courses = dao.findCoursesByMarathonId(marathonId);
+        detail.setReviewStats(dao.findReviewStats(marathonId));
         detail.setCourses(courses == null ? List.of() : courses);
         if (detail.getSeriesId() != null && detail.getEditionYear() != null) {
             MarathonNeighbors neighbors = MarathonNeighbors.around(
                     dao.findEditions(detail.getSeriesId()), detail.getEditionYear());
             detail.setPreviousEdition(neighbors.previous());
+            if (neighbors.previous() != null) {
+                detail.setPreviousReviewStats(dao.findReviewStats(neighbors.previous().marathonId()));
+            }
             detail.setNextEdition(neighbors.next());
         }
         return detail;

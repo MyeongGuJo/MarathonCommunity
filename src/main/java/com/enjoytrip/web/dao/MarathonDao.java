@@ -5,6 +5,7 @@ import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import com.enjoytrip.web.model.ReviewStats;
 import com.enjoytrip.web.model.MarathonCourse;
 import com.enjoytrip.web.model.MarathonDetail;
 import com.enjoytrip.web.model.MarathonEdition;
@@ -32,4 +33,6 @@ public interface MarathonDao {
 
     List<MarathonRecommendationCandidate> findRecommendationCandidates(
         @Param("criteria") MarathonRecommendationCriteria criteria, @Param("area") MarathonSearchArea area);
+
+    List<ReviewStats> findReviewStats(@Param("marathonId") long marathonId);
 }

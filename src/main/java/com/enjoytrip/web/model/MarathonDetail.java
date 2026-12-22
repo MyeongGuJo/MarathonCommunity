@@ -218,4 +218,12 @@ public class MarathonDetail implements MarathonSchedule {
 
     @Override
     public LocalDate raceStart() { return startDate; }
+
+    private List<ReviewStats> reviewStats = List.of();
+    private List<ReviewStats> previousReviewStats = List.of();
+
+    public List<ReviewStats> getReviewStats() { return reviewStats; }
+    public void setReviewStats(List<ReviewStats> value) { reviewStats = value; }
+    public List<ReviewStats> getPreviousReviewStats() { return previousReviewStats; }
+    public void setPreviousReviewStats(List<ReviewStats> value) { previousReviewStats = value; }
 }
