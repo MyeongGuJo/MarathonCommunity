@@ -20,6 +20,7 @@ it.each([0, 4, 5, 8, 10, 12, 17])('fills four stamps per side in order for %i re
         await view.get('[aria-label="다음 페이지"]').trigger('click')
         await vi.advanceTimersByTimeAsync(700)
       }
+      expect(view.get('.book-half-left .heading').text()).toContain('완주 ' + count + '회')
       for (const side of view.findAll('.book-half')) {
         const entries = side.findAll('.stamp b')
         expect(entries.length).toBe(Math.min(4, count-seen.length))

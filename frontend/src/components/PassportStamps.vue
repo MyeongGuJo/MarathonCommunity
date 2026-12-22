@@ -94,9 +94,7 @@ async function remove(r) {
       </div>
     </section>
   </div>
-  <StampBook v-else :records="records" :fresh="fresh">
-    <RouterLink class="btn" to="/passport/manage">＋ 완주 도장 찍기</RouterLink>
-  </StampBook>
+  <StampBook v-else :records="records" :fresh="fresh"/>
 </template>
 
 <style scoped>

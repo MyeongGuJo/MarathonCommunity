@@ -43,21 +43,20 @@ onBeforeUnmount(() => clearTimeout(timer))
       :can-turn-prev="current > 1" :can-turn-next="current < total"
       @turn-prev="turn(current-1)" @turn-next="turn(current+1)">
       <template #left-base>
-        <StampLeaf :records="leaf(left)" :number="left" :fresh="fresh" />
+        <StampLeaf :records="leaf(left)" :number="left" :total-count="records.length" :fresh="fresh" />
       </template>
       <template #right-base>
-        <StampLeaf :records="leaf(right)" :number="right" :fresh="fresh" />
+        <StampLeaf :records="leaf(right)" :number="right" :total-count="records.length" :fresh="fresh" />
       </template>
       <template #leaf-front>
-        <StampLeaf inert :records="leaf(left+1)" :number="left+1" />
+        <StampLeaf inert :records="leaf(left+1)" :number="left+1" :total-count="records.length" />
       </template>
       <template #leaf-back>
-        <StampLeaf inert :records="leaf(right-1)" :number="right-1" />
+        <StampLeaf inert :records="leaf(right-1)" :number="right-1" :total-count="records.length" />
       </template>
     </BookPageTurn>
   </div>
   <div class="stamp-bar">
-    <strong>완주 {{ records.length }}회</strong>
     <slot />
     <BookPagination label="완주 도장 페이지" :current-page="current" :total-pages="total"
       :disabled="turning" @change="turn" @hover-prev="peelPrev = $event" @hover-next="peelNext = $event" />
@@ -65,7 +64,7 @@ onBeforeUnmount(() => clearTimeout(timer))
 </template>
 
 <style scoped>
-.stamp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin: 20px 0; }
+.stamp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 20px;}
 .stamp-bar :deep(nav) { margin-left: auto; }
 @media(max-width:790px) {
   .atlas-book :deep(.book-spread-base) { height: var(--page-height); grid-template-rows: repeat(2, 50%); }

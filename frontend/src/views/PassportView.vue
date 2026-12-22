@@ -63,10 +63,7 @@ watch(needsRaces, needed => {
     <StampBook v-else :key="profile.memberId" :records="profile.verifications" />
   </div>
   <div v-else-if="authState.member" class="book">
-    <div class="row mast">
-      <h1>러너 여권</h1>
-      <RouterLink to="/">＋ 대회 찾기</RouterLink>
-    </div>
+    <h1 class="sr-only">러너 여권</h1>
     <nav aria-label="여권 목차">
       <RouterLink v-for="[path, label] in tabs" :key="path" :to="path">{{ label }}</RouterLink>
     </nav>
@@ -100,14 +97,15 @@ nav a[aria-current] { color: var(--red); background: var(--paper); box-shadow: i
   .book > .atlas-book :deep(.leaf) { overflow-y: auto; }
 }
 .book :deep(.leaves) { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
-.book :deep(.leaf) { min-width: 0; padding: 28px 6%; background: linear-gradient(270deg,#5834181c,transparent 5%); }
-.book :deep(.leaf + .leaf) { border-left: 1px dashed var(--line); background: linear-gradient(90deg,#5834181c,transparent 5%); }
-.book :deep(.folio) { font: bold 13px Georgia,serif; letter-spacing: .12em; border-bottom: 1px solid; padding-bottom: 14px; }
+.book :deep(.leaf) { min-width: 0; padding: 28px 6%; background: linear-gradient(270deg,#5834181c,transparent 5%); outline: 1px solid #9a844950; outline-offset: -15px; }
+.book :deep(.leaf + .leaf) { border-left: 1px solid #a7997d; background: linear-gradient(90deg,#5834181c,transparent 5%); }
+.book :deep(.folio) { font: bold 13px Georgia,serif; letter-spacing: .12em; border-bottom: 3px double #ad986e; padding-bottom: 14px; }
 .book :deep(.entry) { padding: 18px 0; border-bottom: 1px dashed var(--line); overflow-wrap: anywhere; }
 .book :deep(.entry small) { color: var(--muted); display: block; margin-top: 5px; }
 @media(max-width: 800px) {
   .book :deep(.leaves) { display: block; }
-  .book :deep(.leaves .leaf) { background: none; border: none; padding: 20px 1%; }
+  .book :deep(.leaves .leaf) { background: none; border: none; padding: 20px 5%; outline-offset: -7px; }
+  .book :deep(.leaves .leaf + .leaf) { border-top: 1px solid #a7997d; }
   nav a { flex: auto; font-size: 13px; padding: 12px 1px; }
 }
 </style>

@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { courseNames } from '../services/reviewRating'
 
-const props = defineProps({ number: Number, records: Array, fresh: Number })
+const props = defineProps({ number: Number, records: Array, totalCount: { type: Number, required: true }, fresh: Number })
 
 // Each outline uses a 200 × 160 viewBox. Its aspect ratio sets the printed proportions.
 const dies = [
@@ -45,7 +45,7 @@ const stamps = computed(() => props.records.map(r => ({ r, ...impression(r.marat
 <template>
   <section class="stamp-leaf" :class="{ verso: number % 2 === 0 }">
     <div class="heading">
-      <span>{{ number % 2 ? 'RUNCHELIN · 완주 도장' : 'FINISHER VISAS' }}</span>
+      <span>{{ number % 2 ? 'RUNCHELIN · 완주 ' + totalCount + '회' : 'FINISHER VISAS' }}</span>
       <span>{{ String(number).padStart(2,'0') }}</span>
     </div>
     <div class="impressions">
@@ -73,8 +73,9 @@ const stamps = computed(() => props.records.map(r => ({ r, ...impression(r.marat
   height: 100%; position: relative; display: flex; flex-direction: column; padding: 28px 6% 54px;
   background: linear-gradient(270deg,#47311524,transparent 9%), var(--paper);
 }
-.verso { background: linear-gradient(90deg,#47311524,transparent 9%), var(--paper); }
-.heading { display: flex; justify-content: space-between; font: bold 14px Georgia,var(--serif); letter-spacing: .1em; border-bottom: 1px solid var(--line); padding-bottom: 14px; }
+.stamp-leaf::before { content: ''; position: absolute; inset: 14px; border: 1px solid #9a844950; pointer-events: none; }
+.verso { background: linear-gradient(90deg,#47311524,transparent 9%), var(--paper); border-left: 1px solid #a7997d; }
+.heading { display: flex; justify-content: space-between; font: bold 14px/1.4 Georgia,var(--serif); letter-spacing: .1em; border-bottom: 3px double #ad986e; padding-bottom: 14px; }
 .impressions {
   position: relative; flex: 1; min-height: 0; container-type: size; margin-top: 12px;
   background: repeating-radial-gradient(circle,transparent 0 8px,#906c3512 9px,transparent 10px);
@@ -99,6 +100,8 @@ p { position: absolute; top: 40%; left: 10%; width: 80%; text-align: center; }
   @keyframes stamp { from { scale: 1.4; opacity: 0; } 70% { scale: .94; } }
 }
 @media(max-width:790px) {
+  .stamp-leaf::before { inset: 6px; }
+  .verso { border-left: 0; border-top: 1px solid #a7997d; }
   .stamp-leaf { padding: 12px 5% 34px; }
   .heading { font-size: 12px; padding-bottom: 8px; }
   .impressions { margin-top: 6px; }

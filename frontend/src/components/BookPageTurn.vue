@@ -145,7 +145,7 @@ function onPrevCornerClick() {
       @click="onPrevCornerClick"
     >
       <span class="book-corner-fold fold-left" aria-hidden="true" />
-      <span class="book-corner-label label-left">← 이전</span>
+      <!-- <span class="book-corner-label label-left">← 이전</span> -->
     </button>
 
     <!-- Bottom-right page curl (Next Page) -->
@@ -161,7 +161,7 @@ function onPrevCornerClick() {
       @blur="rightCornerHovered = false"
       @click="onNextCornerClick"
     >
-      <span class="book-corner-label label-right">다음 →</span>
+      <!-- <span class="book-corner-label label-right">다음 →</span> -->
       <span class="book-corner-fold fold-right" aria-hidden="true" />
     </button>
   </div>
