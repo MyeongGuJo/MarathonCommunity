@@ -65,12 +65,13 @@ async function save() {
       <button v-else-if="failed" class="btn" type="button" @click="load">다시 시도</button>
       <template v-else>
         <RunningPreferences :preferences="preferences" :disabled="saving" @choose="change" />
-        <p>선택한 항목을 다시 누르면 해제돼요.</p>
+        <p role="status" class="feedback" :class="{ saved }">
+          {{ saved ? '러닝 취향을 저장했어요.' : '선택한 항목을 다시 누르면 해제돼요.' }}
+        </p>
         <div class="switcher">
           <button type="button" :disabled="saving" @click="change()">선택 초기화</button>
           <button class="btn primary" type="submit" :disabled="saving">{{ saving ? '저장 중…' : '러닝 취향 저장' }}</button>
         </div>
-        <p v-if="saved" role="status">러닝 취향을 저장했어요.</p>
       </template>
       <p v-if="error" class="form-error" role="alert">{{ error }}</p>
     </section>
@@ -82,4 +83,9 @@ h2 { margin-top: 36px; overflow-wrap: anywhere; }
 p { margin: 18px 0; }
 a { display: block; color: var(--red); margin-top: 14px; font-weight: bold; }
 .switcher { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.switcher .primary { color: #fff; border-color: var(--red); }
+.feedback { font-size: 14px; margin: 12px 0; }
+.feedback.saved { color: var(--pine); font-weight: bold; }
+.leaf :deep(.preferences) { gap: 18px; margin: 18px 0 12px; }
+.leaf :deep(.pair label) { margin: 0; }
 </style>
