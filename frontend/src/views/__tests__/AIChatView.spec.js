@@ -381,8 +381,12 @@ describe('AIChatView', () => {
     expect(wrapper.findAll('.rg-entry')).toHaveLength(1)
     expect(wrapper.find('.rg-bookmark-title').text()).toBe('부산')
 
-    // Open new page and create second bookmark (Jeju)
+    expect(wrapper.text()).not.toContain('어떤 대회가 궁금하세요?')
+    expect(wrapper.find('.rg-personal, .rg-examples').exists()).toBe(false)
     await wrapper.find('.rg-bookmark-new').trigger('click')
+    expect(wrapper.text()).toContain('어떤 대회가 궁금하세요?')
+    expect(wrapper.find('.rg-personal').exists()).toBe(true)
+    expect(wrapper.find('.rg-examples').exists()).toBe(true)
     expect(wrapper.find('.rg-status-pill').text()).toBe('새 대화')
 
     await wrapper.find('textarea').setValue('제주 마라톤')

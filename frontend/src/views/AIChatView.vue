@@ -684,36 +684,38 @@ function clearActive() {
           aria-label="가이드 대화 내용"
           aria-live="polite"
         >
-          <p class="note rg-reply">
-            어떤 대회가 궁금하세요? 원하는 조건을 알려주시거나 비교할 대회 이름을 적어 주세요.
-          </p>
+          <template v-if="!hasConversation">
+            <p class="note rg-reply">
+              어떤 대회가 궁금하세요? 원하는 조건을 알려주시거나 비교할 대회 이름을 적어 주세요.
+            </p>
 
-          <div v-if="memberId" class="rg-personal">
-            <template v-if="profile">
-              <p>{{ profileLabel }}</p>
-              <button type="button" class="btn primary" :disabled="pending" @click="sendQuestion(personalQuestion)">
-                내 취향으로 추천받기 ↗
+            <div v-if="memberId" class="rg-personal">
+              <template v-if="profile">
+                <p>{{ profileLabel }}</p>
+                <button type="button" class="btn primary" :disabled="pending" @click="sendQuestion(personalQuestion)">
+                  내 취향으로 추천받기 ↗
+                </button>
+                <RouterLink to="/account">취향 수정</RouterLink>
+              </template>
+              <RouterLink v-else to="/account">
+                {{ profileFailed ? '러닝 취향 확인하기' : '러닝 취향 설정하고 추천받기' }} ↗
+              </RouterLink>
+            </div>
+            <div v-else class="rg-personal">
+              <RouterLink :to="{ path: '/account', query: { redirect: '/ai-chat' } }">로그인하고 내 취향으로 추천받기 ↗</RouterLink>
+            </div>
+            <div class="chips rg-examples" aria-label="예시 질문">
+              <button
+                v-for="example in exampleQuestions"
+                :key="example"
+                type="button"
+                :disabled="pending"
+                @click="selectExample(example)"
+              >
+                {{ example }}
               </button>
-              <RouterLink to="/account">취향 수정</RouterLink>
-            </template>
-            <RouterLink v-else to="/account">
-              {{ profileFailed ? '러닝 취향 확인하기' : '러닝 취향 설정하고 추천받기' }} ↗
-            </RouterLink>
-          </div>
-          <div v-else class="rg-personal">
-            <RouterLink :to="{ path: '/account', query: { redirect: '/ai-chat' } }">로그인하고 내 취향으로 추천받기 ↗</RouterLink>
-          </div>
-          <div class="chips rg-examples" aria-label="예시 질문">
-            <button
-              v-for="example in exampleQuestions"
-              :key="example"
-              type="button"
-              :disabled="pending"
-              @click="selectExample(example)"
-            >
-              {{ example }}
-            </button>
-          </div>
+            </div>
+          </template>
 
           <div
             v-for="msg in messages"
