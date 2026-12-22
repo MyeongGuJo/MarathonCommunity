@@ -108,8 +108,28 @@ CREATE TABLE IF NOT EXISTS marathons (
     address VARCHAR(255),
     latitude DECIMAL(10, 7),
     longitude DECIMAL(11, 7),
-    extra_info JSON
+    extra_info JSON,
+    status_override ENUM('NORMAL','SOLD_OUT','CANCELLED','POSTPONED') NOT NULL DEFAULT 'NORMAL'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Upgrade existing MySQL 8 databases without resetting manual overrides on restart.
+SET @status_ddl = IF(EXISTS(
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = 'marathons' AND column_name = 'status_override'
+), 'DO 0', 'ALTER TABLE marathons ADD COLUMN status_override ENUM(''NORMAL'',''SOLD_OUT'',''CANCELLED'',''POSTPONED'') NOT NULL DEFAULT ''NORMAL''');
+PREPARE status_upgrade FROM @status_ddl;
+EXECUTE status_upgrade;
+DEALLOCATE PREPARE status_upgrade;
+
+UPDATE marathons
+SET status_override = CASE
+        WHEN status_override <> 'NORMAL' THEN status_override
+        WHEN JSON_UNQUOTE(JSON_EXTRACT(extra_info, '$.cancelled')) = 'true' THEN 'CANCELLED'
+        WHEN JSON_UNQUOTE(JSON_EXTRACT(extra_info, '$.soldOut')) = 'true' THEN 'SOLD_OUT'
+        ELSE 'NORMAL'
+    END,
+    extra_info = JSON_REMOVE(extra_info, '$.cancelled', '$.soldOut')
+WHERE JSON_CONTAINS_PATH(extra_info, 'one', '$.cancelled', '$.soldOut');
 
 CREATE TABLE IF NOT EXISTS marathon_review_summaries (
     marathon_id BIGINT PRIMARY KEY,
