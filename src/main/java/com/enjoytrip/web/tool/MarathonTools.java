@@ -54,13 +54,27 @@ public class MarathonTools {
     }
 
     @Tool(description = """
-        이전 대화에서 확인되지 않은 특정 대회의 후기나 평가를 묻는 경우 먼저 대회명으로 검색한다.
-        단일 대회 후기에는 getMarathonReviewSummary, 복수 대회 비교에는 compareMarathons를 사용한다.
+        일반 대회명 검색과 복수 대회 비교용이다. 단일 대회 후기는 searchReviewEditions를 사용한다.
         여러 개면 날짜와 장소를 보여 주고 선택을 요청한다. 결과가 없으면 대회명을 다시 확인한다.
         """)
     public List<MarathonSummary> searchMarathonsByName(
         @ToolParam(description = "질문에서 추출한 대회명만 입력한다. 예: 경주 벚꽃 마라톤") String name) {
-        List<MarathonSummary> matches = service.searchMarathonsByName(name);
+        return resolveSingle(service.searchMarathonsByName(name));
+    }
+
+    public record ReviewEditions(List<MarathonSummary> candidates, boolean futureOnly) {}
+
+    @Tool(description = "단일 대회 후기용 이름 검색. 개최 예정 회차는 제외한다. 후보가 한 건이면 요청 회차와 맞는지 확인하고 getMarathonReviewSummary를 호출한다.")
+    public ReviewEditions searchReviewEditions(@ToolParam(description = "대회명") String name) {
+        var matches = service.searchMarathonsByName(name);
+        var today = MarathonSchedule.today();
+        var candidates = matches.stream()
+            .filter(race -> race.getEventDate() == null || !race.getEventDate().isAfter(today))
+            .toList();
+        return new ReviewEditions(resolveSingle(candidates), !matches.isEmpty() && candidates.isEmpty());
+    }
+
+    private List<MarathonSummary> resolveSingle(List<MarathonSummary> matches) {
         if (matches.size() == 1) {
             MarathonSummary race = matches.getFirst();
             resolved.put(race.getMarathonId(), race);
@@ -88,6 +102,9 @@ public class MarathonTools {
     }
 
     private ReviewCard loadReview(MarathonSummary race) {
+        if (race.getEventDate() != null && race.getEventDate().isAfter(MarathonSchedule.today())) {
+            return new ReviewCard(race, null, "아직 열리지 않은 대회라 이번 회차의 참가 후기는 없어요.");
+        }
         try {
             return new ReviewCard(race, reviewService.summarizeReviews(race.getMarathonId()), null);
         } catch (ResponseStatusException error) {

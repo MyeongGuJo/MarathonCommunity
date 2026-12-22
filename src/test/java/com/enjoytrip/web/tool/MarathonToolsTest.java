@@ -207,6 +207,27 @@ class MarathonToolsTest {
     }
 
     @Test
+    void reviewSearchSkipsUpcomingEditionsWithoutChangingGeneralSearch() {
+        var today = com.enjoytrip.web.model.MarathonSchedule.today();
+        var past = new MarathonSummary();
+        past.setMarathonId(33L);
+        past.setEventDate(today.minusDays(1));
+        var future = new MarathonSummary();
+        future.setMarathonId(34L);
+        future.setEventDate(today.plusDays(1));
+        when(service.searchMarathonsByName("경주 벚꽃")).thenReturn(List.of(future, past));
+        assertThat(tools.searchMarathonsByName("경주 벚꽃")).containsExactly(future, past);
+        assertThat(tools.searchReviewEditions("경주 벚꽃").candidates()).containsExactly(past);
+        tools.getMarathonReviewSummary(33L);
+        verify(reviewService).summarizeReviews(33L);
+        when(service.searchMarathonsByName("제34회")).thenReturn(List.of(future));
+        assertThat(tools.searchReviewEditions("제34회").futureOnly()).isTrue();
+        tools.usePreviousResults(List.of(future));
+        assertThat(tools.getMarathonReviewSummary(34L).message()).contains("아직 열리지 않은");
+        org.mockito.Mockito.verifyNoMoreInteractions(reviewService);
+    }
+
+    @Test
     void ambiguousOrMissingRacesDoNotTriggerAnalysis() {
         MarathonSummary race = new MarathonSummary();
         race.setMarathonId(248L);
