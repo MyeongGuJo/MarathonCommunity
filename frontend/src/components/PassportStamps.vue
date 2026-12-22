@@ -68,7 +68,7 @@ async function remove(r) {
   <div v-else-if="managing" class="leaves">
     <section class="leaf">
       <div class="folio">도장 찍기</div>
-      <p>종료된 대회 중 캘박한 대회를 먼저 보여드려요.</p>
+      <p>종료된 대회 중 저장한 대회를 먼저 보여드려요.</p>
       <input type="search" v-model="query" aria-label="종료된 대회 검색" placeholder="대회명으로 검색" />
       <MarathonVerificationBox v-if="selected" :key="selected.marathonId" :marathon-id="selected.marathonId"
         :marathon-name="selected.name" @verified="verified" />
@@ -76,7 +76,7 @@ async function remove(r) {
       <div class="register">
         <button v-for="r in matches" :key="r.marathonId" class="entry"
           :aria-pressed="selected?.marathonId === r.marathonId" @click="selected = r">
-          {{ r.name }} <small>{{ r.eventDate }} {{ ids.includes(r.marathonId) ? ' · 캘박' : '' }}</small>
+          {{ r.name }} <small>{{ r.eventDate }} {{ ids.includes(r.marathonId) ? ' · 저장됨' : '' }}</small>
         </button>
       </div>
     </section>

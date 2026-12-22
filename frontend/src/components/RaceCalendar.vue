@@ -56,10 +56,10 @@ function countdown(date) {
           {{ d }}<sup v-if="count(d)>1">{{ count(d) }}</sup>
         </button>
       </div>
-      <div class="row legend">● 캘박한 날　◌ 오늘 <button @click="jump(today.slice(0,7))">이번 달</button></div>
+      <div class="row legend">● 저장한 대회 날짜　◌ 오늘 <button @click="jump(today.slice(0,7))">이번 달</button></div>
     </section>
     <section class="leaf">
-      <div class="folio">캘박 · 전체 {{ races.length }}개</div>
+      <div class="folio">저장한 대회 · 총 {{ races.length }}개</div>
       <h2>{{ selected ? Number(selected.slice(-2))+'일' : Number(month.slice(-2))+'월' }} 대회 {{ shown.length }}개</h2>
       <button v-if="selected" @click="selected = ''">한 달 전체 보기</button>
       <p v-if="!shown.length">저장한 대회가 없어요. <RouterLink to="/">대회 찾기 ↗</RouterLink></p>
@@ -71,7 +71,7 @@ function countdown(date) {
         </RouterLink>
         <div class="tools">
           <RouterLink v-if="r.status === 'FINISHED'" :to="{ path: '/passport/manage', query: { race: r.marathonId } }">도장 관리</RouterLink>
-          <button class="btn" :disabled="pending" :aria-label="r.name+' 캘박 해제'" @click="$emit('remove',r.marathonId)">해제</button>
+          <button class="btn" :disabled="pending" :aria-label="r.name+' 저장 해제'" @click="$emit('remove',r.marathonId)">해제</button>
         </div>
       </div>
       <div class="months">

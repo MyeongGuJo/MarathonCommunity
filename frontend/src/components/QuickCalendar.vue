@@ -4,7 +4,7 @@ import { computed, inject } from 'vue'
 const props = defineProps({ id: Number, name: String })
 const calendar = inject('quickCalendar', null)
 const saved = computed(() => calendar?.ids.value.includes(props.id))
-const action = computed(() => calendar?.error.value ? '다시 조회' : saved.value ? '캘박 해제' : '캘박하기')
+const action = computed(() => calendar?.error.value ? '다시 조회' : saved.value ? '저장 해제' : '내 달력에 저장')
 </script>
 
 <template>
@@ -13,7 +13,7 @@ const action = computed(() => calendar?.error.value ? '다시 조회' : saved.va
     :aria-pressed="saved" :aria-label="(name || '대회') + ' ' + action"
     :title="calendar.error.value || action"
     @click="calendar.error.value ? calendar.update() : calendar.update(id)">
-    {{ calendar.error.value ? '재시도' : saved ? '✓ 캘박' : '＋ 캘박' }}
+    {{ calendar.error.value ? '재시도' : saved ? '✓ 저장됨' : '＋ 저장' }}
   </button>
 </template>
 

@@ -30,7 +30,7 @@ watch(publicOwner, loadProfile, { immediate: true })
 const tabs = [
   ['/passport', '완주 도장'],
   ['/passport/manage', '도장 관리'],
-  ['/passport/calendar', '캘박'],
+  ['/passport/calendar', '내 달력'],
   ['/passport/preferences', '러닝 취향'],
 ]
 const needsRaces = computed(() => ['manage', 'calendar'].includes(route.params.tab))

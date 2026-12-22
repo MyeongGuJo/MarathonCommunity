@@ -13,7 +13,7 @@ it('opens the selected race month, groups leap-day races and removes only the ch
   })
   await view.get('[aria-label="2028-02-29 저장 2건"]').trigger('click')
   expect(view.findAll('.entry')).toHaveLength(2)
-  await view.get('[aria-label="B 캘박 해제"]').trigger('click')
+  await view.get('[aria-label="B 저장 해제"]').trigger('click')
   expect(view.emitted('remove')).toEqual([[2]])
   await view.get('[aria-label="다음 달"]').trigger('click')
   expect(view.get('.entry strong').text()).toBe('C')
