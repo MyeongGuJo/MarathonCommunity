@@ -1,5 +1,5 @@
 <script setup>
-import { raceStatus, useTodayKst } from '../services/raceStatus'
+import { statusDisplay, useTodayKst } from '../services/raceStatus'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import MarathonCourseMap from '../components/MarathonCourseMap.vue'
@@ -34,7 +34,7 @@ const reviewsError = ref('')
 let reviewRequestSeq = 0
 
 const today = useTodayKst()
-const status = computed(() => raceStatus(marathon.value || {}, today.value))
+const status = computed(() => statusDisplay(marathon.value?.status))
 
 function parseIsoDate(value) {
   if (!value || typeof value !== 'string') return null
@@ -357,7 +357,7 @@ async function loadMarathon() {
   }
 }
 
-watch(() => route.params.id, loadMarathon, { immediate: true })
+watch([() => route.params.id, today], loadMarathon, { immediate: true })
 
 onBeforeUnmount(() => {
   detailSeq++

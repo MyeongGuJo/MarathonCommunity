@@ -1,6 +1,6 @@
 <script setup>
-import { accepting, raceStatus, useTodayKst } from '../services/raceStatus'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { accepting, isUpcoming, statusDisplay, useTodayKst } from '../services/raceStatus'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import BookPageContent from '../components/BookPageContent.vue'
 import BookPageTurn from '../components/BookPageTurn.vue'
@@ -133,7 +133,7 @@ const featuredRace = computed(() => {
   if (!races.value.length) return null
   const today = kst.value
   const upcoming = races.value
-    .filter((race) => !race.cancelled && race.eventDate && race.eventDate >= today)
+    .filter((race) => isUpcoming(race, today))
     .sort((a, b) => a.eventDate.localeCompare(b.eventDate))
   return upcoming[0] || null
 })
@@ -162,7 +162,7 @@ const yearMonthOptions = computed(() => {
 // Full data pipeline:
 // races -> name search -> region -> year-month -> distance (OR) -> schedule (KST) -> immutable sort
 const racesWithStatus = computed(() => races.value.map((race) => ({
-  ...race, status: raceStatus(race, kst.value),
+  ...race, badge: statusDisplay(race.status),
 })))
 
 const filteredAndSortedRaces = computed(() => {
@@ -188,8 +188,8 @@ const filteredAndSortedRaces = computed(() => {
       if (!courses.some((selected) => raceCourses.includes(selected))) return false
     }
 
-    const { key } = race.status
-    if (schedule === 'upcoming') return !race.cancelled && race.eventDate >= todayKst
+    const { key } = race.badge
+    if (schedule === 'upcoming') return isUpcoming(race, todayKst)
     if (schedule === 'past') return key === 'ended'
     if (schedule === 'waiting') return key === 'upcoming'
     if (schedule === 'open') return accepting(key)
@@ -198,7 +198,7 @@ const filteredAndSortedRaces = computed(() => {
 
   return [...filtered].sort((a, b) => {
     if (sortBy.value === 'deadline') {
-      const deadline = (race) => (accepting(race.status.key) && race.regEndDate) || '9999-12-31'
+      const deadline = (race) => (accepting(race.badge.key) && race.regEndDate) || '9999-12-31'
       const diff = deadline(a).localeCompare(deadline(b))
       if (diff) return diff
     }
@@ -423,6 +423,8 @@ async function loadRaces() {
     loading.value = false
   }
 }
+
+watch(kst, () => loadRaces())
 
 onMounted(() => {
   loadRaces()

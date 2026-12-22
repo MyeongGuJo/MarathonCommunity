@@ -262,9 +262,9 @@ describe('HomeView refactored layout: index tabs, 4+4 spreads, dual curls, miles
 
   it('orders upcoming races and filters registrations by deadline', async () => {
     const wrapper = await mountHome([
-      { marathonId: 1, name: '가', eventDate: '2026-08-01', regStartDate: '2026-06-01', regEndDate: '2026-06-15' },
-      { marathonId: 2, name: '나', eventDate: '2026-07-01', regStartDate: '2026-06-01', regEndDate: '2026-06-18' },
-      { marathonId: 3, name: '다', eventDate: '2026-09-01', regStartDate: '2026-07-01' },
+      { marathonId: 1, name: '가', eventDate: '2026-08-01', regStartDate: '2026-06-01', status: 'REGISTRATION_LAST_DAY', regEndDate: '2026-06-15' },
+      { marathonId: 2, name: '나', eventDate: '2026-07-01', regStartDate: '2026-06-01', status: 'REGISTRATION_CLOSING_SOON', regEndDate: '2026-06-18' },
+      { marathonId: 3, name: '다', eventDate: '2026-09-01', status: 'REGISTRATION_UPCOMING', regStartDate: '2026-07-01' },
     ])
     const names = () => wrapper.findAll('.slot-name').map((n) => n.text())
     expect(names()).toEqual(['나', '가', '다'])
@@ -279,7 +279,7 @@ describe('HomeView refactored layout: index tabs, 4+4 spreads, dual curls, miles
 
   it('supports combined search, distance OR, KST schedule, sort, and reset cleanly', async () => {
     const wrapper = await mountHome([
-      { marathonId: 1, name: '2026 서울 마라톤', eventDate: '2026-06-15', location: '서울', courseTypes: ['FULL', 'HALF'] },
+      { marathonId: 1, name: '2026 서울 마라톤', eventDate: '2026-06-15', status: 'RACE_DAY', location: '서울', courseTypes: ['FULL', 'HALF'] },
       { marathonId: 2, name: 'Busan Night Run', eventDate: '2026-06-14', location: '부산', courseTypes: ['5K', '10K'] },
       { marathonId: 3, name: '날짜 미정 대회', eventDate: null, location: '서울', courseTypes: [] },
     ])

@@ -198,7 +198,7 @@ function formatCourseLabels(courseTypes) {
         <div class="slot-info">
           <strong class="slot-name" :title="race.name">{{ race.name }}</strong>
           <small class="slot-meta">
-            <span v-if="race.status" class="slot-status" :class="race.status.key">{{ race.status.label }}</span>
+            <span v-if="race.badge" class="slot-status" :class="race.badge.key">{{ race.badge.label }}</span>
             <span class="meta-region">{{ extractRegion(race.location) || race.location || '지역 미정' }}</span>
             <template v-if="formatCourseLabels(race.courseTypes).length > 0">
               <span class="meta-dot" aria-hidden="true">·</span>
