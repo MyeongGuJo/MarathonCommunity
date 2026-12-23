@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import VerifiedBadge from './VerifiedBadge.vue'
 import { authState } from '../services/api'
@@ -28,6 +28,8 @@ const fileInput = ref(null)
 const errorMessage = ref('')
 const successMessage = ref('')
 
+let requestSeq = 0
+
 const isLoggedIn = computed(() => Boolean(authState.member))
 const loginRedirect = computed(() => ({
   path: '/account',
@@ -42,29 +44,36 @@ function formatDate(value) {
 }
 
 async function loadStatus() {
+  const seq = ++requestSeq
   const id = Number(props.marathonId)
+  uploading.value = false
+  verified.value = false
+  verification.value = null
   errorMessage.value = ''
   successMessage.value = ''
   selectedFile.value = null
   if (fileInput.value) fileInput.value.value = ''
 
   if (!Number.isInteger(id) || id <= 0) {
-    verified.value = false
-    verification.value = null
+    loading.value = false
     return
   }
 
   loading.value = true
   try {
     const data = await fetchMyMarathonVerification(id)
+    if (seq !== requestSeq) return
     verified.value = Boolean(data.verified)
     verification.value = data.verification || null
   } catch (error) {
+    if (seq !== requestSeq) return
     verified.value = false
     verification.value = null
     errorMessage.value = error.message || '참여 인증 상태를 확인하지 못했습니다.'
   } finally {
-    loading.value = false
+    if (seq === requestSeq) {
+      loading.value = false
+    }
   }
 }
 
@@ -81,11 +90,16 @@ async function submitCertificate() {
     return
   }
 
+  const seq = ++requestSeq
+  const targetMarathonId = props.marathonId
+  const targetFile = selectedFile.value
+
   uploading.value = true
   errorMessage.value = ''
   successMessage.value = ''
   try {
-    const data = await uploadMarathonCertificate(props.marathonId, selectedFile.value)
+    const data = await uploadMarathonCertificate(targetMarathonId, targetFile)
+    if (seq !== requestSeq) return
     verified.value = true
     verification.value = data.verification || null
     selectedFile.value = null
@@ -93,13 +107,20 @@ async function submitCertificate() {
     successMessage.value = data.message || '마라톤 참여 인증이 완료되었습니다.'
     emit('verified', verification.value)
   } catch (error) {
+    if (seq !== requestSeq) return
     errorMessage.value = error.message || '기록증 인증에 실패했습니다.'
   } finally {
-    uploading.value = false
+    if (seq === requestSeq) {
+      uploading.value = false
+    }
   }
 }
 
 watch(() => [props.marathonId, authState.member?.id], loadStatus, { immediate: true })
+
+onBeforeUnmount(() => {
+  requestSeq += 1
+})
 </script>
 
 <template>
