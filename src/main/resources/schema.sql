@@ -54,7 +54,6 @@ CREATE TABLE IF NOT EXISTS board_posts (
     CONSTRAINT fk_board_posts_member
         FOREIGN KEY (member_id) REFERENCES members(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-USE ssafy_gear;
 
 CREATE TABLE IF NOT EXISTS board_comments(
     comment_id BIGINT AUTO_INCREMENT PRIMARY KEY,
