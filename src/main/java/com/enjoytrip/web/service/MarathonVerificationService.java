@@ -23,6 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.enjoytrip.web.model.CertificateAnalysisResult;
 import com.enjoytrip.web.model.MarathonDetail;
+import com.enjoytrip.web.model.MarathonStatus;
 import com.enjoytrip.web.model.MarathonVerification;
 import com.enjoytrip.web.model.Member;
 import com.enjoytrip.web.model.MemberAccount;
@@ -97,6 +98,10 @@ public class MarathonVerificationService {
         MarathonDetail marathon = marathonService.findDetail(marathonId);
         if (marathon == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "마라톤 대회를 찾을 수 없습니다.");
+        }
+
+        if (marathon.getStatus() != MarathonStatus.FINISHED) {
+            throw new IllegalArgumentException("종료된 대회에만 참여 인증을 등록할 수 있습니다.");
         }
 
         if (repository.findByMemberAndMarathon(member.id(), marathonId) != null) {

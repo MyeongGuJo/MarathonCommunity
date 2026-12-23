@@ -509,6 +509,7 @@ onBeforeUnmount(() => {
       </p>
 
       <MarathonVerificationBox
+        v-if="finished"
         :marathon-id="marathon.marathonId"
         :marathon-name="marathon.name"
       />

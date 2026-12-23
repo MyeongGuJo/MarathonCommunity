@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -90,6 +91,24 @@ class MarathonVerificationServiceTest {
         assertEquals("HALF", result.getCourseType());
         assertEquals("01:52:30", result.getFinishTime());
         verify(repository).save(eq(1L), eq(10L), eq("HALF"), eq("01:52:30"), anyString(), anyString());
+    }
+
+    @Test
+    void verifyCertificate_rejectsUnfinishedMarathon() {
+        Member member = new Member(1L, "runner@example.com", "달림이", "서울");
+        MarathonDetail upcoming = sampleMarathon();
+        upcoming.setStartDate(LocalDate.now().plusDays(7));
+        upcoming.setEndDate(LocalDate.now().plusDays(7));
+        MockMultipartFile file = new MockMultipartFile("file", "cert.png", "image/png", VALID_PNG_BYTES);
+
+        when(marathonService.findDetail(10L)).thenReturn(upcoming);
+
+        IllegalArgumentException error = assertThrows(
+            IllegalArgumentException.class,
+            () -> service.verifyCertificate(member, 10L, file)
+        );
+        assertEquals("종료된 대회에만 참여 인증을 등록할 수 있습니다.", error.getMessage());
+        verify(certificateAnalyzer, never()).analyze(any(), any(), any());
     }
 
     @Test
