@@ -16,6 +16,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import com.enjoytrip.web.model.MemberAccount;
 import com.enjoytrip.web.model.RunningPreferences;
 import com.enjoytrip.web.service.MemberService;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 class MemberPreferencesTest {
     private final MarathonBookmarkDao bookmarks = mock(MarathonBookmarkDao.class);
@@ -104,5 +106,42 @@ class MemberPreferencesTest {
         var signedIn = (MockHttpSession) result.getRequest().getSession(false);
         mvc.perform(get("/api/members/chats").session(signedIn)).andExpect(status().isOk());
         verify(history).migrate(7L, List.of(guest));
+    }
+
+    @Test
+    void chatHistoryPreservesResponseStatusCodesAndHandlesValidRequests() throws Exception {
+        var detail = new ChatHistory.Detail(List.of(new ChatHistory.Turn("질문", "답변")), null);
+        when(history.detail(7L, "room-1")).thenReturn(detail);
+        when(history.detail(7L, "missing")).thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
+        doThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST))
+            .when(history).rename(7L, "room-1", " ");
+        doThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "대화를 찾을 수 없습니다."))
+            .when(history).delete(7L, "missing");
+
+        mvc.perform(get("/api/members/chats/room-1").session(session))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.turns[0].question").value("질문"));
+
+        mvc.perform(get("/api/members/chats/missing").session(session))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.message").value(""));
+
+        mvc.perform(post("/api/members/chats/room-1").session(session).header("X-CSRF-Token", "token")
+                .param("title", " "))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value(""));
+
+        mvc.perform(post("/api/members/chats/room-1").session(session).header("X-CSRF-Token", "token")
+                .param("title", "새 제목"))
+            .andExpect(status().isOk());
+        verify(history).rename(7L, "room-1", "새 제목");
+
+        mvc.perform(delete("/api/members/chats/room-1").session(session).header("X-CSRF-Token", "token"))
+            .andExpect(status().isOk());
+        verify(history).delete(7L, "room-1");
+
+        mvc.perform(delete("/api/members/chats/missing").session(session).header("X-CSRF-Token", "token"))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.message").value("대화를 찾을 수 없습니다."));
     }
 }

@@ -16,6 +16,7 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -413,6 +414,16 @@ public class MemberController {
             HttpStatus.FORBIDDEN,
             Map.of("message", e.getMessage())
         );
+    }
+
+    // 상태 코드가 지정된 예외
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<?> handleResponseStatus(
+        ResponseStatusException e
+    ) {
+        return ResponseEntity.status(e.getStatusCode())
+            .cacheControl(CacheControl.noStore())
+            .body(Map.of("message", e.getReason() != null ? e.getReason() : ""));
     }
 
     // 기타 서버 오류
