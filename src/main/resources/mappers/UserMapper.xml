@@ -51,4 +51,22 @@
         WHERE id = #{id}
     </delete>
 
+    <select id="preferences" resultType="com.enjoytrip.web.model.RunningPreferences">
+        SELECT experience, course_type, preferred_region, goal, beginner, personal_best, scenery
+        FROM running_preferences WHERE member_id = #{id}
+    </select>
+
+    <insert id="savePreferences">
+        INSERT INTO running_preferences
+            (member_id, experience, course_type, preferred_region, goal, beginner, personal_best, scenery)
+        VALUES (#{id}, #{p.experience}, #{p.courseType}, #{p.preferredRegion}, #{p.goal},
+                #{p.beginner}, #{p.personalBest}, #{p.scenery})
+        ON DUPLICATE KEY UPDATE
+            experience = #{p.experience}, course_type = #{p.courseType}, preferred_region = #{p.preferredRegion},
+            goal = #{p.goal}, beginner = #{p.beginner}, personal_best = #{p.personalBest}, scenery = #{p.scenery}
+    </insert>
+
+    <delete id="clearPreferences">
+        DELETE FROM running_preferences WHERE member_id = #{id}
+    </delete>
 </mapper>

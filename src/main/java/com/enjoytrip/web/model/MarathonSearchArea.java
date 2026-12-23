@@ -23,6 +23,11 @@ public record MarathonSearchArea(List<String> regions, String locality) {
 
     public static MarathonSearchArea parse(String input) {
         if (input == null || input.isBlank()) return new MarathonSearchArea(List.of(), null);
+        if ("수도권".equals(input.strip())) {
+            var regions = java.util.stream.Stream.of("서울", "경기", "인천")
+                    .flatMap(name -> parse(name).regions().stream()).toList();
+            return new MarathonSearchArea(regions, null);
+        }
         String[] parts = input.strip().split("(?U)\\s+", 2);
         for (List<String> aliases : PROVINCES) {
             if (aliases.contains(parts[0])) {

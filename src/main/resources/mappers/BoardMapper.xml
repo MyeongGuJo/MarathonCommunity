@@ -16,12 +16,26 @@
         <result property="content" column="content"/>
         <result property="viewCount" column="view_count"/>
         <result property="commentCount" column="comment_count"/>
+        <result property="verifiedParticipation" column="verified_participation"/>
         <result property="createdAt" column="created_at"/>
         <result property="updatedAt" column="updated_at"/>
+        <association property="rating" javaType="com.enjoytrip.web.model.ReviewRating" notNullColumn="beginner">
+            <constructor>
+                <arg column="course_type" javaType="String"/>
+                <arg column="beginner" javaType="Integer"/>
+                <arg column="personal_best" javaType="Integer"/>
+                <arg column="scenery" javaType="Integer"/>
+                <arg column="tip" javaType="String"/>
+            </constructor>
+        </association>
         <association property="marathonSummary" javaType="com.enjoytrip.web.model.MarathonSummary">
             <id property="marathonId" column="summary_marathon_id"/>
             <result property="name" column="summary_marathon_name"/>
             <result property="eventDate" column="summary_event_date"/>
+            <result property="statusOverride" column="status_override"/>
+            <result property="endDate" column="end_date"/>
+            <result property="regStartDate" column="reg_start_date"/>
+            <result property="regEndDate" column="reg_end_date"/>
             <result property="location" column="summary_location"/>
             <result property="detailUrl" column="summary_detail_url"/>
         </association>
@@ -57,16 +71,24 @@
         bp.region,
         bp.title,
         bp.content,
+        r.course_type, r.beginner, r.personal_best, r.scenery, r.tip,
         bp.view_count,
         (SELECT COUNT(*)
          FROM board_comments bc
          WHERE bc.post_id = bp.post_id
            AND bc.deleted_at IS NULL) AS comment_count,
+        EXISTS (
+            SELECT 1
+            FROM marathon_verifications mv
+            WHERE mv.member_id = bp.member_id
+              AND mv.marathon_id = bp.marathon_id
+        ) AS verified_participation,
         bp.created_at,
         bp.updated_at,
         m.id AS summary_marathon_id,
         m.name AS summary_marathon_name,
         m.start_date AS summary_event_date,
+        m.end_date, m.reg_start_date, m.reg_end_date, m.status_override,
         CONCAT_WS(' · ',
             NULLIF(TRIM(m.region), ''),
             NULLIF(TRIM(m.venue), ''),
@@ -85,6 +107,7 @@
         SELECT <include refid="postSelectColumns"/>
         FROM board_posts bp
         LEFT JOIN marathons m ON m.id = bp.marathon_id
+        LEFT JOIN marathon_review_ratings r ON r.post_id = bp.post_id
         <include refid="postFilters"/>
         ORDER BY bp.created_at DESC, bp.post_id DESC
         LIMIT #{pageSize} OFFSET #{offset}
@@ -100,6 +123,7 @@
         SELECT <include refid="postSelectColumns"/>
         FROM board_posts bp
         LEFT JOIN marathons m ON m.id = bp.marathon_id
+        LEFT JOIN marathon_review_ratings r ON r.post_id = bp.post_id
         WHERE bp.marathon_id = #{marathonId}
         ORDER BY bp.created_at DESC, bp.post_id DESC
         LIMIT #{pageSize} OFFSET #{offset}
@@ -109,6 +133,7 @@
         SELECT <include refid="postSelectColumns"/>
         FROM board_posts bp
         LEFT JOIN marathons m ON m.id = bp.marathon_id
+        LEFT JOIN marathon_review_ratings r ON r.post_id = bp.post_id
         WHERE bp.post_id = #{postId}
     </select>
 
@@ -143,4 +168,13 @@
         WHERE post_id = #{postId}
     </update>
 
+    <insert id="saveRating">
+        INSERT INTO marathon_review_ratings(post_id, course_type, beginner, personal_best, scenery, tip)
+        VALUES(#{postId}, #{rating.courseType}, #{rating.beginner}, #{rating.personalBest}, #{rating.scenery}, #{rating.tip})
+        ON DUPLICATE KEY UPDATE course_type = #{rating.courseType}, beginner = #{rating.beginner},
+            personal_best = #{rating.personalBest}, scenery = #{rating.scenery}, tip = #{rating.tip}
+    </insert>
+    <delete id="deleteRating">
+        DELETE FROM marathon_review_ratings WHERE post_id = #{postId}
+    </delete>
 </mapper>

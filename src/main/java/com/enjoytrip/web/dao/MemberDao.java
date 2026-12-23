@@ -5,6 +5,7 @@ import java.sql.Timestamp;
 import org.apache.ibatis.annotations.Param;
 
 import com.enjoytrip.web.model.MemberAccount;
+import com.enjoytrip.web.model.RunningPreferences;
 
 public interface MemberDao {
 
@@ -53,4 +54,8 @@ public interface MemberDao {
     int deleteResetsByMemberId(
         @Param("id") long id
     );
+
+    RunningPreferences preferences(@Param("id") long id);
+    void savePreferences(@Param("id") long id, @Param("p") RunningPreferences preferences);
+    void clearPreferences(@Param("id") long id);
 }

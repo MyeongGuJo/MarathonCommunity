@@ -1,5 +1,6 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { accepting, isUpcoming, statusDisplay, useTodayKst } from '../services/raceStatus'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import BookPageContent from '../components/BookPageContent.vue'
 import BookPageTurn from '../components/BookPageTurn.vue'
@@ -69,8 +70,8 @@ const searchQuery = ref('')
 const selectedRegion = ref('전체')
 const selectedYearMonth = ref('전체')
 const selectedCourses = ref([])
-const selectedSchedule = ref('all') // 'all' | 'upcoming' | 'past'
-const sortBy = ref('date-asc') // 'date-asc' | 'date-desc' | 'name-asc'
+const selectedSchedule = ref('upcoming')
+const sortBy = ref('date-asc')
 
 // Pagination & page turn state
 const currentPage = ref(1)
@@ -111,15 +112,7 @@ function extractYearMonth(eventDate) {
   return match ? match[1] : ''
 }
 
-function getTodayKstDateString() {
-  const formatter = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Seoul',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  })
-  return formatter.format(new Date())
-}
+const kst = useTodayKst()
 
 function prefersReducedMotion() {
   return (
@@ -138,15 +131,15 @@ function clearTurnTimer() {
 
 const featuredRace = computed(() => {
   if (!races.value.length) return null
-  const today = getTodayKstDateString()
+  const today = kst.value
   const upcoming = races.value
-    .filter((race) => race.eventDate && race.eventDate >= today)
+    .filter((race) => isUpcoming(race, today))
     .sort((a, b) => a.eventDate.localeCompare(b.eventDate))
-  return upcoming[0] || races.value[0]
+  return upcoming[0] || null
 })
 
 const coverSeasonLabel = computed(() => {
-  const year = extractYear(featuredRace.value?.eventDate) || String(new Date().getFullYear())
+  const year = extractYear(featuredRace.value?.eventDate) || kst.value.slice(0, 4)
   return `KOREA · ${year}`
 })
 
@@ -168,15 +161,19 @@ const yearMonthOptions = computed(() => {
 
 // Full data pipeline:
 // races -> name search -> region -> year-month -> distance (OR) -> schedule (KST) -> immutable sort
+const racesWithStatus = computed(() => races.value.map((race) => ({
+  ...race, badge: statusDisplay(race.status),
+})))
+
 const filteredAndSortedRaces = computed(() => {
   const query = normalizeSearchText(searchQuery.value)
   const region = selectedRegion.value
   const yearMonth = selectedYearMonth.value
   const courses = selectedCourses.value
   const schedule = selectedSchedule.value
-  const todayKst = schedule !== 'all' ? getTodayKstDateString() : ''
+  const todayKst = kst.value
 
-  const filtered = races.value.filter((race) => {
+  const filtered = racesWithStatus.value.filter((race) => {
     if (query && !normalizeSearchText(race.name).includes(query)) return false
 
     if (region !== '전체' && extractRegion(race.location) !== region) return false
@@ -191,17 +188,24 @@ const filteredAndSortedRaces = computed(() => {
       if (!courses.some((selected) => raceCourses.includes(selected))) return false
     }
 
-    if (schedule !== 'all') {
-      const dateStr = typeof race.eventDate === 'string' ? race.eventDate.slice(0, 10) : ''
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false
-      if (schedule === 'upcoming' && dateStr < todayKst) return false
-      if (schedule === 'past' && dateStr >= todayKst) return false
-    }
-
+    const { key } = race.badge
+    if (schedule === 'upcoming') return isUpcoming(race, todayKst)
+    if (schedule === 'past') return key === 'ended'
+    if (schedule === 'waiting') return key === 'upcoming'
+    if (schedule === 'open') return accepting(key)
     return true
   })
 
   return [...filtered].sort((a, b) => {
+    if (sortBy.value === 'rating') {
+      const diff = (b.previousYearRating ?? 0) - (a.previousYearRating ?? 0)
+      if (diff) return diff
+    }
+    if (sortBy.value === 'deadline') {
+      const deadline = (race) => (accepting(race.badge.key) && race.regEndDate) || '9999-12-31'
+      const diff = deadline(a).localeCompare(deadline(b))
+      if (diff) return diff
+    }
     const dateA =
       typeof a.eventDate === 'string' && /^\d{4}-\d{2}-\d{2}/.test(a.eventDate)
         ? a.eventDate.slice(0, 10)
@@ -341,7 +345,7 @@ function resetAllFilters() {
   selectedRegion.value = '전체'
   selectedYearMonth.value = '전체'
   selectedCourses.value = []
-  selectedSchedule.value = 'all'
+  selectedSchedule.value = 'upcoming'
   sortBy.value = 'date-asc'
   resetToFirstPageImmediately()
 }
@@ -424,6 +428,8 @@ async function loadRaces() {
   }
 }
 
+watch(kst, () => loadRaces())
+
 onMounted(() => {
   loadRaces()
   window.addEventListener('keydown', handleWindowKeydown)
@@ -457,10 +463,7 @@ onBeforeUnmount(() => {
     />
 
     <!-- Hardcover Book Shell -->
-    <div class="home-book-shell" :class="{ 'is-turning': isTurning }">
-      <div class="book-outer-edge edge-left" aria-hidden="true" />
-      <div class="book-outer-edge edge-right" aria-hidden="true" />
-
+    <div class="home-book-shell atlas-book" :class="{ 'is-turning': isTurning }">
       <BookPageTurn
         :is-turning="isTurning"
         :direction="turnDirection"
@@ -561,7 +564,6 @@ onBeforeUnmount(() => {
 <style scoped>
 .home-atlas-workspace {
   position: relative;
-  max-width: 1040px;
   margin: 0 auto;
 }
 
@@ -569,52 +571,11 @@ onBeforeUnmount(() => {
 .home-book-shell {
   position: relative;
   z-index: 5;
-  background: var(--paper);
-  border: 5px solid #74281f;
-  border-radius: 3px;
-  box-shadow:
-    0 7px 0 #ebe0c7,
-    0 9px 0 #b8a480,
-    0 12px 0 #e6d8b9,
-    0 14px 0 #ab9670,
-    0 24px 40px #4029114a;
 }
 
 /* Elevate book above top index tabs while a page leaf is actively turning in 3D */
 .home-book-shell.is-turning {
   z-index: 30;
-}
-
-.book-outer-edge {
-  position: absolute;
-  top: 4px;
-  bottom: 4px;
-  width: 7px;
-  pointer-events: none;
-  z-index: 0;
-  background: repeating-linear-gradient(
-    90deg,
-    #efe3c8 0px,
-    #efe3c8 1px,
-    #c8b693 1px,
-    #c8b693 2px
-  );
-  border-top: 1px solid #c8b693;
-  border-bottom: 1px solid #c8b693;
-}
-
-.edge-right {
-  right: -12px;
-  border-right: 1px solid #b5a07a;
-  border-radius: 0 2px 2px 0;
-  box-shadow: 3px 4px 10px rgba(64, 41, 17, 0.16);
-}
-
-.edge-left {
-  left: -12px;
-  border-left: 1px solid #b5a07a;
-  border-radius: 2px 0 0 2px;
-  box-shadow: -3px 4px 10px rgba(64, 41, 17, 0.16);
 }
 
 /* External Bottom Bar (outside book, does not rotate with pages) */
@@ -674,10 +635,6 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 790px) {
-  .book-outer-edge {
-    display: none;
-  }
-
   .home-book-bottom-bar {
     flex-direction: column-reverse;
     align-items: stretch;

@@ -6,7 +6,24 @@ import java.time.LocalTime;
 import java.util.List;
 
 /** 마라톤 대회 상세 조회 API 응답 DTO. */
-public class MarathonDetail {
+public class MarathonDetail implements MarathonSchedule {
+
+    private String seriesId;
+    private Integer editionYear;
+    private List<MarathonEdition> editions = List.of();
+    private MarathonEdition previousEdition;
+    private MarathonEdition nextEdition;
+
+    public String getSeriesId() { return seriesId; }
+    public void setSeriesId(String seriesId) { this.seriesId = seriesId; }
+    public Integer getEditionYear() { return editionYear; }
+    public void setEditionYear(Integer editionYear) { this.editionYear = editionYear; }
+    public List<MarathonEdition> getEditions() { return editions; }
+    public void setEditions(List<MarathonEdition> editions) { this.editions = editions; }
+    public MarathonEdition getPreviousEdition() { return previousEdition; }
+    public void setPreviousEdition(MarathonEdition previousEdition) { this.previousEdition = previousEdition; }
+    public MarathonEdition getNextEdition() { return nextEdition; }
+    public void setNextEdition(MarathonEdition nextEdition) { this.nextEdition = nextEdition; }
 
     private Long marathonId;
     private String externalId;
@@ -197,4 +214,23 @@ public class MarathonDetail {
     public void setCourses(List<MarathonCourse> courses) {
         this.courses = courses;
     }
+
+    private MarathonStatusOverride statusOverride = MarathonStatusOverride.NORMAL;
+    public MarathonStatusOverride getStatusOverride() { return statusOverride; }
+    public void setStatusOverride(MarathonStatusOverride value) { statusOverride = value; }
+
+    @Override
+    public LocalDate raceStart() { return startDate; }
+
+    private List<ReviewStats> reviewStats = List.of();
+    private List<ReviewStats> previousReviewStats = List.of();
+
+    public List<ReviewStats> getReviewStats() { return reviewStats; }
+    public void setReviewStats(List<ReviewStats> value) { reviewStats = value; }
+    public List<ReviewStats> getPreviousReviewStats() { return previousReviewStats; }
+    public void setPreviousReviewStats(List<ReviewStats> value) { previousReviewStats = value; }
+
+    private MarathonEdition previousFinishedEdition;
+    public MarathonEdition getPreviousFinishedEdition() { return previousFinishedEdition; }
+    public void setPreviousFinishedEdition(MarathonEdition value) { previousFinishedEdition = value; }
 }

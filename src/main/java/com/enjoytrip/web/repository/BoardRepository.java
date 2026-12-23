@@ -3,6 +3,7 @@ package com.enjoytrip.web.repository;
 import java.util.List;
 
 import com.enjoytrip.web.model.BoardPost;
+import com.enjoytrip.web.model.ReviewRating;
 
 public interface BoardRepository {
 
@@ -23,4 +24,6 @@ public interface BoardRepository {
     boolean delete(long postId, long memberId);
 
     void increaseViewCount(long postId);
+
+    void replaceRating(long postId, ReviewRating rating);
 }

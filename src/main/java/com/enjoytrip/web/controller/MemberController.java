@@ -1,6 +1,8 @@
 package com.enjoytrip.web.controller;
 
 import com.enjoytrip.web.model.MemberAccount;
+import com.enjoytrip.web.dao.MarathonBookmarkDao;
+import com.enjoytrip.web.model.RunningPreferences;
 import com.enjoytrip.web.service.MemberService;
 import com.enjoytrip.web.service.MemberService.ResetDelivery;
 
@@ -14,9 +16,12 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.List;
+import com.enjoytrip.web.service.ChatHistory;
 import java.util.Objects;
 
 @RestController
@@ -28,14 +33,40 @@ public class MemberController {
 
     private final MemberService members;
     private final ResetDelivery resetDelivery;
+    private final ChatHistory history;
+    private final MarathonBookmarkDao bookmarks;
 
     // 생성자 주입
     public MemberController(
         MemberService members,
-        ResetDelivery resetDelivery
-    ) {
+        ResetDelivery resetDelivery, ChatHistory history, MarathonBookmarkDao bookmarks) {
+        this.bookmarks = bookmarks;
+        this.history = history;
         this.members = members;
         this.resetDelivery = resetDelivery;
+    }
+
+    @GetMapping("/me/bookmarks")
+    public ResponseEntity<List<Long>> calendar(HttpServletRequest request) {
+        return response(HttpStatus.OK, bookmarks.list(requireMember(request).member().id()));
+    }
+
+    @PutMapping("/me/bookmarks/{raceId}")
+    public ResponseEntity<List<Long>> saveRace(HttpServletRequest request, @PathVariable("raceId") long raceId) {
+        long memberId = requireMember(request).member().id();
+        validateCsrf(request);
+        bookmarks.save(memberId, raceId);
+        var saved = bookmarks.list(memberId);
+        if (!saved.contains(raceId)) throw new IllegalArgumentException("대회를 찾을 수 없습니다.");
+        return response(HttpStatus.OK, saved);
+    }
+
+    @DeleteMapping("/me/bookmarks/{raceId}")
+    public ResponseEntity<List<Long>> removeRace(HttpServletRequest request, @PathVariable("raceId") long raceId) {
+        long memberId = requireMember(request).member().id();
+        validateCsrf(request);
+        bookmarks.remove(memberId, raceId);
+        return response(HttpStatus.OK, bookmarks.list(memberId));
     }
 
     // JSON 응답 및 캐시 방지
@@ -105,9 +136,16 @@ public class MemberController {
         HttpServletRequest request,
         MemberAccount account
     ) {
+        List<ChatHistory.Guest> guests = List.of();
         HttpSession oldSession = request.getSession(false);
 
         if (oldSession != null) {
+            if (oldSession.getAttribute("memberId") == null &&
+                oldSession.getAttribute(AIController.CONVERSATIONS) instanceof Map<?,?> chats) {
+                synchronized (chats) {
+                    guests = chats.values().stream().map(ChatHistory.Guest.class::cast).toList();
+                }
+            }
             oldSession.invalidate();
         }
 
@@ -118,6 +156,47 @@ public class MemberController {
         session.setAttribute("version", account.version());
 
         csrf(session);
+        if (!guests.isEmpty()) {
+            session.setAttribute("pendingChats", guests);
+            try {
+                migrateChats(session, account.member().id());
+            } catch (RuntimeException ex) {
+                log.warn("책갈피 이전 실패. 목록 조회 시 재시도합니다.", ex);
+            }
+        }
+    }
+
+    private void migrateChats(HttpSession session, long member) {
+        synchronized (org.springframework.web.util.WebUtils.getSessionMutex(session)) {
+            if (session.getAttribute("pendingChats") instanceof List<?> guests) {
+                history.migrate(member, guests.stream().map(ChatHistory.Guest.class::cast).toList());
+                session.removeAttribute("pendingChats");
+            }
+        }
+    }
+
+    @GetMapping("/chats")
+    public ResponseEntity<?> chats(HttpServletRequest request) {
+        long member = requireMember(request).member().id();
+        migrateChats(request.getSession(false), member);
+        return response(HttpStatus.OK, history.list(member));
+    }
+
+    @GetMapping("/chats/{id}")
+    public ResponseEntity<?> chat(@PathVariable String id, HttpServletRequest request) {
+        return response(HttpStatus.OK, history.detail(requireMember(request).member().id(), id));
+    }
+
+    @PostMapping("/chats/{id}")
+    public void renameChat(@PathVariable String id, @RequestParam String title, HttpServletRequest request) {
+        validateCsrf(request);
+        history.rename(requireMember(request).member().id(), id, title);
+    }
+
+    @DeleteMapping("/chats/{id}")
+    public void deleteChat(@PathVariable String id, HttpServletRequest request) {
+        validateCsrf(request);
+        history.delete(requireMember(request).member().id(), id);
     }
 
     // 현재 세션 정보
@@ -155,12 +234,13 @@ public class MemberController {
         @RequestParam("email") String email,
         @RequestParam("name") String name,
         @RequestParam("password") String password,
+        @RequestParam Map<String, String> values,
         HttpServletRequest request
     ) {
         validateCsrf(request);
 
         MemberAccount account =
-            members.register(email, name, password);
+            members.register(email, name, password, RunningPreferences.from(values));
 
         establishSession(request, account);
 
@@ -205,6 +285,22 @@ public class MemberController {
             HttpStatus.OK,
             Map.of("message", "로그아웃되었습니다.")
         );
+    }
+
+    @GetMapping("/preferences")
+    public ResponseEntity<?> preferences(HttpServletRequest request) {
+        long id = requireMember(request).member().id();
+        var preferences = members.preferences(id);
+        return response(HttpStatus.OK, preferences == null ? Map.of() : preferences);
+    }
+
+    @PostMapping("/preferences")
+    public ResponseEntity<?> savePreferences(@RequestParam Map<String, String> values, HttpServletRequest request) {
+        validateCsrf(request);
+        long id = requireMember(request).member().id();
+        var preferences = RunningPreferences.from(values);
+        members.savePreferences(id, preferences);
+        return response(HttpStatus.OK, preferences);
     }
 
     // 회원 정보 수정
@@ -318,6 +414,16 @@ public class MemberController {
             HttpStatus.FORBIDDEN,
             Map.of("message", e.getMessage())
         );
+    }
+
+    // 상태 코드가 지정된 예외
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<?> handleResponseStatus(
+        ResponseStatusException e
+    ) {
+        return ResponseEntity.status(e.getStatusCode())
+            .cacheControl(CacheControl.noStore())
+            .body(Map.of("message", e.getReason() != null ? e.getReason() : ""));
     }
 
     // 기타 서버 오류

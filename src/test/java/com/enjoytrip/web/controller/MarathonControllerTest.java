@@ -8,6 +8,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.LocalDate;
 import java.util.List;
+import com.enjoytrip.web.model.MarathonRecommendationCriteria;
+import com.enjoytrip.web.model.MarathonSchedule;
+import com.enjoytrip.web.model.RunningPreferences;
+import com.enjoytrip.web.service.RunnerRecommendations.Priority;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,7 +25,9 @@ import com.enjoytrip.web.model.BoardPage;
 import com.enjoytrip.web.model.BoardPost;
 import com.enjoytrip.web.model.MarathonCourse;
 import com.enjoytrip.web.model.MarathonDetail;
+import com.enjoytrip.web.model.MarathonEdition;
 import com.enjoytrip.web.model.MarathonSummary;
+import com.enjoytrip.web.model.MarathonStatusOverride;
 import com.enjoytrip.web.service.BoardService;
 import com.enjoytrip.web.service.MarathonService;
 
@@ -44,6 +50,7 @@ class MarathonControllerTest {
     @Test
     void nameSearchReturnsAllMatchingCandidates() throws Exception {
         MarathonSummary first = new MarathonSummary();
+        first.setStatusOverride(MarathonStatusOverride.POSTPONED);
         first.setMarathonId(465L);
         first.setName("2026 경주 국제 마라톤");
         MarathonSummary second = new MarathonSummary();
@@ -54,6 +61,7 @@ class MarathonControllerTest {
         mockMvc.perform(get("/api/marathons/search").param("name", "경주"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.length()").value(2))
+            .andExpect(jsonPath("$[0].status").value("POSTPONED"))
             .andExpect(jsonPath("$[0].marathonId").value(465))
             .andExpect(jsonPath("$[1].name").value(second.getName()));
     }
@@ -99,6 +107,9 @@ class MarathonControllerTest {
 
         MarathonDetail detail = new MarathonDetail();
         detail.setMarathonId(3L);
+        detail.setSeriesId("hwaseong");
+        detail.setEditionYear(2026);
+        detail.setNextEdition(new MarathonEdition(15L, "2027 화성", 2027, null, null, null));
         detail.setName("2026 화성 효 마라톤 대회");
         detail.setStartDate(LocalDate.of(2026, 5, 5));
         detail.setRegion("경기");
@@ -111,6 +122,11 @@ class MarathonControllerTest {
         mockMvc.perform(get("/api/marathons/3"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.marathonId").value(3))
+            .andExpect(jsonPath("$.seriesId").value("hwaseong"))
+            .andExpect(jsonPath("$.editionYear").value(2026))
+            .andExpect(jsonPath("$.nextEdition.marathonId").value(15))
+            .andExpect(jsonPath("$.nextEdition.year").value(2027))
+            .andExpect(jsonPath("$.previousEdition").doesNotExist())
             .andExpect(jsonPath("$.name").value("2026 화성 효 마라톤 대회"))
             .andExpect(jsonPath("$.region").value("경기"))
             .andExpect(jsonPath("$.venue").value("화성종합경기타운"))
@@ -175,5 +191,35 @@ class MarathonControllerTest {
             .andExpect(status().isNotFound());
 
         verifyNoInteractions(boardService);
+    }
+
+    @Test
+    void historyIncludesEarlierEditionsAndAnUndatedFutureRace() throws Exception {
+        when(marathonService.findEditions(3L)).thenReturn(List.of(
+                new MarathonEdition(1L, "2024 대회", 2024, LocalDate.of(2024, 3, 17), null, null),
+                new MarathonEdition(3L, "2027 대회", 2027, null, null, null)));
+        mockMvc.perform(get("/api/marathons/3/editions"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].year").value(2024))
+                .andExpect(jsonPath("$[1].marathonId").value(3))
+                .andExpect(jsonPath("$[1].year").value(2027))
+                .andExpect(jsonPath("$[1].startDate").doesNotExist());
+    }
+
+    @Test
+    void picksUseExplicitFiltersAndThreeDistinctCandidates() throws Exception {
+        mockMvc.perform(get("/api/marathons/picks").param("priority", "SCENERY")
+                .param("course", "10K").param("region", "수도권")).andExpect(status().isOk());
+        org.mockito.Mockito.verify(marathonService).personalized(
+                new MarathonRecommendationCriteria("수도권", MarathonSchedule.today().plusDays(1), null, "10K", null, null),
+                RunningPreferences.from(java.util.Map.of()), java.util.Set.of(Priority.SCENERY), 3);
+    }
+
+    @Test
+    void rejectInvalidPickOptions() throws Exception {
+        mockMvc.perform(get("/api/marathons/picks").param("priority", "INVALID")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/marathons/picks").param("priority", "BEGINNER").param("course", "INVALID"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(marathonService);
     }
 }

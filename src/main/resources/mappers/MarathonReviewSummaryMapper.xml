@@ -7,14 +7,31 @@
 <mapper namespace="com.enjoytrip.web.dao.MarathonReviewSummaryDao">
 
     <select id="findCached" resultType="com.enjoytrip.web.model.ReviewRecommendation$Cached">
-        SELECT s.marathon_id, m.name, m.region, m.start_date, s.review_hash, s.response_json
-        FROM marathon_review_summaries s JOIN marathons m ON m.id = s.marathon_id
-        <if test="ids != null">
-            WHERE s.marathon_id IN
-            <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
-        </if>
-        ORDER BY m.start_date, m.id
+        SELECT target.marathon_id, past.marathon_id AS source_id, past.edition_year AS source_year,
+               s.review_hash, s.response_json
+        FROM marathon_editions target
+        JOIN marathon_editions past ON past.series_id = target.series_id AND past.edition_year &lt; target.edition_year
+        JOIN marathons m ON m.id = past.marathon_id
+        LEFT JOIN marathon_review_summaries s ON s.marathon_id = past.marathon_id
+        WHERE COALESCE(m.end_date, m.start_date) &lt; #{today}
+          AND m.status_override NOT IN ('CANCELLED', 'POSTPONED')
+          AND EXISTS (SELECT 1 FROM board_posts b WHERE b.marathon_id = past.marathon_id
+                      AND b.content REGEXP '[^[:space:]]')
+          AND target.marathon_id IN
+          <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY target.marathon_id, past.edition_year DESC
     </select>
+
+    <select id="reviewedIds" resultType="long">
+        SELECT DISTINCT marathon_id FROM board_posts
+        WHERE marathon_id IS NOT NULL AND content REGEXP '[^[:space:]]'
+        ORDER BY marathon_id
+    </select>
+
+    <delete id="clearEmpty">
+        DELETE FROM marathon_review_summaries WHERE marathon_id = #{id}
+        AND NOT EXISTS (SELECT 1 FROM board_posts WHERE marathon_id = #{id} AND content REGEXP '[^[:space:]]')
+    </delete>
 
     <select id="findReviewTexts" resultType="com.enjoytrip.web.model.ReviewRecommendation$Content">
         SELECT marathon_id, content FROM board_posts WHERE marathon_id IN

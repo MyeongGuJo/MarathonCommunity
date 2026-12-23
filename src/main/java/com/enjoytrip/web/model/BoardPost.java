@@ -17,6 +17,7 @@ public class BoardPost {
     private String content;
     private int viewCount;
     private int commentCount;
+    private boolean verifiedParticipation;
     private Timestamp createdAt;
     private Timestamp updatedAt;
 
@@ -103,6 +104,14 @@ public class BoardPost {
         this.commentCount = commentCount;
     }
 
+    public boolean isVerifiedParticipation() {
+        return verifiedParticipation;
+    }
+
+    public void setVerifiedParticipation(boolean verifiedParticipation) {
+        this.verifiedParticipation = verifiedParticipation;
+    }
+
     public Timestamp getCreatedAt() {
         return createdAt;
     }
@@ -118,4 +127,8 @@ public class BoardPost {
     public void setUpdatedAt(Timestamp updatedAt) {
         this.updatedAt = updatedAt;
     }
+
+    private ReviewRating rating;
+    public ReviewRating getRating() { return rating; }
+    public void setRating(ReviewRating rating) { this.rating = rating; }
 }

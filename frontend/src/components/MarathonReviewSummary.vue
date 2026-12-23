@@ -2,7 +2,10 @@
 import { onMounted, ref } from 'vue'
 import { marathonReviewSummaryRequest } from '../services/api'
 
-const props = defineProps({ marathonId: { type: [Number, String], required: true } })
+const props = defineProps({
+  marathonId: { type: [Number, String], required: true },
+  year: Number,
+})
 const result = ref(null)
 const loading = ref(false)
 const failed = ref(false)
@@ -24,7 +27,7 @@ async function loadSummary() {
 
 <template>
   <div class="review-summary note">
-    <h3 class="summary-heading"><span aria-hidden="true">✦</span> AI 리뷰 요약</h3>
+    <h3 class="summary-heading"><span aria-hidden="true">✦</span> {{ year ? year + '년 ' : '' }}AI 리뷰 요약</h3>
     <div aria-live="polite">
       <p v-if="loading" class="status-text">AI가 후기를 요약하고 있어요…</p>
       <p v-else-if="failed" class="status-text">

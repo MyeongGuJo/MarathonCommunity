@@ -30,6 +30,15 @@ export async function refreshSession() {
     cache: 'no-store',
   })
   const data = await responseData(response)
+  if (data.member) {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem('runchelin:ai-chat:v2') || 'null')
+      const active = saved?.bookmarks?.find(item => item.id === saved.activeBookmarkId)
+      if (active?.lastExchange?.conversationId) authState.resumeChat = active.lastExchange.conversationId
+      sessionStorage.removeItem('runchelin:ai-chat:v2')
+      sessionStorage.removeItem('runchelin:ai-chat:v1')
+    } catch { /* Storage may be disabled. */ }
+  }
   authState.member = data.member || null
   authState.csrf = data.csrf || null
   authState.loaded = true
@@ -50,6 +59,31 @@ export async function memberRequest(path, values = {}) {
   const data = await responseData(response)
   await refreshSession()
   return data
+}
+
+export async function marathonPicksRequest(filters, signal) {
+  const params = new URLSearchParams(filters)
+  const response = await fetch('/api/marathons/picks?' + params, { signal, cache: 'no-store' })
+  return responseData(response)
+}
+
+export async function calendarRequest(id, remove = false) {
+  if (id != null && !authState.csrf) await refreshSession()
+  const path = '/api/members/me/bookmarks' + (id == null ? '' : '/' + encodeURIComponent(id))
+  const response = await fetch(path, {
+    method: id == null ? 'GET' : remove ? 'DELETE' : 'PUT',
+    headers: id == null ? {} : { 'X-CSRF-Token': authState.csrf },
+    cache: 'no-store',
+  })
+  return responseData(response)
+}
+
+export async function runningPreferencesRequest() {
+  const response = await fetch('/api/members/preferences', {
+    credentials: 'same-origin',
+    cache: 'no-store',
+  })
+  return responseData(response)
 }
 
 export async function communityRequest(path, options = {}) {
@@ -113,14 +147,15 @@ export async function marathonReviewSummaryRequest(id) {
   return data
 }
 
-export async function marathonChatRequest(message, conversationId) {
+export async function marathonChatRequest(message, conversationId, personalized = false, comparisonIds) {
   const response = await fetch('/ai/marathons/chat', {
     method: 'POST',
     credentials: 'same-origin',
     headers: {
+      ...(authState.member ? { 'X-CSRF-Token': authState.csrf } : {}),
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ message, conversationId: conversationId || undefined }),
+    body: JSON.stringify({ message, conversationId: conversationId || undefined, personalized: personalized || undefined, comparisonIds }),
   })
   const data = await responseData(response)
   if (!data || typeof data.answer !== 'string' || !data.answer.trim()) {
@@ -134,4 +169,13 @@ export async function marathonChatRequest(message, conversationId) {
     reviewCards: Array.isArray(data.reviewCards) ? data.reviewCards : [],
     reviewRecommendations: Array.isArray(data.reviewRecommendations) ? data.reviewRecommendations : null,
   }
+}
+
+export async function chatHistoryRequest(id, method = 'GET', title) {
+  const path = '/api/members/chats' + (id ? '/' + encodeURIComponent(id) : '')
+  return responseData(await fetch(path, {
+    method, cache: 'no-store',
+    headers: { 'X-CSRF-Token': authState.csrf },
+    body: title ? new URLSearchParams({ title }) : undefined,
+  }))
 }

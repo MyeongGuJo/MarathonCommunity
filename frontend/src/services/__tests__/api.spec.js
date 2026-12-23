@@ -39,6 +39,17 @@ describe('marathonChatRequest', () => {
     })
   })
 
+  it('requests personalized results without sending a client-selected member or scores', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      text: async () => JSON.stringify({ answer: '맞춤 추천' }),
+    })
+    await marathonChatRequest('추천', 'book-1', true)
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      message: '추천', conversationId: 'book-1', personalized: true,
+    })
+  })
+
   it('falls back appliedCriteria to null and recommendations to empty array', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,

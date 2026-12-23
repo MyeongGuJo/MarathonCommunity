@@ -17,8 +17,14 @@ public class MarathonReviewSummaryRepositoryImpl implements MarathonReviewSummar
     }
 
     @Override
+    public List<Long> reviewedIds() { return dao.reviewedIds(); }
+
+    @Override
+    public void clearEmpty(long id) { dao.clearEmpty(id); }
+
+    @Override
     public List<ReviewRecommendation.Cached> findCached(List<Long> ids) {
-        return dao.findCached(ids);
+        return dao.findCached(ids, com.enjoytrip.web.model.MarathonSchedule.today());
     }
 
     @Override

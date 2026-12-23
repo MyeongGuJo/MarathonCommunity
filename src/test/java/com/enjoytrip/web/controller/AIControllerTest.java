@@ -42,12 +42,18 @@ class AIControllerTest {
     @Mock
     private MarathonReviewSummaryService reviewSummary;
 
+    @Mock
+    private com.enjoytrip.web.service.MemberService members;
+
+    @Mock
+    private com.enjoytrip.web.service.ChatHistory history;
+
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(
-            new AIController(travelChatService, marathonChatService, reviewSummary)).build();
+            new AIController(travelChatService, marathonChatService, reviewSummary, members, history)).build();
     }
 
     @Test
@@ -157,5 +163,44 @@ class AIControllerTest {
                 .content("{\"message\":\"부산 여행지\"}"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.answer").value("해운대를 추천해요."));
+    }
+
+    @Test
+    void personalizedRequestsUseOnlyTheCurrentSession() throws Exception {
+        var session = new MockHttpSession();
+        var body = "{\"message\":\"추천\",\"personalized\":true}";
+        mockMvc.perform(post("/ai/marathons/chat").session(session)
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isBadRequest());
+        session.setAttribute("memberId", 7L);
+        session.setAttribute("csrf", "test");
+        session.setAttribute("version", 1L);
+        when(members.account(7L)).thenReturn(new com.enjoytrip.web.model.MemberAccount(
+                7L, "runner@example.org", "runner", "서울", "unused", 2L));
+        mockMvc.perform(post("/ai/marathons/chat").session(session).header("X-CSRF-Token","test")
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isUnauthorized());
+        org.mockito.Mockito.verifyNoInteractions(marathonChatService);
+        session.setAttribute("version", 2L);
+        var prefs = com.enjoytrip.web.model.RunningPreferences.from(java.util.Map.of("goal", "FINISH"));
+        when(members.preferences(7L)).thenReturn(prefs);
+        when(marathonChatService.personalized(prefs)).thenReturn(
+                new MarathonChatResponse("맞춤 결과", null, List.of(), null, null));
+        mockMvc.perform(post("/ai/marathons/chat").session(session).header("X-CSRF-Token","test")
+                .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.answer").value("맞춤 결과"));
+    }
+
+    @Test
+    void savedRecommendationsAndContextRoundTrip() {
+        var json = new tools.jackson.databind.ObjectMapper();
+        var race = new MarathonRecommendationCandidate();
+        race.setMarathonId(1L);
+        race.setName("서울");
+        race.setStartDate(LocalDate.of(2027, 3, 1));
+        var response = new MarathonChatResponse("추천", null, List.of(race), null, null, "room");
+        var context = com.enjoytrip.web.model.MarathonChatContext.next(null, "질문", response);
+        var restored = json.readValue(json.writeValueAsString(response), MarathonChatResponse.class);
+        var state = json.readValue(json.writeValueAsString(context), com.enjoytrip.web.model.MarathonChatContext.class);
+        org.junit.jupiter.api.Assertions.assertEquals("서울", restored.recommendations().getFirst().getName());
+        org.junit.jupiter.api.Assertions.assertEquals(1L, state.ordered().getFirst().getMarathonId());
     }
 }

@@ -10,7 +10,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 public class HomeController {
 
     @GetMapping({
-        "/", "/home", "/account", "/ai-chat",
+        "/", "/home", "/account", "/ai-chat", "/picks",
+        "/passport", "/passport/**", "/runners/**", "/signup",
         "/community", "/community/**",
         "/marathons", "/marathons/**"
     })

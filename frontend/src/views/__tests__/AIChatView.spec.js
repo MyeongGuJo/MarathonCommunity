@@ -4,6 +4,9 @@ import AIChatView from '../AIChatView.vue'
 import * as api from '../../services/api'
 
 vi.mock('../../services/api', () => ({
+  authState: { member: null },
+  runningPreferencesRequest: vi.fn(),
+  chatHistoryRequest: vi.fn().mockResolvedValue([]),
   marathonChatRequest: vi.fn(),
 }))
 
@@ -34,11 +37,27 @@ describe('AIChatView', () => {
     vi.restoreAllMocks()
   })
 
+  it('비교표의 대회를 새 대화로 한 번만 전송한다', async () => {
+    const pickComparison = { message: '세 대회 비교해 줘', ids: [7, 2, 4] }
+    window.history.replaceState({ pickComparison }, '')
+    api.marathonChatRequest.mockResolvedValueOnce({ answer: '비교 완료', recommendations: [] })
+    const wrapper = mountView()
+    await flushPromises()
+    expect(api.marathonChatRequest).toHaveBeenCalledWith(pickComparison.message, undefined, false, pickComparison.ids)
+    expect(window.history.state.pickComparison).toBeNull()
+    wrapper.unmount()
+    const restored = mountView()
+    await flushPromises()
+    expect(api.marathonChatRequest).toHaveBeenCalledTimes(1)
+    expect(restored.text()).toContain('비교 완료')
+    restored.unmount()
+  })
+
   it('sets page title, renders initial guide UI, and disables submit for blank input', async () => {
     const wrapper = mountView()
 
-    expect(document.title).toBe('런슐랭 AI 가이드')
-    expect(wrapper.find('h1').text()).toBe('런슐랭 AI 가이드')
+    expect(document.title).toBe('런슐랭 가이드')
+    expect(wrapper.find('h1').text()).toBe('런슐랭 가이드')
     expect(wrapper.find('#chat-title').text()).toBe('가이드에게 물어보기')
     expect(wrapper.find('.rg-status-pill').text()).toBe('새 대화')
 
@@ -66,6 +85,7 @@ describe('AIChatView', () => {
     api.marathonChatRequest.mockResolvedValue({
       answer: '풍경을 추천해요.', recommendations: [], appliedCriteria: { region: '경주' },
       reviewRecommendations: [{ marathonId: 248, name: '벚꽃 마라톤', reviewCount: 12,
+        sourceId: 147, sourceYear: 2025, status: 'REGISTRATION_UPCOMING',
         reasons: ['풍경이 아름다워요'], cautions: ['주차 혼잡'], unconfirmed: ['급수'] }],
     })
     const wrapper = mountView()
@@ -78,6 +98,9 @@ describe('AIChatView', () => {
     expect(card.text()).toContain('주차 혼잡')
     expect(card.text()).toContain('급수')
     expect(card.get('a').attributes('href')).toBe('/marathons/248')
+    expect(card.text()).toContain('2025년 후기 12건')
+    expect(card.text()).toContain('접수 예정')
+    expect(card.findAll('a')[1].attributes('href')).toBe('/marathons/147/reviews')
     wrapper.unmount()
   })
 
@@ -90,6 +113,22 @@ describe('AIChatView', () => {
     await wrapper.get('form.rg-composer').trigger('submit')
     await flushPromises()
     expect(wrapper.get('.rg-empty').text()).toContain('근거를 찾지 못했어요')
+    wrapper.unmount()
+  })
+
+  it.runIf(process.env.LIVE_COMPARISON)('renders the live comparison response with historical review links', async () => {
+    const { readFileSync } = await import('node:fs')
+    api.marathonChatRequest.mockResolvedValue(JSON.parse(readFileSync(process.env.LIVE_COMPARISON, 'utf8')))
+    const wrapper = mountView()
+    await wrapper.get('textarea').setValue('경주 벚꽃 마라톤과 대한경제 마라톤 비교해줘')
+    await wrapper.get('form.rg-composer').trigger('submit')
+    await flushPromises()
+    const table = wrapper.get('.rg-compare table')
+    expect(table.findAll('thead a').map(a => a.attributes('href'))).toEqual(['/marathons/568', '/marathons/249'])
+    expect(table.findAll('.rg-detail-link').map(a => a.attributes('href'))).toEqual(['/marathons/248/reviews', '/marathons/249/reviews'])
+    expect(table.get('.rg-compare-count').text()).toContain('2026년 16건')
+    expect(table.get('.rg-compare-count').text()).toContain('9건')
+    expect(table.text()).toContain('60,000원')
     wrapper.unmount()
   })
 
@@ -355,25 +394,29 @@ describe('AIChatView', () => {
     await wrapper.find('form.rg-composer').trigger('submit')
     await flushPromises()
 
-    expect(wrapper.findAll('.rg-bookmark-tab')).toHaveLength(1)
+    expect(wrapper.findAll('.rg-entry')).toHaveLength(1)
     expect(wrapper.find('.rg-bookmark-title').text()).toBe('부산')
 
-    // Open new page and create second bookmark (Jeju)
+    expect(wrapper.text()).not.toContain('어떤 대회가 궁금하세요?')
+    expect(wrapper.find('.rg-personal, .rg-examples').exists()).toBe(false)
     await wrapper.find('.rg-bookmark-new').trigger('click')
+    expect(wrapper.text()).toContain('어떤 대회가 궁금하세요?')
+    expect(wrapper.find('.rg-personal').exists()).toBe(true)
+    expect(wrapper.find('.rg-examples').exists()).toBe(true)
     expect(wrapper.find('.rg-status-pill').text()).toBe('새 대화')
 
     await wrapper.find('textarea').setValue('제주 마라톤')
     await wrapper.find('form.rg-composer').trigger('submit')
     await flushPromises()
 
-    const tabs = wrapper.findAll('.rg-bookmark-tab')
+    const entries = wrapper.findAll('.rg-entry')
     expect(api.marathonChatRequest).toHaveBeenNthCalledWith(2, '제주 마라톤', undefined)
-    expect(tabs).toHaveLength(2)
-    expect(tabs[0].find('.rg-bookmark-title').text()).toBe('제주')
-    expect(tabs[1].find('.rg-bookmark-title').text()).toBe('부산')
+    expect(entries).toHaveLength(2)
+    expect(entries[0].find('button').text()).toBe('제주')
+    expect(entries[1].find('button').text()).toBe('부산')
 
     // Switch back to Busan bookmark
-    await tabs[1].find('.rg-bookmark-btn').trigger('click')
+    await entries[1].find('button').trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('부산 마라톤')
     expect(wrapper.text()).toContain('부산 추천 답변')
@@ -383,7 +426,7 @@ describe('AIChatView', () => {
     const remounted = mountView()
     await flushPromises()
 
-    expect(remounted.findAll('.rg-bookmark-tab')).toHaveLength(2)
+    expect(remounted.findAll('.rg-entry')).toHaveLength(2)
     expect(remounted.text()).toContain('부산 마라톤')
     expect(remounted.text()).toContain('부산 추천 답변')
 
@@ -396,8 +439,73 @@ describe('AIChatView', () => {
     expect(api.marathonChatRequest).toHaveBeenLastCalledWith('첫 번째 후기 알려줘', 'busan')
 
     // Remove active bookmark
-    await remounted.findAll('.rg-bookmark-tab')[1].find('.rg-bookmark-close').trigger('click')
-    expect(remounted.findAll('.rg-bookmark-tab')).toHaveLength(1)
+    await remounted.get('.rg-bookmark-new').trigger('click')
+    expect(remounted.findAll('.rg-entry')).toHaveLength(2)
     expect(remounted.find('.rg-status-pill').text()).toBe('새 대화')
   })
+})
+
+it('uses the signed-in profile and identifies the actual source of a course rating', async () => {
+  api.chatHistoryRequest.mockResolvedValue([])
+  api.authState.member = { id: 42 }
+  api.runningPreferencesRequest.mockResolvedValue({ courseType: '10K', scenery: true })
+  api.marathonChatRequest.mockResolvedValue({
+    conversationId: 'test-room',
+    answer: '이전 대회의 풍경 평가를 확인했어요.',
+    recommendations: [{
+      marathonId: 535, name: '내년 대회', courseType: '10K', status: 'REGISTRATION_UPCOMING',
+      match: { reasons: ['경관 평가 우선'], rating: {
+        sourceId: 257, year: 2026, courseType: '10K', ratingCount: 3,
+        beginner: 4, personalBest: 4.3, scenery: 4.7,
+      } },
+    }],
+  })
+  const wrapper = mountView()
+  await flushPromises()
+  await wrapper.get('.rg-personal button').trigger('click')
+  await flushPromises()
+  expect(api.marathonChatRequest).toHaveBeenCalledWith(expect.any(String), undefined, true)
+  expect(wrapper.get('.rg-match a').attributes('href')).toBe('/marathons/257/reviews')
+  expect(wrapper.get('.rg-match').text()).toContain('2026년 10K')
+  expect(wrapper.text()).toContain('4.7')
+  expect(wrapper.text()).toContain('접수 예정')
+  wrapper.unmount()
+  api.authState.member = null
+})
+
+it('opens saved history, starts a new chat without deletion and reopens it', async () => {
+  api.authState.member = { id: 42 }
+  api.runningPreferencesRequest.mockResolvedValue({})
+  api.chatHistoryRequest.mockResolvedValueOnce(['서울', '경주', '제주', '부산'].map((title, i) => ({ id: 'r' + (i + 1), title, updatedAt: Date.now() })))
+    .mockResolvedValue({
+      turns: [{ question: '어디서 뛰지?', answer: '저장된 답변' }],
+      response: { conversationId: 'r1', answer: '저장된 답변', recommendations: [] },
+    })
+  const wrapper = mountView()
+  try {
+    await flushPromises()
+    expect(wrapper.text()).toContain('저장된 답변')
+    await wrapper.get('.rg-bookmark-new').trigger('click')
+    expect(wrapper.get('.rg-bookmark-title').text()).toBe('새 대화')
+    expect(wrapper.get('summary').text()).toMatch(/^4\s/)
+    const menu = wrapper.get('details').element
+    menu.open = true
+    document.body.click()
+    expect(menu.open).toBe(false)
+    await wrapper.get('summary').trigger('click')
+    await wrapper.findAll('.rg-entry')[3].get('button').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.rg-bookmark-title').text()).toBe('부산')
+    expect(wrapper.get('details').element.open).toBe(false)
+    expect(api.chatHistoryRequest).toHaveBeenLastCalledWith('r4')
+    await wrapper.get('summary').trigger('click')
+    await wrapper.get('.rg-entry button').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('저장된 답변')
+    expect(api.chatHistoryRequest).toHaveBeenLastCalledWith('r1')
+    expect(wrapper.get('.rg-bookmark-title').text()).toBe('서울')
+  } finally {
+    wrapper.unmount()
+    api.authState.member = null
+  }
 })

@@ -1,6 +1,13 @@
 package com.enjoytrip.web.controller;
 
 import java.util.List;
+import java.util.Set;
+
+import com.enjoytrip.web.model.MarathonRecommendationCandidate;
+import com.enjoytrip.web.model.MarathonRecommendationCriteria;
+import com.enjoytrip.web.model.MarathonSchedule;
+import com.enjoytrip.web.model.RunningPreferences;
+import com.enjoytrip.web.service.RunnerRecommendations.Priority;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,6 +19,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.enjoytrip.web.model.BoardPage;
 import com.enjoytrip.web.model.MarathonDetail;
+import com.enjoytrip.web.model.MarathonEdition;
 import com.enjoytrip.web.model.MarathonSummary;
 import com.enjoytrip.web.service.BoardService;
 import com.enjoytrip.web.service.MarathonService;
@@ -27,6 +35,21 @@ public class MarathonController {
     public MarathonController(MarathonService marathonService, BoardService boardService) {
         this.marathonService = marathonService;
         this.boardService = boardService;
+    }
+
+    @GetMapping("/picks")
+    public List<MarathonRecommendationCandidate> picks(
+            @RequestParam("priority") Priority priority,
+            @RequestParam(value = "region", required = false) String region,
+            @RequestParam(value = "course", required = false) String course) {
+        MarathonRecommendationCriteria criteria;
+        try {
+            criteria = new MarathonRecommendationCriteria(region, MarathonSchedule.today().plusDays(1),
+                    null, course, null, null);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
+        return marathonService.personalized(criteria, RunningPreferences.from(java.util.Map.of()), Set.of(priority), 3);
     }
 
     @GetMapping("/options")
@@ -57,5 +80,10 @@ public class MarathonController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "마라톤 대회를 찾을 수 없습니다.");
         }
         return boardService.findMarathonReviews(id, page);
+    }
+
+    @GetMapping("/{id}/editions")
+    public List<MarathonEdition> editions(@PathVariable("id") long id) {
+        return marathonService.findEditions(id);
     }
 }

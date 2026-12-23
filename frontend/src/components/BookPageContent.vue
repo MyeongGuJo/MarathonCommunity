@@ -1,5 +1,6 @@
 <script setup>
 import { RouterLink } from 'vue-router'
+import QuickCalendar from './QuickCalendar.vue'
 import CoastIllustration from './CoastIllustration.vue'
 
 const COURSE_ORDER = ['FULL', 'HALF', '10K', '5K', 'ETC']
@@ -111,7 +112,7 @@ function formatCourseLabels(courseTypes) {
         :is="isStatic ? 'div' : RouterLink"
         :to="isStatic ? undefined : featuredRace ? `/marathons/${featuredRace.marathonId}` : '/ai-chat'"
         class="illustration cover-illustration"
-        :aria-label="featuredRace ? `${featuredRace.name} 보기` : 'AI 대회 추천 보기'"
+        :aria-label="featuredRace ? `${featuredRace.name} 보기` : '런슐랭 가이드 보기'"
       >
         <CoastIllustration />
       </component>
@@ -150,7 +151,7 @@ function formatCourseLabels(courseTypes) {
     <!-- Identical Header Height on Both Pages -->
     <header class="page-head">
       <div class="page-title-group">
-        <h2 class="page-title">마라톤 대회 색인</h2>
+        <h2 class="page-title">마라톤 대회 목록</h2>
         <span class="page-count">({{ totalCount.toLocaleString('ko-KR') }})</span>
       </div>
       <span class="page-range">{{ rangeLabel }}</span>
@@ -158,7 +159,7 @@ function formatCourseLabels(courseTypes) {
 
     <!-- Page Body -->
     <div v-if="loading && side === 'right'" class="page-state-box">
-      대회 색인을 펼치고 있습니다.
+      대회 목록을 불러오고 있어요.
     </div>
     <div v-else-if="errorMessage && side === 'right'" class="page-state-box">
       <p>{{ errorMessage }}</p>
@@ -181,43 +182,45 @@ function formatCourseLabels(courseTypes) {
       </button>
     </div>
     <div v-else-if="races.length > 0" class="race-grid-5">
-      <component
-        :is="isStatic ? 'div' : RouterLink"
-        v-for="race in races"
-        :key="race.marathonId"
-        class="race-slot"
-        :to="isStatic ? undefined : `/marathons/${race.marathonId}`"
-      >
-        <div class="slot-date" aria-hidden="true">
-          <span class="slot-month">{{ splitDateParts(race.eventDate).month }}</span>
-          <span class="slot-day">{{ splitDateParts(race.eventDate).day }}</span>
-        </div>
+      <div v-for="race in races" :key="race.marathonId" class="race-row">
+        <component
+          :is="isStatic ? 'div' : RouterLink"
+          class="race-slot"
+          :to="isStatic ? undefined : `/marathons/${race.marathonId}`"
+        >
+          <div class="slot-date" aria-hidden="true">
+            <span class="slot-month">{{ splitDateParts(race.eventDate).month }}</span>
+            <span class="slot-day">{{ splitDateParts(race.eventDate).day }}</span>
+          </div>
 
-        <div class="slot-divider" aria-hidden="true" />
+          <div class="slot-divider" aria-hidden="true" />
 
-        <div class="slot-info">
-          <strong class="slot-name" :title="race.name">{{ race.name }}</strong>
-          <small class="slot-meta">
-            <span class="meta-region">{{ extractRegion(race.location) || race.location || '지역 미정' }}</span>
-            <template v-if="formatCourseLabels(race.courseTypes).length > 0">
-              <span class="meta-dot" aria-hidden="true">·</span>
-              <span class="meta-courses">
-                <span
-                  v-for="course in formatCourseLabels(race.courseTypes)"
-                  :key="course"
-                  class="meta-course-item"
-                >{{ course }}</span>
-              </span>
-            </template>
-          </small>
-        </div>
+          <div class="slot-info">
+            <strong class="slot-name" :title="race.name">{{ race.name }}</strong>
+            <small class="slot-meta">
+              <span v-if="race.badge" class="slot-status" :class="race.badge.key">{{ race.badge.label }}</span>
+              <span class="meta-region">{{ extractRegion(race.location) || race.location || '지역 미정' }}</span>
+              <template v-if="formatCourseLabels(race.courseTypes).length > 0">
+                <span class="meta-dot" aria-hidden="true">·</span>
+                <span class="meta-courses">
+                  <span
+                    v-for="course in formatCourseLabels(race.courseTypes)"
+                    :key="course"
+                    class="meta-course-item"
+                  >{{ course }}</span>
+                </span>
+              </template>
+            </small>
+          </div>
 
-        <span class="slot-arrow" aria-hidden="true">↗</span>
-      </component>
+          <span class="slot-arrow" aria-hidden="true">↗</span>
+        </component>
+        <QuickCalendar v-if="!isStatic" :id="race.marathonId" :name="race.name" />
+      </div>
     </div>
     <div v-else class="page-end-sheet">
       <span class="end-fleuron" aria-hidden="true">❦</span>
-      <strong>이 색인의 마지막 장입니다</strong>
+      <strong>마지막 장까지 다 보셨어요</strong>
       <p>하단 AI 가이드에게 원하는 조건의 대회를 추천받아 보세요.</p>
     </div>
   </section>
@@ -229,16 +232,6 @@ function formatCourseLabels(courseTypes) {
   height: 100%;
   position: relative;
   overflow: hidden;
-}
-
-.home-cover-frame {
-  height: 100%;
-  padding: 20px 5%;
-  gap: 10px;
-}
-
-.cover-illustration {
-  max-height: 255px;
 }
 
 .cover-race-link {
@@ -381,12 +374,13 @@ function formatCourseLabels(courseTypes) {
   grid-template-rows: repeat(5, minmax(0, 1fr));
 }
 
+.race-row { display: flex; min-width: 0; border-bottom: 1px solid var(--line); }
 .race-slot {
+  flex: 1;
   display: flex;
   align-items: center;
   gap: 16px;
   padding: 0 6px;
-  border-bottom: 1px solid var(--line);
   min-width: 0;
   transition:
     background-color 0.16s ease,
@@ -450,6 +444,18 @@ a.race-slot:hover {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.slot-status {
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted, #705d46);
+  border-right: 1px solid #b8a686;
+  padding-right: 6px;
+}
+.slot-status.open, .slot-status.race { color: #285447; }
+.slot-status.urgent, .slot-status.cancelled { color: var(--red); }
+.slot-status.upcoming { color: #795114; }
 
 .slot-meta {
   display: flex;

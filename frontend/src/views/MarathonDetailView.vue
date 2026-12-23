@@ -1,8 +1,14 @@
 <script setup>
+import { statusDisplay, useTodayKst } from '../services/raceStatus'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import MarathonCourseMap from '../components/MarathonCourseMap.vue'
+import EditionReviewCard from '../components/EditionReviewCard.vue'
 import MarathonReviewSummary from '../components/MarathonReviewSummary.vue'
+import CalendarButton from '../components/CalendarButton.vue'
+import MarathonVerificationBox from '../components/MarathonVerificationBox.vue'
+import VerifiedBadge from '../components/VerifiedBadge.vue'
+import AuthorVerificationLink from '../components/AuthorVerificationLink.vue'
 import { marathonDetailRequest, marathonReviewsRequest } from '../services/api'
 import {
   fetchPublishedCourseGeoJson,
@@ -10,9 +16,31 @@ import {
   matchPublishedCourse,
 } from '../services/publishedCourses'
 
+import { reviewTarget, reviewWriteRoute } from '../services/reviewRating'
+
 const route = useRoute()
 
 const marathon = ref(null)
+const editionTimeline = computed(() => {
+  const race = marathon.value
+  if (!race?.editionYear) return []
+  const editions = race.editions ?? [
+    race.previousEdition,
+    { marathonId: race.marathonId, year: race.editionYear },
+    race.nextEdition,
+  ]
+  return editions.filter(Boolean).sort((a, b) => a.year - b.year)
+})
+function revealCurrentYear(node) {
+  if (!node) return
+  const timeline = node.parentElement
+  if (timeline.scrollWidth > timeline.clientWidth) {
+    timeline.scrollLeft = node.offsetLeft - (timeline.clientWidth - node.offsetWidth) / 2
+  }
+}
+
+const finished = computed(() => marathon.value?.status === 'FINISHED')
+const target = computed(() => reviewTarget(marathon.value))
 const selectedCourseId = ref(null)
 const loading = ref(true)
 const notFound = ref(false)
@@ -32,13 +60,8 @@ const reviewsLoading = ref(false)
 const reviewsError = ref('')
 let reviewRequestSeq = 0
 
-function todayIsoDate() {
-  const now = new Date()
-  const year = now.getFullYear()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
+const today = useTodayKst()
+const status = computed(() => statusDisplay(marathon.value?.status))
 
 function parseIsoDate(value) {
   if (!value || typeof value !== 'string') return null
@@ -79,6 +102,7 @@ function isExternalHttpUrl(value) {
 }
 
 const raceYear = computed(() => {
+  if (marathon.value?.editionYear) return String(marathon.value.editionYear)
   const start = marathon.value?.startDate
   if (!start || typeof start !== 'string') return ''
   const match = start.match(/^(\d{4})/)
@@ -98,12 +122,6 @@ const displayTitle = computed(() => {
     return name.slice(raceYear.value.length + 1).trim()
   }
   return name
-})
-
-const isRaceEnded = computed(() => {
-  const referenceDate = marathon.value?.endDate || marathon.value?.startDate
-  if (!referenceDate) return false
-  return referenceDate < todayIsoDate()
 })
 
 const runningMeta = computed(() => {
@@ -140,28 +158,12 @@ const registrationInfo = computed(() => {
   if (!item) return { label: '', period: '', statusClass: '' }
   const start = item.regStartDate
   const end = item.regEndDate
-  const today = todayIsoDate()
-
-  if (!start && !end) {
-    return {
-      label: isRaceEnded.value ? '접수 마감' : '접수 일정 미등록',
-      period: '',
-      statusClass: isRaceEnded.value ? 'closed' : 'unknown',
-    }
-  }
-
   let period = ''
   if (start && end) period = `${formatShortDate(start)} ~ ${formatShortDate(end)}`
   else if (start) period = `${formatShortDate(start)}부터`
-  else period = `${formatShortDate(end)}까지`
+  else if (end) period = `${formatShortDate(end)}까지`
 
-  if (isRaceEnded.value || (end && today > end)) {
-    return { label: '접수 마감', period, statusClass: 'closed' }
-  }
-  if (start && today < start) {
-    return { label: '접수 예정', period, statusClass: 'upcoming' }
-  }
-  return { label: '접수 중', period, statusClass: 'open' }
+  return { label: status.value.registration, period, statusClass: status.value.key }
 })
 
 const hostSummary = computed(() => {
@@ -336,7 +338,10 @@ async function loadMarathonReviews(marathonId) {
   }
 }
 
+let detailSeq = 0
 async function loadMarathon() {
+  const seq = ++detailSeq
+  reviewRequestSeq++
   const rawId = String(route.params.id || '').trim()
   loading.value = true
   notFound.value = false
@@ -359,12 +364,15 @@ async function loadMarathon() {
       marathonDetailRequest(rawId),
       loadPublishedCourseCatalog(),
     ])
+    if (seq !== detailSeq) return
     publishedCatalog.value = catalog
     marathon.value = data
-    selectedCourseId.value = data.courses?.[0]?.courseId ?? null
+    const requested = data.courses?.find(course => String(course.courseId) === route.query?.courseId)
+    selectedCourseId.value = requested?.courseId ?? data.courses?.[0]?.courseId ?? null
     document.title = `${data.name} · 런슐랭`
-    loadMarathonReviews(data.marathonId)
+    if (finished.value) loadMarathonReviews(data.marathonId)
   } catch (error) {
+    if (seq !== detailSeq) return
     if (error.status === 404) {
       notFound.value = true
       document.title = '대회를 찾을 수 없습니다 · 런슐랭'
@@ -373,13 +381,15 @@ async function loadMarathon() {
       document.title = '대회 조회 오류 · 런슐랭'
     }
   } finally {
-    loading.value = false
+    if (seq === detailSeq) loading.value = false
   }
 }
 
-watch(() => route.params.id, loadMarathon, { immediate: true })
+watch([() => route.params.id, today], loadMarathon, { immediate: true })
 
 onBeforeUnmount(() => {
+  detailSeq++
+  reviewRequestSeq++
   document.title = previousTitle
 })
 </script>
@@ -400,7 +410,7 @@ onBeforeUnmount(() => {
     <h2>찾으시는 마라톤 대회가 없습니다</h2>
     <p>대회 번호가 잘못되었거나 아직 등록되지 않은 대회입니다.</p>
     <div class="buttons" style="justify-content: center">
-      <RouterLink class="btn primary" to="/">대회 색인으로</RouterLink>
+      <RouterLink class="btn primary" to="/">대회 목록으로</RouterLink>
       <RouterLink class="btn" to="/community">여행기 보기</RouterLink>
     </div>
   </div>
@@ -419,10 +429,24 @@ onBeforeUnmount(() => {
     <section aria-labelledby="race-title">
       <div class="row">
         <div class="kicker">{{ raceDateKicker }}</div>
-        <span v-if="isRaceEnded" class="ended-badge">대회 종료</span>
+        <span class="race-badge" :class="status.key">{{ status.label }}</span>
       </div>
 
       <h1 id="race-title">{{ displayTitle }}</h1>
+      <CalendarButton :id="marathon.marathonId" />
+      <nav v-if="editionTimeline.length > 1" class="edition-timeline" aria-label="연도별 대회 상세">
+        <template v-for="(edition, index) in editionTimeline" :key="edition.marathonId">
+          <span v-if="index" class="year-line" aria-hidden="true"></span>
+          <span v-if="edition.year === marathon.editionYear" class="year" aria-current="page"
+            :aria-label="`${edition.year}년`" :ref="revealCurrentYear">
+            {{ edition.year }}
+          </span>
+          <RouterLink v-else class="year" :to="`/marathons/${edition.marathonId}`"
+            :aria-label="`${edition.year}년 대회 상세`">
+            {{ edition.year }}
+          </RouterLink>
+        </template>
+      </nav>
       <p v-if="marathon.description" class="race-desc">{{ marathon.description }}</p>
 
       <div class="line">
@@ -484,12 +508,19 @@ onBeforeUnmount(() => {
         </a>
       </p>
 
+      <MarathonVerificationBox
+        v-if="finished"
+        :marathon-id="marathon.marathonId"
+        :marathon-name="marathon.name"
+      />
+
       <div class="buttons">
         <RouterLink
+          v-if="target"
           class="btn primary"
-          :to="{ path: '/community/write', query: { marathonId: String(marathon.marathonId) } }"
+          :to="reviewWriteRoute(target)"
         >
-          리뷰 쓰기
+          {{ finished ? '리뷰 쓰기' : '지난 대회 리뷰 쓰러가기' }}
         </RouterLink>
         <RouterLink class="btn" to="/ai-chat">다른 대회 찾기</RouterLink>
         <a
@@ -539,38 +570,60 @@ onBeforeUnmount(() => {
       </div>
       <small class="map-footnote">{{ courseFootnote }}</small>
 
-      <div class="row review-heading">
-        <h2>뛰어본 사람들</h2>
-        <RouterLink :to="`/marathons/${marathon.marathonId}/reviews`">
-          전체 리뷰 ({{ reviewsTotalCount.toLocaleString('ko-KR') }}) ↗
-        </RouterLink>
-      </div>
-
-      <p v-if="reviewsLoading" class="review-note">이 대회의 러너 리뷰를 불러오고 있습니다.</p>
-      <div v-else-if="reviewsError" class="note">
-        <p>{{ reviewsError }}</p>
-        <button type="button" class="btn" @click="loadMarathonReviews(marathon.marathonId)">다시 시도</button>
-      </div>
-      <MarathonReviewSummary
-        v-else-if="reviewsTotalCount >= AI_SUMMARY_MIN_REVIEWS"
-        :key="marathon.marathonId"
-        :marathon-id="marathon.marathonId"
+      <EditionReviewCard
+        v-if="!finished && marathon.previousFinishedEdition"
+        :key="marathon.previousFinishedEdition.marathonId"
+        :edition="marathon.previousFinishedEdition"
+        :stats="marathon.previousReviewStats || []"
+        :course="selectedCourse?.courseType"
       />
-      <div v-else-if="previewReviews.length > 0" class="review-preview-list">
-        <RouterLink
-          v-for="review in previewReviews"
-          :key="review.postId"
-          class="line"
-          :to="`/community/posts/${review.postId}`"
-        >
-          <div>
-            <strong>{{ review.title }}</strong>
-            <small>{{ review.region }} · {{ review.authorName }}</small>
-          </div>
-          ↗
-        </RouterLink>
-      </div>
-      <p v-else class="review-note">아직 등록된 리뷰가 없어요. 첫 후기를 남겨보세요.</p>
+      <p v-else-if="!finished" class="review-note">
+        아직 종료된 이전 대회가 없어요. 이번 대회가 끝나면 리뷰를 남길 수 있어요.
+      </p>
+      <template v-if="finished">
+        <div class="row review-heading">
+          <h2>뛰어본 사람들</h2>
+          <RouterLink :to="`/marathons/${marathon.marathonId}/reviews`">
+            전체 리뷰 ({{ reviewsTotalCount.toLocaleString('ko-KR') }}) ↗
+          </RouterLink>
+        </div>
+
+        <EditionReviewCard
+          v-if="marathon.reviewStats?.some(row => row.ratingCount)"
+          :edition="{ marathonId: marathon.marathonId, year: marathon.editionYear }"
+          :stats="marathon.reviewStats"
+          :course="selectedCourse?.courseType"
+          current
+        />
+        <p v-if="reviewsLoading" class="review-note">이 대회의 러너 리뷰를 불러오고 있습니다.</p>
+        <div v-else-if="reviewsError" class="note">
+          <p>{{ reviewsError }}</p>
+          <button type="button" class="btn" @click="loadMarathonReviews(marathon.marathonId)">다시 시도</button>
+        </div>
+        <MarathonReviewSummary
+          v-else-if="reviewsTotalCount >= AI_SUMMARY_MIN_REVIEWS"
+          :key="marathon.marathonId"
+          :marathon-id="marathon.marathonId"
+        />
+        <div v-else-if="previewReviews.length > 0" class="review-preview-list">
+          <RouterLink
+            v-for="review in previewReviews"
+            :key="review.postId"
+            class="line"
+            :to="`/community/posts/${review.postId}`"
+          >
+            <div>
+              <strong>
+                {{ review.title }}
+                <VerifiedBadge v-if="review.verifiedParticipation" />
+              </strong>
+              <small>{{ review.region }} · <AuthorVerificationLink :member-id="review.memberId" :author-name="review.authorName" /></small>
+            </div>
+            ↗
+          </RouterLink>
+        </div>
+        <p v-else class="review-note">아직 등록된 리뷰가 없어요. 첫 후기를 남겨보세요.</p>
+      </template>
     </section>
   </div>
 </template>
@@ -580,7 +633,76 @@ onBeforeUnmount(() => {
   margin-bottom: 16px;
 }
 
-.ended-badge {
+.edition-timeline {
+  position: relative;
+  display: flex;
+  margin: 10px 0 12px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.year-line {
+  flex: 1 0 0;
+  height: 1px;
+  margin-top: 12px;
+  background: #ac926a;
+}
+
+.year {
+  position: relative;
+  flex: 0 0 clamp(48px, 12vw, 58px);
+  min-height: 46px;
+  padding-top: 22px;
+  text-align: center;
+  color: #554836;
+  font: 16px/1.3 Georgia, var(--serif);
+  font-variant-numeric: lining-nums tabular-nums;
+  text-decoration: none;
+}
+
+.year::before {
+  content: '';
+  position: absolute;
+  top: 12px;
+  inset-inline: 0;
+  height: 1px;
+  background: #ac926a;
+}
+
+.year:first-child::before { left: 50%; }
+.year:last-child::before { right: 50%; }
+
+.year::after {
+  content: '';
+  position: absolute;
+  box-sizing: border-box;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 9px;
+  height: 9px;
+  border: 1px solid #8d7350;
+  border-radius: 50%;
+  background: var(--paper);
+}
+
+.year[aria-current], a.year:hover, a.year:focus-visible { color: var(--red); }
+.year[aria-current] { font-weight: 700; }
+.year[aria-current]::after {
+  background: var(--red);
+  border-color: var(--red);
+  box-shadow: 0 0 0 3px var(--paper), 0 0 0 4px var(--red);
+}
+
+a.year:hover::after, a.year:focus-visible::after {
+  background: var(--red);
+  border-color: var(--red);
+}
+a.year:focus-visible { outline-offset: -2px; }
+
+.race-badge.open, .race-badge.race { color: #285447; border-color: currentColor; }
+.race-badge.unknown, .race-badge.closed { color: #705d46; border-color: currentColor; }
+.race-badge {
   border: 1px solid var(--red);
   color: var(--red);
   padding: 3px 9px;

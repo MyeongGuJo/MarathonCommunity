@@ -1,13 +1,28 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import { marathonChatRequest } from '../services/api'
+import QuickCalendar from '../components/QuickCalendar.vue'
+import { authState, chatHistoryRequest, marathonChatRequest, runningPreferencesRequest } from '../services/api'
+import { statusDisplay } from '../services/raceStatus'
+import { courseNames, ratingFields } from '../services/reviewRating'
 import { renderMarkdown } from '../services/markdown'
 
 const MAX_LENGTH = 500
 const MAX_BOOKMARKS = 8
 const PAGE_TITLE = '런슐랭 가이드'
+const memberId = authState.member?.id
 const STORAGE_KEY = 'runchelin:ai-chat:v2'
+const profile = ref(null)
+const profileFailed = ref(false)
+const personalQuestion = '내 러닝 취향과 지난 대회 평가로 추천해줘'
+const profileLabel = computed(() => {
+  const p = profile.value
+  if (!p) return ''
+  const experience = { NEW: '러닝 입문', UNDER_YEAR: '1년 미만', ONE_TO_THREE: '1~3년', THREE_PLUS: '3년 이상' }[p.experience]
+  const goal = { FINISH: '완주하기', RECORD: '기록 도전', TRAVEL: '달리는 여행' }[p.goal]
+  return [experience, p.preferredRegion || '전국', courseNames[p.courseType], goal,
+    ...ratingFields.filter(f => p[f.key]).map(f => f.label)].filter(Boolean).join(' · ')
+})
 const LEGACY_STORAGE_KEY = 'runchelin:ai-chat:v1'
 
 const exampleQuestions = [
@@ -131,6 +146,7 @@ const resultTitle = computed(() => {
   if (comparing.value) return '대회 비교'
   if (showingPicks.value) return '후기 기반 추천'
   if (showingReviews.value) return 'AI 리뷰 요약'
+  if (recommendations.value[0]?.match) return '내 취향 추천'
   if (recommendations.value.length || appliedCriteria.value) return '추천 대회'
   return lastExchange.value ? '대화 이어가기' : '가이드 이용법'
 })
@@ -159,6 +175,7 @@ const resultSubtitle = computed(() => {
   if (comparing.value) return '개최 정보 · 종목별 참가비 · 러너 후기'
   if (showingPicks.value) return formatAppliedCriteria(appliedCriteria.value) || '참가 후기가 분석된 대회 기준'
   if (showingReviews.value) return '러너들이 남긴 참가 후기'
+  if (recommendations.value[0]?.match) return '선호 지역·거리와 지난 회차 평가를 반영했어요.'
   if (appliedCriteria.value) {
     return formatAppliedCriteria(appliedCriteria.value) || '요청하신 조건에 맞는 대회'
   }
@@ -168,8 +185,8 @@ const resultSubtitle = computed(() => {
 
 function cardTag(item, index) {
   const prefix = index === 0 ? '가이드 추천' : ''
-  if (isCourseMode.value) {
-    const label = item.courseName || formatCourseType(item.courseType) || '코스'
+  if (isCourseMode.value || item.match) {
+    const label = item.courseName || formatCourseType(item.courseType) || '종목 미정'
     return prefix ? `${prefix} · ${label}` : label
   }
   return prefix || '추천 대회'
@@ -185,7 +202,7 @@ function cardMeta(item) {
 
 function shouldShowCardPrice(item) {
   if (item.price === null || item.price === undefined) return false
-  return isCourseMode.value || hasPriceFilter.value
+  return !!item.match || isCourseMode.value || hasPriceFilter.value
 }
 
 function makeBookmarkTitle(exchange, fallbackQuestion) {
@@ -241,7 +258,7 @@ function syncActiveBookmarkSnapshot() {
         recommendations: [...lastExchange.value.recommendations],
       }
     : null
-  target.title = makeBookmarkTitle(target.lastExchange, target.messages[0]?.text)
+  if (!memberId) target.title = makeBookmarkTitle(target.lastExchange, target.messages[0]?.text)
 }
 
 function ensureActiveBookmark(firstQuestion) {
@@ -249,10 +266,10 @@ function ensureActiveBookmark(firstQuestion) {
     syncActiveBookmarkSnapshot()
     return
   }
-  const id = `bm-${Date.now()}-${nextBookmarkSeq++}`
+  const id = memberId ? lastExchange.value.conversationId : `bm-${Date.now()}-${nextBookmarkSeq++}`
   const created = {
     id,
-    title: makeBookmarkTitle(lastExchange.value, firstQuestion),
+    title: memberId ? [...firstQuestion].slice(0, 20).join("") : makeBookmarkTitle(lastExchange.value, firstQuestion),
     messages: messages.value.map((msg) => ({ ...msg })),
     lastExchange: lastExchange.value
       ? {
@@ -261,7 +278,8 @@ function ensureActiveBookmark(firstQuestion) {
         }
       : null,
   }
-  bookmarks.value = [created, ...bookmarks.value].slice(0, MAX_BOOKMARKS)
+  bookmarks.value = [created, ...bookmarks.value]
+  if (!memberId) bookmarks.value = bookmarks.value.slice(0, MAX_BOOKMARKS)
   activeBookmarkId.value = id
 }
 
@@ -318,6 +336,7 @@ function restoreConversation() {
     }
 
     // Migrate legacy v1 session data if present
+    if (memberId) return
     const rawV1 = window.sessionStorage.getItem(LEGACY_STORAGE_KEY)
     if (!rawV1) return
     const legacy = JSON.parse(rawV1)
@@ -346,6 +365,7 @@ function restoreConversation() {
 }
 
 function persistConversation() {
+  if (authState.member) return
   try {
     if (bookmarks.value.length === 0 && !question.value) {
       window.sessionStorage.removeItem(STORAGE_KEY)
@@ -364,18 +384,82 @@ function persistConversation() {
   }
 }
 
-restoreConversation()
+const menu = ref(null)
 
-watch([bookmarks, activeBookmarkId, question], persistConversation, { deep: true })
+function closeMenuOnOutsideClick(event) {
+  if (menu.value?.open && !menu.value.contains(event.target)) {
+    menu.value.open = false
+  }
+}
+const activeBookmark = computed(() => bookmarks.value.find(item => item.id === activeBookmarkId.value))
 
+function groupLabel(time) {
+  if (!time) return '이번 세션'
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  if (time >= today.getTime()) return '오늘'
+  today.setDate(today.getDate() - 1)
+  if (time >= today.getTime()) return '어제'
+  return new Date(time).toLocaleDateString('ko-KR')
+}
+
+async function editRoom(item, remove) {
+  if (pending.value) return
+  const title = remove ? null : window.prompt('책갈피 이름을 입력하세요 (최대 80자)', item.title)?.trim()
+  if (remove ? !window.confirm('이 대화를 영구 삭제할까요?') : !title || title === item.title) return
+  if (title?.length > 80) return window.alert('80자 이하로 입력해 주세요.')
+  pending.value = true
+  try {
+    await chatHistoryRequest(item.id, remove ? 'DELETE' : 'POST', title)
+    if (remove) {
+      bookmarks.value = bookmarks.value.filter(room => room.id !== item.id)
+      if (activeBookmarkId.value === item.id) clearActive()
+    } else item.title = title
+  } catch {
+    window.alert('책갈피를 변경하지 못했어요. 다시 시도해 주세요.')
+  } finally {
+    pending.value = false
+  }
+}
+
+if (!memberId) {
+  restoreConversation()
+  watch([bookmarks, activeBookmarkId, question], persistConversation, { deep: true })
+}
 onMounted(async () => {
+  document.addEventListener('click', closeMenuOnOutsideClick, true)
   document.title = PAGE_TITLE
+  const comparison = window.history.state?.pickComparison
+  if (memberId) {
+    pending.value = true
+    try {
+      bookmarks.value = await chatHistoryRequest()
+    } catch {
+      errorMessage.value = '책갈피를 불러오지 못했어요. 새로고침해 주세요.'
+    } finally {
+      pending.value = false
+    }
+    const resume = bookmarks.value.find(item => item.id === authState.resumeChat)
+    authState.resumeChat = null
+    if (!comparison && bookmarks.value.length) await selectBookmark(resume?.id ?? bookmarks.value[0].id)
+  }
+  if (comparison) {
+    window.history.replaceState({ ...window.history.state, pickComparison: null }, '')
+    resetConversation()
+    sendQuestion(comparison.message, comparison.ids)
+  }
+  if (memberId) {
+    runningPreferencesRequest().then(data => {
+      profile.value = Object.keys(data).length ? data : null
+    }).catch(() => { profileFailed.value = true })
+  }
   if (messages.value.length > 0) {
     await scrollChatToBottom()
   }
 })
 
 onBeforeUnmount(() => {
+  document.removeEventListener('click', closeMenuOnOutsideClick, true)
   document.title = previousTitle
 })
 
@@ -407,7 +491,8 @@ function handleKeydown(event) {
   }
 }
 
-async function sendQuestion(rawText) {
+let failedComparison = null
+async function sendQuestion(rawText, comparisonIds) {
   const trimmed = rawText.trim()
   if (!trimmed || pending.value) return
   if (trimmed.length > MAX_LENGTH) {
@@ -419,6 +504,8 @@ async function sendQuestion(rawText) {
   lastFailedQuestion.value = ''
   pending.value = true
   activeQuestion.value = trimmed
+  const ids = comparisonIds || (failedComparison?.message === trimmed ? failedComparison.ids : null)
+  failedComparison = null
 
   const userMessageId = nextMessageId++
   messages.value.push({
@@ -430,7 +517,11 @@ async function sendQuestion(rawText) {
   await scrollChatToBottom()
 
   try {
-    const data = await marathonChatRequest(trimmed, lastExchange.value?.conversationId)
+    const data = ids
+      ? await marathonChatRequest(trimmed, undefined, false, ids)
+      : memberId && trimmed === personalQuestion
+      ? await marathonChatRequest(trimmed, lastExchange.value?.conversationId, true)
+      : await marathonChatRequest(trimmed, lastExchange.value?.conversationId)
     messages.value.push({
       id: nextMessageId++,
       role: 'assistant',
@@ -446,9 +537,15 @@ async function sendQuestion(rawText) {
       reviewRecommendations: data.reviewRecommendations ?? null,
     }
     ensureActiveBookmark(trimmed)
+    const room = bookmarks.value.find(item => item.id === activeBookmarkId.value)
+    if (memberId) {
+      room.updatedAt = Date.now()
+      bookmarks.value = [room, ...bookmarks.value.filter(item => item !== room)]
+    }
     await scrollChatToBottom()
   } catch (error) {
     messages.value = messages.value.filter((msg) => msg.id !== userMessageId)
+    if (ids) failedComparison = { message: trimmed, ids }
     lastFailedQuestion.value = trimmed
     if (!question.value) {
       question.value = trimmed
@@ -475,9 +572,26 @@ function retryLastQuestion() {
 }
 
 async function selectBookmark(id) {
+  if (menu.value) menu.value.open = false
   if (pending.value || activeBookmarkId.value === id) return
   const target = bookmarks.value.find((item) => item.id === id)
   if (!target) return
+  failedComparison = null
+  if (memberId) {
+    pending.value = true
+    try {
+      const { turns, response } = await chatHistoryRequest(id)
+      target.messages = sanitizeMessages(turns.flatMap(turn => [
+        { role: 'user', text: turn.question }, { role: 'assistant', text: turn.answer },
+      ]))
+      target.lastExchange = sanitizeExchange({ ...response, question: turns.at(-1)?.question })
+    } catch {
+      errorMessage.value = '대화를 불러오지 못했어요. 다시 시도해 주세요.'
+      return
+    } finally {
+      pending.value = false
+    }
+  }
   activeBookmarkId.value = target.id
   errorMessage.value = ''
   lastFailedQuestion.value = ''
@@ -486,20 +600,13 @@ async function selectBookmark(id) {
   await scrollChatToBottom()
 }
 
-function removeBookmark(id) {
-  if (pending.value) return
-  bookmarks.value = bookmarks.value.filter((item) => item.id !== id)
-  if (activeBookmarkId.value === id) {
-    activeBookmarkId.value = null
-    messages.value = []
-    lastExchange.value = null
-    errorMessage.value = ''
-    lastFailedQuestion.value = ''
-  }
-}
-
 function resetConversation() {
   if (pending.value) return
+  clearActive()
+}
+
+function clearActive() {
+  failedComparison = null
   activeBookmarkId.value = null
   messages.value = []
   lastExchange.value = null
@@ -526,52 +633,30 @@ function resetConversation() {
       class="rg-bookmarks"
       aria-label="대화 책갈피"
     >
-      <span class="rg-bookmarks-label">책갈피</span>
-      <div class="rg-bookmark-list" role="tablist" aria-label="저장된 대화">
-        <div
-          v-for="bookmark in bookmarks"
-          :key="bookmark.id"
-          class="rg-bookmark-tab"
-          :class="{ 'is-active': bookmark.id === activeBookmarkId }"
-        >
-          <button
-            type="button"
-            role="tab"
-            class="rg-bookmark-btn"
-            :aria-selected="bookmark.id === activeBookmarkId"
-            :disabled="pending"
-            @click="selectBookmark(bookmark.id)"
-          >
-            <span class="rg-ribbon" aria-hidden="true"></span>
-            <span class="rg-bookmark-title">{{ bookmark.title }}</span>
-            <span
-              v-if="bookmark.lastExchange?.recommendations?.length"
-              class="rg-bookmark-count"
-            >
-              {{ bookmark.lastExchange.recommendations.length }}
-            </span>
-          </button>
-          <button
-            type="button"
-            class="rg-bookmark-close"
-            :disabled="pending"
-            :aria-label="`${bookmark.title} 책갈피 닫기`"
-            @click="removeBookmark(bookmark.id)"
-          >
-            ×
-          </button>
+      <details ref="menu" class="rg-history" @keydown.esc="menu.open = false"
+        @focusout="e => { if (e.relatedTarget && !menu.contains(e.relatedTarget)) menu.open = false }">
+        <summary>
+          <span class="rg-ribbon" aria-hidden="true"></span>
+           {{ bookmarks.length }}
+          <span class="rg-bookmark-title" :title="activeBookmark?.title">{{ activeBookmark?.title ?? '새 대화' }}</span>
+          <span aria-hidden="true">▾</span>
+        </summary>
+        <div class="rg-library">
+          <template v-for="(item, i) in bookmarks" :key="item.id">
+            <strong v-if="!i || groupLabel(item.updatedAt) !== groupLabel(bookmarks[i-1].updatedAt)">
+              {{ groupLabel(item.updatedAt) }}
+            </strong>
+            <div class="rg-entry">
+              <button :disabled="pending" :title="item.title" :aria-current="item.id === activeBookmarkId ? 'true' : undefined" @click="selectBookmark(item.id)">{{ item.title }}</button>
+              <button v-if="memberId" :disabled="pending" @click="editRoom(item, false)">수정</button>
+              <button v-if="memberId" :disabled="pending" @click="editRoom(item, true)">삭제</button>
+            </div>
+          </template>
         </div>
-
-        <button
-          type="button"
-          class="rg-bookmark-new"
-          :class="{ 'is-active': activeBookmarkId === null }"
-          :disabled="pending"
-          @click="resetConversation"
-        >
-          + 새 대화
-        </button>
-      </div>
+      </details>
+      <RouterLink v-if="!memberId" class="rg-login" to="/account?redirect=/ai-chat">
+        로그인하면 대화가 자동 저장돼요 ↗
+      </RouterLink>
     </nav>
 
     <div class="spread rg-spread">
@@ -583,13 +668,13 @@ function resetConversation() {
             <small>대회 추천 · 후기 요약 · 대회 비교</small>
           </div>
           <button
-            v-if="hasConversation"
+            v-if="hasConversation || bookmarks.length"
             type="button"
-            class="rg-reset-btn"
+            class="rg-bookmark-new"
             :disabled="pending"
             @click="resetConversation"
           >
-            새 대화
+            + 새 대화
           </button>
         </div>
 
@@ -600,21 +685,38 @@ function resetConversation() {
           aria-label="가이드 대화 내용"
           aria-live="polite"
         >
-          <p class="note rg-reply">
-            어떤 대회가 궁금하세요? 원하는 조건을 알려주시거나 비교할 대회 이름을 적어 주세요.
-          </p>
+          <template v-if="!hasConversation">
+            <p class="note rg-reply">
+              어떤 대회가 궁금하세요? 원하는 조건을 알려주시거나 비교할 대회 이름을 적어 주세요.
+            </p>
 
-          <div class="chips rg-examples" aria-label="예시 질문">
-            <button
-              v-for="example in exampleQuestions"
-              :key="example"
-              type="button"
-              :disabled="pending"
-              @click="selectExample(example)"
-            >
-              {{ example }}
-            </button>
-          </div>
+            <div v-if="memberId" class="rg-personal">
+              <template v-if="profile">
+                <p>{{ profileLabel }}</p>
+                <button type="button" class="btn primary" :disabled="pending" @click="sendQuestion(personalQuestion)">
+                  내 취향으로 추천받기 ↗
+                </button>
+                <RouterLink to="/passport/preferences">취향 수정</RouterLink>
+              </template>
+              <RouterLink v-else to="/passport/preferences">
+                {{ profileFailed ? '러닝 취향 확인하기' : '러닝 취향 설정하고 추천받기' }} ↗
+              </RouterLink>
+            </div>
+            <div v-else class="rg-personal">
+              <RouterLink :to="{ path: '/account', query: { redirect: '/ai-chat' } }">로그인하고 내 취향으로 추천받기 ↗</RouterLink>
+            </div>
+            <div class="chips rg-examples" aria-label="예시 질문">
+              <button
+                v-for="example in exampleQuestions"
+                :key="example"
+                type="button"
+                :disabled="pending"
+                @click="selectExample(example)"
+              >
+                {{ example }}
+              </button>
+            </div>
+          </template>
 
           <div
             v-for="msg in messages"
@@ -733,7 +835,8 @@ function resetConversation() {
                 </tr>
                 <tr class="rg-compare-count">
                   <th scope="row">러너 후기</th>
-                  <td v-for="{ marathon, reviews, message } in reviewCards" :key="marathon.marathonId">
+                  <td v-for="{ marathon, reviews, message, reviewSource } in reviewCards" :key="marathon.marathonId">
+                    <span v-if="reviewSource">{{ reviewSource.year }}년 </span>
                     <template v-if="!reviews">{{ message || '조회 실패' }}</template>
                     <template v-else-if="!reviews.reviewCount">후기 없음</template>
                     <template v-else>{{ reviews.reviewCount }}건{{ reviews.reviewCount <= 2 ? ' · 소수 의견' : '' }}</template>
@@ -756,9 +859,9 @@ function resetConversation() {
                 </tr>
                 <tr>
                   <th scope="row">자세히</th>
-                  <td v-for="{ marathon } in reviewCards" :key="marathon.marathonId">
-                    <RouterLink class="rg-detail-link" :to="`/marathons/${marathon.marathonId}/reviews`">
-                      전체 리뷰 →
+                  <td v-for="{ marathon, reviewSource } in reviewCards" :key="marathon.marathonId">
+                    <RouterLink class="rg-detail-link" :to="`/marathons/${reviewSource?.marathonId ?? marathon.marathonId}/reviews`">
+                      {{ reviewSource ? reviewSource.year + '년 후기' : '전체 리뷰' }} →
                     </RouterLink>
                   </td>
                 </tr>
@@ -782,10 +885,11 @@ function resetConversation() {
           >
             <div class="rg-card-top">
               <span class="rg-tag">{{ pick.unconfirmed?.length ? '일부 조건 확인' : '후기 기반 추천' }}</span>
-              <span class="rg-meta">대회 후기 {{ pick.reviewCount }}건</span>
+              <span class="rg-meta">{{ pick.sourceYear ? pick.sourceYear + '년 ' : '' }}후기 {{ pick.reviewCount }}건</span>
             </div>
             <h3>{{ index + 1 }}. {{ pick.name }}</h3>
-            <p class="rg-meta">{{ [formatShortDate(pick.startDate), pick.region].filter(Boolean).join(' · ') }}</p>
+            <p class="rg-meta">{{ [formatShortDate(pick.startDate), pick.region, pick.status && statusDisplay(pick.status).label].filter(Boolean).join(' · ') }}</p>
+            <p v-if="pick.sourceYear" class="rg-meta">지난 회차의 후기예요. 이번 대회의 코스와 운영은 달라질 수 있어요.</p>
             <p v-if="pick.reviewCount <= 2" class="rg-meta">소수의 참가 후기를 참고했어요.</p>
             <strong>추천 이유</strong>
             <ul><li v-for="reason in pick.reasons" :key="reason">{{ reason }}</li></ul>
@@ -797,8 +901,9 @@ function resetConversation() {
               긍정적인 평가를 확인하지 못한 항목 · {{ pick.unconfirmed.join(', ') }}
             </p>
             <div class="rg-card-actions">
+              <QuickCalendar :id="pick.marathonId" :name="pick.name" />
               <RouterLink class="rg-detail-link" :to="`/marathons/${pick.marathonId}`">대회 상세 보기 →</RouterLink>
-              <RouterLink class="rg-detail-link" :to="`/marathons/${pick.marathonId}/reviews`">전체 리뷰 보기 →</RouterLink>
+              <RouterLink class="rg-detail-link" :to="`/marathons/${pick.sourceId ?? pick.marathonId}/reviews`">{{ pick.sourceId ? '지난 후기 보기' : '전체 리뷰 보기' }} →</RouterLink>
             </div>
           </article>
         </div>
@@ -830,6 +935,7 @@ function resetConversation() {
               </div>
             </template>
             <div class="rg-card-actions">
+              <QuickCalendar :id="marathon.marathonId" :name="marathon.name" />
               <RouterLink class="rg-detail-link" :to="`/marathons/${marathon.marathonId}`">대회 상세 보기 →</RouterLink>
               <RouterLink class="rg-detail-link" :to="`/marathons/${marathon.marathonId}/reviews`">전체 리뷰 보기 →</RouterLink>
             </div>
@@ -859,7 +965,26 @@ function resetConversation() {
                 </RouterLink>
               </h3>
               <p v-if="cardMeta(item)" class="rg-meta">{{ cardMeta(item) }}</p>
+              <p v-if="!item.match && item.status" class="rg-meta">{{ statusDisplay(item.status).label }}</p>
+              <div v-if="item.match" class="rg-match">
+                <strong>{{ statusDisplay(item.status).label }}</strong>
+                <p v-if="item.match.reasons?.length">{{ item.match.reasons.join(' · ') }}</p>
+                <template v-if="item.match.rating">
+                  <RouterLink :to="`/marathons/${item.match.rating.sourceId}/reviews`">
+                    {{ item.match.rating.year }}년 {{ courseNames[item.match.rating.courseType] || '대회 전체' }}
+                    평가 {{ item.match.rating.ratingCount }}건 ↗
+                  </RouterLink>
+                  <div class="rg-scores">
+                    <span v-for="field in ratingFields" :key="field.key">
+                      {{ field.label.replace(' 만족도', '') }} <b>{{ Number(item.match.rating[field.key]).toFixed(1) }}</b>
+                    </span>
+                    <small>5점 만점</small>
+                  </div>
+                </template>
+                <p v-else>지난 회차 평점이 없어 대회 정보만 반영했어요.</p>
+              </div>
               <div class="rg-card-actions">
+                <QuickCalendar :id="item.marathonId" :name="item.name" />
                 <RouterLink
                   class="rg-detail-link"
                   :to="`/marathons/${item.marathonId}`"
@@ -930,81 +1055,79 @@ function resetConversation() {
 </template>
 
 <style scoped>
+.guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.rg-personal, .rg-match {
+  margin: 14px 0;
+  padding: 12px 0;
+  border-block: 1px solid var(--line);
+  font-size: 14px;
+}
+.rg-personal p, .rg-match p { margin: 0 0 8px; }
+.rg-personal .btn { margin-right: 16px; }
+.rg-personal a, .rg-match a { color: var(--red); font-weight: 700; }
+.rg-match strong { display: block; margin-bottom: 4px; color: var(--pine); }
+.rg-scores { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; }
+.rg-scores b { color: var(--pine); }
+
+.rg-history, .rg-login {
+  color:var(--red);
+  font-size:12px;
+}
+.rg-login { white-space:nowrap; }
+.rg-history { position:relative; min-width:0; max-width:420px; margin: 0px 10px 0px; }
+.rg-history summary {
+  display:flex; align-items:center; gap:9px; padding:7px 10px;
+  cursor:pointer; list-style:none; font-weight:800; white-space:nowrap;
+  background:#fcf5e4; color:#453c30; border:1px solid var(--line);
+  border-bottom:0; border-radius:6px 6px 0 0;
+}
+.rg-history summary:hover, .rg-history[open] summary { border-color:#ab9876; }
+.rg-history summary::-webkit-details-marker { display:none; }
+.rg-history[open] summary span:last-child { transform:rotate(180deg); }
+.rg-bookmark-title {
+  overflow:hidden; text-overflow:ellipsis; border-left:1px solid var(--line); padding-left:9px;
+}
+.rg-ribbon {
+  flex:none; width:7px; height:12px; background:var(--red);
+  clip-path:polygon(0 0,100% 0,100% 100%,50% 75%,0 100%);
+}
+.rg-entry button[aria-current] { font-weight:900; }
+.rg-entry button[aria-current]::before { content:'✓ '; }
+.rg-library {
+  position:absolute; z-index:10; left:0; top:100%;
+  width:min(330px, 82vw); max-height:45vh; overflow:auto;
+  padding:14px; background:#fcf5e4; border:1px solid var(--line);
+  box-shadow:0 6px 18px #40200c22;
+}
+.rg-library strong { display:block; margin:8px 0 4px; }
+.rg-entry { display:flex; gap:8px; border-bottom:1px solid var(--line); }
+.rg-entry button { background:none; border:none; padding:9px 0; cursor:pointer; color:inherit; font:inherit; }
+.rg-entry button:first-child {
+  flex:1; text-align:left; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:#23463c;
+}
+.rg-entry button:hover { text-decoration:underline; }
+
 .rg-bookmarks {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 12px 0;
+  gap: 14px;
+  padding: 12px 0 0;
   border-bottom: 1px solid var(--line);
-  flex-wrap: wrap;
 }
 
-.rg-bookmarks-label {
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--red);
-  letter-spacing: 0.04em;
-}
-
-.rg-bookmark-list {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  flex: 1;
-}
-
-.rg-bookmark-tab {
-  display: inline-flex;
-  align-items: center;
-  border: 1px solid #ab9876;
-  background: var(--paper-bright);
-  font-size: 12px;
-}
-
-.rg-bookmark-tab.is-active {
-  background: var(--pine);
-  border-color: var(--pine);
-  color: #fff;
-}
-
-.rg-bookmark-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 8px;
-  font-weight: 700;
-}
-
-.rg-bookmark-tab.is-active .rg-bookmark-btn:hover,
-.rg-bookmark-tab.is-active .rg-bookmark-close:hover {
-  color: #f4d39a;
-}
-
-.rg-ribbon {
-  width: 6px;
-  height: 10px;
-  background: var(--red);
-  display: inline-block;
-}
-
-.rg-bookmark-tab.is-active .rg-ribbon {
-  background: #e5ba77;
-}
-
-.rg-bookmark-count {
-  font-size: 11px;
-  opacity: 0.85;
-}
-
-.rg-bookmark-close {
-  padding: 5px 7px 5px 2px;
-  font-size: 14px;
-  line-height: 1;
-  opacity: 0.7;
+@media (max-width: 540px) {
+  .rg-bookmarks { flex-direction:column-reverse; align-items:flex-start; gap:8px; }
+  .rg-history { max-width:100%; }
 }
 
 .rg-bookmark-new {
+  margin-left: auto;
+  white-space: nowrap;
   padding: 5px 10px;
   border: 1px dashed #ab9876;
   font-size: 12px;
@@ -1012,7 +1135,6 @@ function resetConversation() {
   color: var(--muted);
 }
 
-.rg-bookmark-new.is-active,
 .rg-bookmark-new:hover {
   border-color: var(--red);
   color: var(--red);
@@ -1030,14 +1152,6 @@ function resetConversation() {
 .rg-panel-title {
   flex: 1;
   min-width: 0;
-}
-
-.rg-reset-btn {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--red);
-  border-bottom: 1px solid var(--red);
-  white-space: nowrap;
 }
 
 .rg-chat-body {

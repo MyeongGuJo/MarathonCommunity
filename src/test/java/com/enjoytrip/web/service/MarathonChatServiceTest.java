@@ -264,4 +264,55 @@ class MarathonChatServiceTest {
         candidate.setPrice(price);
         return candidate;
     }
+
+    @Test
+    void keepsRankedCardsWhenAiIsUnavailable() {
+        var prefs = com.enjoytrip.web.model.RunningPreferences.from(java.util.Map.of("goal", "FINISH"));
+        var race = candidate(123L, 32L, "봄 대회", "경기", "10K", 20000);
+        when(marathonService.personalized(any(), org.mockito.ArgumentMatchers.eq(prefs),
+                org.mockito.ArgumentMatchers.eq(java.util.Set.of()), org.mockito.ArgumentMatchers.eq(3)))
+                .thenReturn(List.of(race));
+        when(chatClient.prompt()).thenThrow(new IllegalStateException("offline"));
+        var response = chatService.personalized(prefs);
+        assertThat(response.recommendations()).containsExactly(race);
+        assertThat(response.answer()).contains("AI 설명을 불러오지 못해");
+    }
+
+    @Test
+    void personalizedChatPassesExplicitConditionsToTheRankingService() {
+        var prefs = com.enjoytrip.web.model.RunningPreferences.from(java.util.Map.of("courseType", "5K"));
+        var criteria = new MarathonRecommendationCriteria("부산", com.enjoytrip.web.model.MarathonSchedule.today(),
+                null, "HALF", null, 50000);
+        var race = candidate(1L, 2L, "부산 대회", "부산", "HALF", 30000);
+        var focus = java.util.Set.of(RunnerRecommendations.Priority.PERSONAL_BEST);
+        when(marathonService.personalized(criteria, prefs, focus, 3)).thenReturn(List.of(race));
+        stubChatCall(tools -> {
+            tools.recommendForRunner("부산", null, null, "HALF", null, 50000, focus, null);
+            return "부산 하프";
+        });
+        var result = chatService.answer("부산 하프 5만원 이하 기록 도전", null, prefs);
+        assertThat(result.recommendations()).containsExactly(race);
+        assertThat(result.appliedCriteria()).isEqualTo(criteria);
+    }
+
+    @Test
+    void comparesSelectedEditionsInOrderWithPreviousReviews() {
+        for (long id : List.of(7L, 2L, 4L)) {
+            var race = new com.enjoytrip.web.model.MarathonDetail();
+            race.setMarathonId(id);
+            race.setName("서울 마라톤");
+            race.setPreviousFinishedEdition(new com.enjoytrip.web.model.MarathonEdition(
+                    id + 10, "서울 마라톤", 2026, null, null, null));
+            when(marathonService.findDetail(id)).thenReturn(race);
+            when(reviewService.summarizeReviews(id + 10)).thenReturn(
+                    new com.enjoytrip.web.model.MarathonReviewSummaryResponse("지난 평가", 5, List.of(), List.of()));
+        }
+        when(chatClient.prompt()).thenThrow(new IllegalStateException("offline"));
+        var response = chatService.comparePicks("대회 비교", List.of(7L, 2L, 4L));
+        assertThat(response.reviewCards()).extracting(c -> c.marathon().getMarathonId()).containsExactly(7L, 2L, 4L);
+        assertThat(response.reviewCards()).extracting(c -> c.reviewSource().marathonId()).containsExactly(17L, 12L, 14L);
+        assertThat(response.reviewCards()).allMatch(c -> c.reviews().reviewCount() == 5);
+        assertThatThrownBy(() -> chatService.comparePicks("비교", List.of(7L, 7L)))
+                .isInstanceOf(ResponseStatusException.class);
+    }
 }
