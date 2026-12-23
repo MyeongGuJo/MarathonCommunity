@@ -76,7 +76,7 @@ describe('AIChatView', () => {
 
     await wrapper.find('.rg-examples button').trigger('click')
 
-    expect(wrapper.find('textarea').element.value).toBe('부산에서 하는 마라톤')
+    expect(wrapper.find('textarea').element.value).toBe('5만 원 이하 하프')
     expect(api.marathonChatRequest).not.toHaveBeenCalled()
     expect(wrapper.find('.rg-composer button[type="submit"]').attributes('disabled')).toBeUndefined()
   })

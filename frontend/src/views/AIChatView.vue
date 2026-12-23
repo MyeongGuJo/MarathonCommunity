@@ -26,11 +26,8 @@ const profileLabel = computed(() => {
 const LEGACY_STORAGE_KEY = 'runchelin:ai-chat:v1'
 
 const exampleQuestions = [
-  '부산에서 하는 마라톤',
-  '참가비 무료 대회',
   '5만 원 이하 하프',
   '경주 벚꽃 마라톤 후기 어때?',
-  '풍경이 예쁜 경주 10km 대회 추천해줘',
   '경주 벚꽃 마라톤과 대한경제 마라톤 비교해줘',
 ]
 
@@ -757,7 +754,7 @@ function clearActive() {
               rows="2"
               :maxlength="MAX_LENGTH"
               :disabled="pending"
-              :placeholder="lastExchange ? '이어서 궁금한 점을 물어보세요' : '예: 풍경이 좋은 경주 10km 대회 추천해줘'"
+              :placeholder="lastExchange ? '이어서 궁금한 점을 물어보세요' : '예: 5만 원 이하 하프'"
               @keydown="handleKeydown"
             ></textarea>
             <button type="submit" class="btn primary" :disabled="isSendDisabled">
