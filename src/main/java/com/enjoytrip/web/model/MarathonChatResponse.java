@@ -22,6 +22,11 @@ public record MarathonChatResponse(
         return new MarathonChatResponse(answer, appliedCriteria, recommendations, reviewCards, reviewRecommendations, id);
     }
 
+    public MarathonChatResponse withAnswer(String newAnswer) {
+        return new MarathonChatResponse(newAnswer, appliedCriteria, recommendations, reviewCards, reviewRecommendations,
+                conversationId);
+    }
+
     public record ReviewCard(MarathonSummary marathon, MarathonReviewSummaryResponse reviews, String message,
         List<MarathonCourse> courses, Map<String, String> topics, MarathonEdition reviewSource) {
         public ReviewCard(MarathonSummary marathon, MarathonReviewSummaryResponse reviews, String message) {

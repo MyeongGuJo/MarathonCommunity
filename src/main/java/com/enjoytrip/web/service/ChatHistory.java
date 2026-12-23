@@ -51,6 +51,25 @@ public class ChatHistory {
         return new Detail(turns, response);
     }
 
+    /**
+     * Adds a non-LLM turn while preserving the previous recommendation data.
+     * A pending clarification may be added to context so a short user reply remains interpretable.
+     */
+    @Transactional
+    public void appendTurn(long member, String id, Turn turn, MarathonChatContext context,
+            MarathonChatResponse response) {
+        if (db.update("UPDATE ai_chat_room SET context_json=?,response_json=?,updated_at=CURRENT_TIMESTAMP(6) WHERE member_id=? AND id=?",
+                json.writeValueAsString(context), json.writeValueAsString(response), member, id) == 0) throw missing();
+        db.update("INSERT INTO ai_chat_turn(room_id,question,answer) VALUES(?,?,?)",
+                id, turn.question(), turn.answer());
+    }
+
+    public MarathonChatResponse response(long member, String id) {
+        return db.query("SELECT response_json FROM ai_chat_room WHERE member_id=? AND id=?",
+                (rs, i) -> json.readValue(rs.getString(1), MarathonChatResponse.class), member, id)
+                .stream().findFirst().orElseThrow(ChatHistory::missing);
+    }
+
     @Transactional
     public void save(long member, MarathonChatContext context, MarathonChatResponse response,
                      List<Turn> turns, boolean create) {
